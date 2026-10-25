@@ -39,7 +39,7 @@ Get the project running locally in three commands:
 
 ```bash
 # 1. Clone the repository
-git clone https://github.com/YOUR_ORG/pear.git
+git clone https://github.com/elginator/pear.git
 cd pear
 
 # 2. Install dependencies
