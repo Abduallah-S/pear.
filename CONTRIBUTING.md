@@ -1,0 +1,149 @@
+# Contributing to Pear
+
+Welcome to the Pear engineering team! This guide outlines our team development workflow, Git conventions, and safety rules so that all 4 team members can build in parallel without stepping on each other's toes or running into merge conflicts.
+
+---
+
+## 🌟 The 5 Golden Rules
+
+1. **Never push directly to `main`:** All code enters `main` through a GitHub Pull Request (PR).
+2. **The Data Contract is Frozen:** Do NOT change `src/types/trip.ts` without explicit agreement from all 4 teammates.
+3. **Keep Branches Short-Lived:** Aim to merge your branch within 24–48 hours. Small, frequent merges prevent merge conflicts.
+4. **Always Verify Locally Before Pushing:** Run `npm run build` locally. If there are red errors, fix them before opening a PR.
+5. **The Green `main` Rule:** If `main` ever fails to build, all new feature development pauses until `main` is fixed.
+
+---
+
+## 🌿 Trunk-Based Feature Branch Workflow
+
+We use **Trunk-Based Development**. Our single long-lived branch is `main` (the trunk). Every feature or bug fix is developed on a small, short-lived branch created off `main` and merged back via a Pull Request.
+
+```
+main (always working) ───●──────────●────────────●─────────●───
+                          \        /            /         /
+feat/setup-form            └──●───┘            /         /
+                                     \        /         /
+feat/synthesis-engine                 └──●───┘         /
+                                                \     /
+feat/timeline-cards                              └───┘
+```
+
+---
+
+## 🛠️ Step-by-Step Daily Workflow
+
+### Step 1: Start Fresh from `main`
+
+Before starting any new task, make sure your local `main` has the latest code merged by teammates:
+
+```bash
+git checkout main
+git pull origin main
+```
+
+### Step 2: Create a Short-Lived Feature Branch
+
+Pick a descriptive branch name using one of our standardized prefixes:
+
+```bash
+# Syntax: git checkout -b <prefix>/<short-description>
+git checkout -b feat/activity-card
+```
+
+#### Branch Naming Reference:
+
+| Prefix  | Use For                             | Example                                         |
+| :------ | :---------------------------------- | :---------------------------------------------- |
+| `feat/` | New UI component or algorithm logic | `feat/trip-setup-form`, `feat/scheduler-engine` |
+| `fix/`  | Bug fixes                           | `fix/meal-window-gap`, `fix/mobile-padding`     |
+| `test/` | Adding mock fixtures or tests       | `test/nyc-mock-fixtures`                        |
+| `docs/` | Updating project documentation      | `docs/update-readme`                            |
+
+---
+
+### Step 3: Work in Your Designated Directory
+
+Stay within your assigned workstream files to avoid Git conflicts:
+
+- **Menachem:** `src/components/onboarding/`, `src/lib/storage/`, `src/App.tsx`
+- **Abduallah:** `src/engine/scheduler.ts`, `src/engine/haversine.ts`, `src/components/summary/`
+- **Derek:** `src/components/timeline/`, `src/engine/recalculate.ts`
+- **Angel:** `src/components/venues/`, `public/data/`, `src/lib/venueFilters.ts`
+
+---
+
+### Step 4: Verify Locally (The Pre-Push Check)
+
+Run the build script in your terminal:
+
+```bash
+npm run build
+```
+
+- If it builds cleanly: you are ready to commit!
+- If it displays TypeScript or syntax errors: fix them before committing.
+
+---
+
+### Step 5: Commit and Push
+
+Make clear, atomic commits explaining what was added or fixed:
+
+```bash
+git status
+git add .
+git commit -m "feat(timeline): implement ActivityCard component with arrival badges"
+git push -u origin feat/activity-card
+```
+
+---
+
+### Step 6: Open a Pull Request on GitHub
+
+1. Navigate to our repository on GitHub.
+2. Click the green **Compare & pull request** button.
+3. Fill out the pre-populated PR checklist:
+   - Check the box for your workstream.
+   - Confirm `npm run build` passed.
+   - Confirm `src/types/trip.ts` was not altered.
+4. Wait for the automated **CI Verification** check to turn green (✅).
+5. Tag at least one teammate on Discord/WhatsApp for a quick review.
+6. Once approved, click **Squash and Merge**.
+7. Click **Delete branch** on GitHub.
+
+---
+
+### Step 7: Clean Up Locally
+
+Switch back to `main` on your laptop, pull the merged code, and delete your local branch:
+
+```bash
+git checkout main
+git pull origin main
+git branch -d feat/activity-card
+```
+
+---
+
+## ❓ Frequently Asked Questions & Troubleshooting
+
+### What if someone else merged while I was working on my branch?
+
+Before pushing your branch, pull the latest changes from `main` into your feature branch:
+
+```bash
+git checkout main
+git pull origin main
+git checkout feat/your-branch-name
+git merge main
+```
+
+If there are merge conflicts, VS Code will highlight the conflicting lines. Choose the correct version, run `npm run build` to verify, commit the merge, and push.
+
+### Can I change a type in `src/types/trip.ts`?
+
+**Do not change it on your own.** If you discover a missing field or need a data change, message the group chat. Once all 4 members agree, one person updates `src/types/trip.ts`, merges it to `main`, and everyone pulls `main` before continuing.
+
+### My branch has been open for 3 days and isn't done. What should I do?
+
+Break it up! If half of your feature is working and compiles cleanly, merge that working half into `main` now. Then create a new branch for the remainder. Never let a branch sit unmerged for days.
