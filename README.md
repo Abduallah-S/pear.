@@ -6,6 +6,7 @@ React + TypeScript + Vite application.
 
 Install dependencies:
 
-```pm install
+```
+npm install
 
 ```
