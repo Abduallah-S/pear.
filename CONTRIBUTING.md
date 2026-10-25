@@ -98,18 +98,14 @@ git push -u origin feat/activity-card
 
 ---
 
-### Step 6: Open a Pull Request on GitHub
+### Step 6: Open and Merge Your Pull Request on GitHub
 
-1. Navigate to our repository on GitHub.
+1. Navigate to our repository on GitHub: [github.com/elginator/pear](https://github.com/elginator/pear).
 2. Click the green **Compare & pull request** button.
-3. Fill out the pre-populated PR checklist:
-   - Check the box for your workstream.
-   - Confirm `npm run build` passed.
-   - Confirm `src/types/trip.ts` was not altered.
-4. Wait for the automated **CI Verification** check to turn green (✅).
-5. Tag at least one teammate on Discord/WhatsApp for a quick review.
-6. Once approved, click **Squash and Merge**.
-7. Click **Delete branch** on GitHub.
+3. Verify your checklist items.
+4. Wait for the automated **`build`** check to turn green (✅) — usually takes ~20 seconds.
+5. Click **Squash and Merge** (no waiting on teammate review approvals required!).
+6. Click **Delete branch** on GitHub.
 
 ---
 
