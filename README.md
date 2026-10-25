@@ -73,11 +73,17 @@ pear/
 ├── .github/
 │   ├── workflows/ci.yml         # GitHub Actions automated build verification
 │   └── PULL_REQUEST_TEMPLATE.md # PR checklist auto-injected on every PR
-├── Project Docs/                # Project plan, requirements, pitch & architecture specs
+├── docs/                        # Project plan, requirements, pitch & architecture specs
+│   ├── pitch.md
+│   ├── Project Plan.md
+│   ├── Requirements Doc.md
+│   └── tech_stack.md
 ├── public/
 │   └── data/                    # Curated seed POI datasets (e.g., nyc_venues.json)
 ├── src/
+│   ├── assets/                  # Static visual assets and icons
 │   ├── components/              # UI components grouped by feature slice
+│   │   ├── common/              # Shared UI primitives (buttons, cards, badges)
 │   │   ├── onboarding/          # Menachem: Trip setup form & preferences
 │   │   ├── summary/             # Abduallah: Daily summary bar & transit alerts
 │   │   ├── timeline/            # Derek: Multi-day timeline & activity cards
@@ -97,6 +103,7 @@ pear/
 │   └── main.tsx                 # React DOM root entry point
 ├── AGENTS.md                    # Instructions & guardrails for AI coding assistants
 ├── CONTRIBUTING.md              # Team Git workflow guide & daily terminal cheat sheet
+├── TASKS.md                     # Master MVP task backlog & team checklists
 ├── package.json
 ├── tsconfig.json
 └── vite.config.ts
@@ -110,7 +117,7 @@ pear/
 - **[CONTRIBUTING.md](CONTRIBUTING.md):** Step-by-step Git workflow (trunk-based feature branches, branch naming, PR checklist).
 - **[AGENTS.md](AGENTS.md):** Rules and boundaries for AI coding assistants (Cursor, Windsurf, Copilot, Antigravity).
 - **[Data Contract](src/types/trip.ts):** The single source of truth for all shared TypeScript models.
-- **[Project Docs/](Project%20Docs/):** In-depth pitch, architecture justification, and semester project plan.
+- **[docs/](docs/):** In-depth pitch, tech stack specification, requirements, and semester project plan.
 
 ---
 
