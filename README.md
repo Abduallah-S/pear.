@@ -8,5 +8,4 @@ Install dependencies:
 
 ```
 npm install
-
 ```
