@@ -22,7 +22,7 @@ Welcome to the Pear engineering team! This guide outlines our team development w
 > git config --global push.autoSetupRemote true
 > ```
 
-Whenever you build a feature or fix a bug, just follow these 3 steps:
+Whenever you build a feature or fix a bug, just follow these 4 steps:
 
 ```bash
 # 1. Start on a new branch
@@ -39,6 +39,11 @@ git push
 # 3. Merge on GitHub
 # Go to github.com/elginator/pear -> Click "Compare & pull request"
 # Wait for the green check (build passes) -> Click "Squash and merge"
+
+# 4. Clean up your laptop (delete merged branch)
+git checkout main
+git pull
+git branch -d feat/my-feature
 ```
 
 ---
@@ -67,7 +72,7 @@ Before starting any new task, make sure your local `main` has the latest code me
 
 ```bash
 git checkout main
-git pull origin main
+git pull
 ```
 
 ### Step 2: Create a Short-Lived Feature Branch
@@ -145,7 +150,7 @@ Switch back to `main` on your laptop, pull the merged code, and delete your loca
 
 ```bash
 git checkout main
-git pull origin main
+git pull
 git branch -d feat/activity-card
 ```
 
@@ -159,7 +164,7 @@ Before pushing your branch, pull the latest changes from `main` into your featur
 
 ```bash
 git checkout main
-git pull origin main
+git pull
 git checkout feat/your-branch-name
 git merge main
 ```
