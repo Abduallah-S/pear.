@@ -14,7 +14,27 @@ Welcome to the Pear engineering team! This guide outlines our team development w
 
 ---
 
-## ⚡ 30-Second Quickstart (The TL;DR)
+## 🚀 Local Setup Quickstart
+
+Get the project running locally in three commands:
+
+```bash
+# 1. Clone the repository
+git clone https://github.com/elginator/pear.git
+cd pear
+
+# 2. Install dependencies
+npm install
+
+# 3. Start the local development server
+npm run dev
+```
+
+Open your browser to `http://localhost:5173`.
+
+---
+
+## ⚡ Daily PR Workflow (TL;DR)
 
 > **Pro Tip (Run Once Ever):** Run this command once in your terminal so you never have to type `-u origin <branch-name>` again. From then on, you can just type `git push`!
 >
@@ -64,7 +84,7 @@ feat/timeline-cards                              └───┘
 
 ---
 
-## 🛠️ Step-by-Step Daily Workflow
+## 🛠️ Step-by-Step Workflow
 
 ### Step 1: Start Fresh from `main`
 
