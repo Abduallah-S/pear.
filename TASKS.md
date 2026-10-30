@@ -1,246 +1,287 @@
-# TASKS.md — Master MVP Roadmap & Task Backlog
+# Pear MVP — Balanced Team Task Board
 
 > **Project:** Pear — Automated Travel Itinerary Planner  
-> **Target Release:** Classroom MVP Demo (November 10–12, 2026)  
-> **Course:** CISC 3171 – Introduction to Software Engineering  
-> **Team:** Menachem (DevOps & Setup), Abduallah (Synthesis Engine), Derek (Timeline), Angel (Venues & POIs)
+> **Course:** CISC 3171 — Introduction to Software Engineering
+> **Team:** Menachem, Abduallah, Derek, Angel
+> **Target:** Classroom MVP demo
+> **Last reconciled:** October 30, 2026
+
+This is the single source of truth for MVP scope, ownership, and progress.
+The existing application is an AI-assisted prototype baseline. It is not being
+counted as completed team work until the assigned developer reviews, tests, and
+accepts the relevant workstream.
+
+## Status legend
+
+- **Baseline** — Exists in the current prototype and is ready for team review.
+- `[ ]` — Team work not yet accepted as complete.
+- `[x]` — Assigned developer completed the task and verified its acceptance
+  criteria.
+- **Deferred** — Explicitly excluded from this classroom MVP.
 
 ---
 
-## 📅 High-Level MVP Schedule
+## 1. MVP definition
 
-| Phase           | Dates               | Target Focus                          | Primary Milestone Deliverables                                                                    |
-| :-------------- | :------------------ | :------------------------------------ | :------------------------------------------------------------------------------------------------ |
-| **Milestone 1** | **Oct 25 – Oct 27** | Scaffolding, Contracts & Seed Data    | Vite/TS repo, frozen `src/types/trip.ts`, CI/CD, 40-item `nyc_venues.json`.                       |
-| **Milestone 2** | **Oct 28 – Oct 31** | Core Logic & Data Layer (Backends)    | Dexie storage adapter, Haversine clustering, timetable recalculation math, venue hours validator. |
-| **Milestone 3** | **Nov 1 – Nov 4**   | Interactive Views (Frontends)         | Setup wizard form, day metrics bar, multi-day timeline feed & activity cards, venue detail modal. |
-| **Milestone 4** | **Nov 5 – Nov 7**   | Integration, PWA & Offline Durability | Root `App.tsx` state wiring, service worker offline caching, airplane-mode verification.          |
-| **Milestone 5** | **Nov 8 – Nov 10**  | Rehearsal & Live Presentation Polish  | 3-minute demo rehearsal, UI edge-case polish, submission deliverables.                            |
+Pear is a local-first, NYC-only itinerary planner. The classroom MVP is complete
+when a user can:
 
----
+1. Choose trip duration, pacing, and interest categories.
+2. Generate a deterministic itinerary from a local venue catalog.
+3. View each day as a chronological timeline with useful metrics.
+4. See estimated walking time and distance between stops.
+5. View venue details and open a map link.
+6. Move or remove stops and receive a valid recalculated schedule.
+7. Refresh the browser and recover the saved itinerary.
+8. Refresh and use the saved itinerary while offline after assets are cached.
 
-## 🎯 Two-Week Classroom MVP Scope
+The application remains client-side. No backend, cloud database, paid places API,
+or live routing API is part of this MVP.
 
-**MVP definition of done:** A user can create a 1–3 day NYC itinerary, view scheduled stops, move or delete stops, refresh the page, and continue using the saved itinerary offline.
+### Overall progress
 
-### In scope
-
-- NYC-only local venue catalog.
-- Setup for duration, pace, and interest categories.
-- Deterministic itinerary generation with time blocks, meals, and transit buffers.
-- Daily timeline, metrics, and venue detail views.
-- Stop move/delete actions with downstream time recalculation.
-- IndexedDB persistence with localStorage fallback.
-- Responsive mobile and desktop presentation.
-
-### Deferred until after the classroom MVP
-
-- Authentication, accounts, and cloud synchronization.
-- Multiple destinations and live external APIs.
-- Collaboration, sharing, and multi-device editing.
-- Booking, payments, live navigation, and reservations.
-- Budgets, favorites, duplication, and export formats.
-
-### Daily execution checklist
-
-- [ ] **Day 1 — Oct 29:** Replace the starter screen with the Pear app shell; confirm the setup-to-planner route.
-- [ ] **Day 2 — Oct 30:** Add the NYC seed dataset and setup form; render a sample itinerary.
-- [ ] **Day 3 — Oct 31:** Implement Haversine distance and venue/category filtering.
-- [ ] **Day 4 — Nov 1:** Implement daily grouping, pacing rules, and deterministic stop selection.
-- [ ] **Day 5 — Nov 2:** Add time blocks, meal windows, transit buffers, and scheduling tests.
-- [ ] **Day 6 — Nov 3:** Build timeline tabs and activity cards.
-- [ ] **Day 7 — Nov 4:** Add daily summaries, venue details, and map links.
-- [ ] **Day 8 — Nov 5:** Verify the responsive layout at a 360px viewport.
-- [ ] **Day 9 — Nov 6:** Implement move up/down and stop deletion.
-- [ ] **Day 10 — Nov 7:** Implement downstream timetable recalculation and edge-case handling.
-- [ ] **Day 11 — Nov 8:** Add IndexedDB/localStorage persistence and reset behavior.
-- [ ] **Day 12 — Nov 9:** Wire the complete app state and verify refresh/offline behavior.
-- [ ] **Day 13 — Nov 10:** Run build, lint, and focused tests; fix integration defects.
-- [ ] **Day 14 — Nov 11:** Rehearse the three-minute demo and freeze MVP scope.
-- [ ] **Demo window — Nov 10–12:** Present the stable happy path; do not introduce new features.
-
-### MVP acceptance checklist
-
-- [ ] A user can complete setup with at least one category selected.
-- [ ] Generated stops match selected categories and fit the selected number of days.
-- [ ] Each day displays usable times, venue context, and summary metrics.
-- [ ] Moving or removing a stop produces a valid chronological schedule.
-- [ ] Saved state survives a browser refresh.
-- [ ] Saved state remains available in browser offline mode.
-- [ ] `npm run build` passes with zero errors.
-- [ ] `npm run lint` passes without new errors.
+- **Prototype baseline:** built and locally validated by the AI-assisted session.
+- **Team acceptance:** not yet started.
+- **MVP completion:** pending the four work packages below.
 
 ---
 
-## 👤 Individual Workstream Task Lists
+## 2. Prototype baseline handoff
+
+These capabilities exist in the current code and should be reviewed by the
+assigned developer. They are intentionally labeled **Baseline**, not checked-off
+team tasks:
+
+- **Baseline:** Setup-to-planner flow with NYC, duration, pace, and categories.
+- **Baseline:** Temporary local TypeScript venue catalog and deterministic
+  category-based generation.
+- **Baseline:** Haversine distance and estimated walking-time calculations.
+- **Baseline:** Multi-day timeline, day tabs, summary metrics, and stop actions.
+- **Baseline:** Venue detail modal, hours display, and Google Maps link.
+- **Baseline:** Stop movement/removal with basic downstream recalculation.
+- **Baseline:** `localStorage` persistence, reload normalization, and reset.
+- **Baseline:** Online/offline status banner.
+- **Baseline:** Pure engine tests: 4 files and 11 passing tests.
+- **Baseline:** Separated components, engine modules, test directory, and CSS.
+- **Baseline:** Current checks pass: `npm test`, `npm run build`, `npm run lint`,
+  targeted Prettier, and `git diff --check`.
+
+The baseline is a starting point for the team, not the finished MVP. Each owner
+must validate the relevant behavior and complete the remaining acceptance
+criteria in their work package.
 
 ---
 
-### Slice 1: Trip Setup Flow, Storage & DevOps — **Owner: Menachem**
+## 3. Balanced work allocation
 
-_Git Branch:_ `feat/setup-storage`  
-_Directories:_ `src/components/onboarding/`, `src/lib/storage/`, `src/components/common/`, `src/App.tsx`
+Each developer owns one work package with four equally weighted deliverables.
+Every package contains one review/hardening task so work is not divided into
+“feature work” for some people and only cleanup for others.
 
-- [x] **TASK-1.0: Repository Scaffolding & CI Pipeline**
-  - Scaffold Vite + React 19 + TypeScript + Tailwind CSS v4.
-  - Setup `.github/workflows/ci.yml` and branch protection on `main`.
-  - Author and freeze `src/types/trip.ts` contract and create `src/data/mockTrip.ts`.
-- [ ] **TASK-1.1: IndexedDB Storage Adapter (`dexieStorage.ts`)**
-  - Path: `src/lib/storage/dexieStorage.ts`
-  - Implement Dexie.js database schema storing active `TripState` under key `'active_trip'`.
-  - Export `saveTrip(trip: TripState): Promise<void>` and `loadTrip(): Promise<TripState | null>`.
-  - Add fallback to browser `localStorage` if IndexedDB fails or is unavailable.
-  - Acceptance: Calling `saveTrip()` persists trip state across browser page refreshes in <100ms.
-- [ ] **TASK-1.2: Trip Setup Form Component (`TripSetupForm.tsx`)**
-  - Path: `src/components/onboarding/TripSetupForm.tsx`
-  - Input 1: Destination selector (pre-locked to "New York City" for MVP).
-  - Input 2: Duration buttons (1, 2, or 3 days).
-  - Input 3: Pacing style radio pills (Relaxed, Moderate, Packed).
-  - Input 4: Category multi-select pills (History, Art, Food, Nature, Architecture, Nightlife).
-  - Form validation: Enforce at least 1 category selected before enabling "Generate Itinerary" button.
-- [ ] **TASK-1.3: Offline Status Banner (`OfflineBanner.tsx`)**
-  - Path: `src/components/common/OfflineBanner.tsx`
-  - Subscribe to `window.addEventListener('online')` and `'offline'`.
-  - Display non-intrusive top banner when offline: _"You are offline. Itineraries remain fully accessible."_
-- [ ] **TASK-1.4: Root App State Wiring (`App.tsx`)**
-  - Manage top-level state: `activeTrip: TripState | null` and `currentView: 'setup' | 'planner'`.
-  - Automatically load existing trip from `dexieStorage` on initial app mount (`useEffect`).
-  - Add a "New Trip / Reset" button in header that clears storage and returns to setup form.
-- [ ] **TASK-1.5: PWA Offline Bundle Caching (`vite-plugin-pwa`)**
-  - Configure `vite-plugin-pwa` in `vite.config.ts` with a service worker and web manifest.
-  - Cache all production assets (HTML, CSS, JS, SVG, JSON) so the web app boots under zero internet connection (airplane mode).
-  - Verify NFR1 & NFR2: Refreshing the app in Chrome DevTools offline mode renders the saved itinerary in <100ms.
+| Owner | Work package | Deliverables |
+|---|---|---|
+| Menachem | Persistence, offline, and integration | A1–A4 |
+| Abduallah | Catalog and scheduling engine | B1–B4 |
+| Derek | Timeline interaction and schedule correctness | C1–C4 |
+| Angel | Venue experience and quality verification | D1–D4 |
+
+Team members should work in their assigned directories, coordinate changes to
+the shared type contract, and open a review before marking a task `[x]`.
 
 ---
 
-### Slice 2: Synthesis Engine & Metrics — **Owner: Abduallah**
+## 4. Work package A — Menachem
 
-_Git Branch:_ `feat/synthesis-engine`  
-_Directories:_ `src/engine/scheduler.ts`, `src/engine/haversine.ts`, `src/components/summary/`
+**Theme:** Persistence, offline behavior, and integration
+**Primary locations:** `src/App.tsx`, `src/lib/storage/`,
+`src/components/common/`, `vite.config.ts`
 
-- [ ] **TASK-2.1: Haversine Distance Calculator (`haversine.ts`)**
-  - Path: `src/engine/haversine.ts`
-  - Export pure function `calculateDistance(lat1, lng1, lat2, lng2): number` returning distance in statute miles.
-  - Export `calculateTotalRouteDistance(stops: ScheduledStop[]): number`.
-  - Unit test: Verify distance between Times Square and Empire State Building is ~0.8 miles.
-- [ ] **TASK-2.2: Deterministic Scheduling Algorithm (`scheduler.ts`)**
-  - Path: `src/engine/scheduler.ts`
-  - Signature: `generateItinerary(params: UserPreferences, catalog: Venue[]): DaySchedule[]`
-  - Filter unvisited venues matching user's selected categories.
-  - Pick geographic anchor venue for each day; cluster secondary stops within $\le 2.0$ miles.
-  - Structure each day into `Morning` (9:00 AM - 12:00 PM), `Afternoon` (1:00 PM - 5:30 PM), `Evening` (7:00 PM - 10:00 PM).
-  - Mandatory Meal Windows: Insert 60-min Lunch slot (12:00 PM - 2:00 PM) and Dinner slot (6:30 PM - 9:00 PM) within 0.5 miles of adjacent attractions.
-  - Append default 15-minute transit buffers between all stops.
-- [ ] **TASK-2.3: Daily Summary Bar Component (`DaySummaryBar.tsx`)**
-  - Path: `src/components/summary/DaySummaryBar.tsx`
-  - Renders top sticky summary for the selected day:
-    - 🚶 Total walking distance (e.g., `4.2 mi`)
-    - ⏱️ Total dwell hours (e.g., `6.5 hrs`)
-    - 📍 Total stops count (e.g., `5 stops`)
-    - 🏷️ Active pace badge (e.g., `Moderate`)
-- [ ] **TASK-2.4: Transit Connector & Alerts (`TransitDivider.tsx`)**
-  - Path: `src/components/summary/TransitDivider.tsx`
-  - Displays connector line between stop cards with transit duration badge (e.g., `15 min transit`).
-  - Warning Alert: If distance between stops requires $\ge 45$ min transit, display amber alert pill (`⚠️ Long transit: 45+ min`).
+- [ ] **A1. Storage adapter**
+  - Create `src/lib/storage/dexieStorage.ts`.
+  - Implement typed `saveTrip(trip)` and `loadTrip()` functions.
+  - Store the active `TripState` in IndexedDB through Dexie.
+  - Fall back to `localStorage` when IndexedDB is unavailable or fails.
+  - Replace direct storage access in `App.tsx`.
+  - Verify save/load after a browser refresh.
 
----
+- [ ] **A2. Offline application bundle**
+  - Configure a service worker/PWA plugin.
+  - Cache production HTML, JavaScript, CSS, images, and local data.
+  - Add a web manifest if needed by the selected plugin.
+  - Verify that an already-loaded app refreshes successfully in browser offline
+    mode.
 
-### Slice 3: Interactive Timeline & Recalculation — **Owner: Derek**
+- [ ] **A3. Integration and migration hardening**
+  - Preserve existing saved trips while moving storage behind the adapter.
+  - Surface storage errors instead of silently presenting false success.
+  - Confirm reset behavior clears all active-trip storage.
+  - Confirm setup, planner, modal, editing, and persistence still work together.
 
-_Git Branch:_ `feat/timeline-feed`  
-_Directories:_ `src/components/timeline/`, `src/engine/recalculate.ts`
-
-- [ ] **TASK-3.1: Timetable Recalculation Logic (`recalculate.ts`)**
-  - Path: `src/engine/recalculate.ts`
-  - Pure function: `recalculateSchedule(stops: ScheduledStop[]): ScheduledStop[]`
-  - When a stop is moved up, moved down, or deleted:
-    - Re-index array order.
-    - Ripple arrival and departure times downstream so no schedule gaps or negative durations occur.
-    - Preserve fixed lunch (12–2 PM) and dinner (6:30–9 PM) anchors without collisions.
-- [ ] **TASK-3.2: Stop Activity Card Component (`ActivityCard.tsx`)**
-  - Path: `src/components/timeline/ActivityCard.tsx`
-  - Display:
-    - Arrival & departure time pills (e.g., `10:00 AM - 11:30 AM`).
-    - Dwell time badge (e.g., `90 min`).
-    - Venue name, address, category badge, and cost tier indicator (`$$`).
-    - Interactive controls: `Move Up` (▲), `Move Down` (▼), and `Remove` (🗑️) buttons.
-    - Click on card triggers venue inspection modal (Angel's slice).
-- [ ] **TASK-3.3: Timeline Planner Container (`TimelinePlanner.tsx`)**
-  - Path: `src/components/timeline/TimelinePlanner.tsx`
-  - Day tab switcher: Render horizontal tabs for `Day 1`, `Day 2`, `Day 3`.
-  - Chronological time-block sections: `Morning`, `Afternoon`, `Evening`.
-  - Embed `TransitDivider` components between consecutive `ActivityCard` items.
-- [ ] **TASK-3.4: Wire Interactive Actions to State**
-  - Connect `Move Up` / `Move Down` to swap stops in array and execute `recalculateSchedule()`.
-  - Connect `Remove` to delete stop and pull subsequent stops forward.
+- [ ] **A4. Workstream verification**
+  - Add focused storage/integration tests where practical.
+  - Run the airplane-mode acceptance procedure.
+  - Document the result and any limitations in the pull request.
+  - Mark A1–A4 complete only after another teammate reviews the handoff.
 
 ---
 
-### Slice 4: Venues, Inspection Modal & Seed Data — **Owner: Angel**
+## 5. Work package B — Abduallah
 
-_Git Branch:_ `feat/venues-modal`  
-_Directories:_ `public/data/nyc_venues.json`, `src/components/venues/`, `src/lib/venueFilters.ts`
+**Theme:** Final catalog input and scheduling engine
+**Primary locations:** `public/data/`, `src/data/`, `src/engine/`,
+`src/types/trip.ts`
 
-- [ ] **TASK-4.1: Curated NYC POI Seed Dataset (`nyc_venues.json`)**
-  - Path: `public/data/nyc_venues.json`
-  - Author exactly 40 authentic New York City venues strictly adhering to the `Venue` interface in `src/types/trip.ts`.
-  - Balance categories: 8 Food/Dining, 8 Art/Museums, 8 History, 6 Nature/Parks, 5 Architecture, 5 Nightlife.
-  - Include accurate lat/lng coordinates, realistic dwell times (30–120 min), opening hours, closing hours, and price tiers (`$` to `$$$$`).
-  - Validation: Ensure all 40 items parse validly with zero TypeScript property warnings.
-- [ ] **TASK-4.2: Venue Filters & Helpers (`venueFilters.ts`)**
-  - Path: `src/lib/venueFilters.ts`
-  - Export `isVenueOpen(venue: Venue, timeString: string): boolean`.
-  - Export `filterByCategory(venues: Venue[], category: Category): Venue[]`.
-  - Export `getGoogleMapsUrl(venue: Venue): string` (deep link: `https://www.google.com/maps/search/?api=1&query=...`).
-- [ ] **TASK-4.3: Venue Inspection Modal (`VenueModal.tsx`)**
-  - Path: `src/components/venues/VenueModal.tsx`
-  - Pop-up modal opened when user clicks any `ActivityCard`:
-    - Full venue photo / placeholder banner.
-    - Category pill, cost tier (`$$`), and address.
-    - Operating hours breakdown with "Open Now" badge.
-    - "Open in Google Maps" button (launches external navigation).
-- [ ] **TASK-4.4: Quick-Add Venue Catalog Drawer (`QuickAddDrawer.tsx`)**
-  - Path: `src/components/venues/QuickAddDrawer.tsx`
-  - Slide-out bottom sheet/drawer listing unvisited venues filtered by category.
-  - Allows user to click `+ Add to Day` to manually insert an attraction into the active schedule.
+- [ ] **B1. Final venue catalog**
+  - Create `public/data/nyc_venues.json`.
+  - Include exactly 40 authentic NYC venues:
+    - 8 Food/Dining
+    - 8 Art/Museums
+    - 8 History
+    - 6 Nature/Parks
+    - 5 Architecture
+    - 5 Nightlife
+  - Validate every item against the shared `Venue` contract.
+  - Include realistic coordinates, dwell times, hours, descriptions, and costs.
+  - Replace the temporary TypeScript catalog as the runtime source.
+
+- [ ] **B2. Geographic scheduling**
+  - Select a deterministic geographic anchor for each day.
+  - Prefer secondary venues within two miles of the anchor.
+  - Define a deterministic fallback when too few nearby venues exist.
+  - Preserve selected categories, duration, pacing, and stable output.
+  - Add tests for clustered and fallback catalogs.
+
+- [ ] **B3. Time and meal constraints**
+  - Assign Morning, Afternoon, and Evening using recalculated times.
+  - Add lunch and dinner anchors within the required windows.
+  - Prevent meal, venue dwell, and travel collisions.
+  - Respect venue opening and closing hours.
+  - Add tests for normal, boundary, and compressed schedules.
+
+- [ ] **B4. Engine review and metrics**
+  - Review Haversine, travel-time, scheduler, and recalculation interfaces.
+  - Keep engine functions pure and replaceable by future routing providers.
+  - Verify walking totals and dwell totals after generation and edits.
+  - Run the complete engine test suite and obtain teammate review.
 
 ---
 
-## 🔗 Step-by-Step Integration Milestones
+## 6. Work package C — Derek
 
-### Milestone 1: Contracts & Data (Oct 25 – Oct 27)
+**Theme:** Timeline interaction and schedule correctness
+**Primary locations:** `src/components/timeline/`,
+`src/engine/recalculate.ts`, `tests/engine/`
 
-- **Goal:** Everyone can run the app locally and see a static 3-day demo trip.
-- **Checkpoint:** Menachem's `mockTrip.ts` renders in `App.tsx`; Angel's `nyc_venues.json` is committed and validated.
+- [ ] **C1. Timeline presentation**
+  - Review the day tabs, stop cards, time blocks, metrics, and empty state.
+  - Ensure arrival/departure times and dwell duration are clear.
+  - Ensure controls remain usable at mobile widths.
+  - Extract `ActivityCard.tsx` if it improves readability and testability.
 
-### Milestone 2: Pure Domain Logic (Oct 28 – Oct 31)
+- [ ] **C2. Edit and recalculate behavior**
+  - Moving a stop must re-index the day and ripple all downstream times.
+  - Removing a stop must pull later stops forward.
+  - Recalculate travel metadata, walking totals, and dwell totals.
+  - Keep schedules chronological without negative or overlapping durations.
 
-- **Goal:** All mathematical and algorithmic functions are complete with zero UI dependencies.
-- **Checkpoint:**
-  - Running `scheduler.ts` outputs a valid 3-day `DaySchedule[]` with meals and transit.
-  - Running `recalculate.ts` successfully shifts times without crashing.
-  - Running `dexieStorage.ts` saves and retrieves from IndexedDB in the browser console.
+- [ ] **C3. Meal-aware edge cases**
+  - Recalculate correctly around lunch and dinner anchors supplied by B3.
+  - Test moving a stop across a meal boundary.
+  - Test removing the stop before and after a meal anchor.
+  - Define and test behavior when a day becomes empty.
 
-### Milestone 3: Feature UI Components (Nov 1 – Nov 4)
+- [ ] **C4. Timeline verification**
+  - Add focused tests for reorder, removal, empty days, long walks, and
+    boundary times.
+  - Manually verify the timeline against generated and edited itineraries.
+  - Obtain a teammate review before marking the work package complete.
 
-- **Goal:** Each member completes their independent visual components.
-- **Checkpoint:** Setup form renders inputs; Timeline renders cards; Summary bar renders metrics; Venue modal opens on click.
+---
 
-### Milestone 4: Integration in `App.tsx` & Offline Durability (Nov 5 – Nov 7)
+## 7. Work package D — Angel
 
-- **Goal:** Full app loop is connected from form submission to timeline editing.
-- **Checkpoint (The Airplane Mode Test):**
-  1. Open app in Chrome, select NYC, 3 Days, Packed, History + Food.
-  2. Click "Generate Itinerary".
-  3. Turn on laptop **Airplane Mode** (disconnect Wi-Fi completely).
-  4. Refresh the page (`F5`).
-  5. The itinerary **must load immediately (<100ms)** and allow swapping/reordering without errors.
+**Theme:** Venue experience and quality verification
+**Primary locations:** `src/components/venues/`, `src/lib/`,
+`src/components/onboarding/`, `src/styles/`, `tests/`
 
-### Milestone 5: Demo Rehearsal (Nov 8 – Nov 10)
+- [ ] **D1. Venue helpers and detail experience**
+  - Create `src/lib/venueFilters.ts`.
+  - Implement category filtering, opening-hours validation, and map URL
+    generation.
+  - Update the modal to use the shared map helper.
+  - Add accurate Open Now/Closed presentation based on venue hours.
+  - Add focused helper and modal behavior tests where practical.
 
-- **Goal:** Rehearse the 3-minute classroom presentation.
-- **Presentation Script:**
-  1. _0:00–0:45 (The Problem & Setup):_ Show form, pick preferences, click Generate.
-  2. _0:45–1:45 (The Engine & Timeline):_ Highlight 2-mile clustering, meal slots, and swap a stop to show downstream recalculation.
-  3. _1:45–2:30 (Offline Demo):_ Disconnect Wi-Fi live, refresh the page, prove 100% offline persistence.
-  4. _2:30–3:00 (Q&A):_ Answer questions from professor and classmates.
+- [ ] **D2. Catalog interaction**
+  - Add a quick-add catalog drawer for unvisited venues.
+  - Filter the drawer by category.
+  - Add a selected venue to the active day.
+  - Trigger schedule recalculation after insertion.
+
+- [ ] **D3. Responsive and visual quality**
+  - Verify setup, planner, modal, buttons, tabs, cards, and travel dividers at
+    a 360px viewport.
+  - Fix overflow, cramped controls, and unreadable content.
+  - Preserve the green theme and high-contrast requirements.
+
+- [ ] **D4. Quality and acceptance review**
+  - Run the complete happy path with multiple categories and trip durations.
+  - Verify venue details, map links, hours, quick-add, and edited schedules.
+  - Review the final catalog and UI changes with the other developers.
+  - Record any known limitations before demo freeze.
+
+---
+
+## 8. Shared contract and engineering rules
+
+- [ ] **E1. Shared type review**
+  - Keep `src/types/trip.ts` as the single source of truth.
+  - Coordinate any contract change across all four work packages.
+  - Do not add duplicate venue, stop, or travel types elsewhere.
+
+- [ ] **E2. Test and validation gate**
+  - `npm test` passes.
+  - `npm run build` passes.
+  - `npm run lint` passes.
+  - Targeted Prettier checks pass.
+  - `git diff --check` passes.
+  - Each owner includes exact validation results in their handoff.
+
+- [ ] **E3. Final browser acceptance**
+  - Generate a three-day itinerary with multiple categories.
+  - Move a middle stop and verify downstream changes.
+  - Remove a stop and verify chronological order.
+  - Add a venue through quick-add and verify recalculation.
+  - Refresh and recover the trip.
+  - Disable the network, refresh, and recover the trip after PWA work.
+
+- [ ] **E4. Demo rehearsal and scope freeze**
+  - Rehearse the three-minute presentation.
+  - Demonstrate setup, generation, metrics, travel estimates, editing, venue
+    details, persistence, and offline behavior if verified.
+  - Freeze new features after the rehearsal.
+
+---
+
+## 9. Definition of done
+
+The team may call the classroom MVP complete only when:
+
+- [ ] Work packages A, B, C, and D have been reviewed and accepted.
+- [ ] Shared validation gates E1–E4 pass.
+- [ ] Offline refresh has been demonstrated, not only inferred from a banner.
+- [ ] The final 40-item catalog is loaded and validated.
+- [ ] Scheduling constraints and edit behavior have automated coverage.
+- [ ] The team has documented known limitations and frozen the demo scope.
+
+---
+
+## 10. Deferred after the classroom MVP
+
+- Authentication, accounts, cloud synchronization, and collaboration
+- Multi-destination support
+- Live Google Maps/Mapbox/Yelp/TripAdvisor APIs
+- Booking, payments, reservations, and live navigation
+- Budgets, favorites, duplication, and export formats
+- AI-generated recommendations
+- Full route optimization beyond deterministic local heuristics

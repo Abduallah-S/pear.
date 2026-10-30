@@ -54,6 +54,8 @@ To eliminate Git merge conflicts, code ownership is partitioned into four vertic
 
 ## 4. Coding Standards & Technical Guardrails
 
+- **Modular Code Placement:** Before adding code, inspect the existing architecture and place each responsibility in its appropriate directory and module. Keep `App.tsx` limited to top-level composition, state orchestration, and integration; place reusable UI in components, domain logic in pure engine modules, data in catalog/data modules, and persistence in storage helpers.
+- **Design for Modification and Scale:** Prefer focused, single-responsibility files with clear typed interfaces and props. When a file starts accumulating unrelated markup, data, business logic, or side effects, extract that responsibility into the appropriate existing module or create a well-named module in the correct directory. Do not allow convenience implementations to make one file grow into a monolith; preserve seams that make future features, testing, and team ownership straightforward.
 - **Component Style:** Functional React components with TypeScript props interfaces. Keep components single-responsibility and easy to read.
 - **Styling:** Use Tailwind CSS utility classes. Always ensure high-contrast outdoor legibility (`text-slate-900`, `bg-white`, `border-slate-200`) and test against a minimum mobile viewport of 360px.
 - **Icons:** Use `lucide-react` exclusively.
