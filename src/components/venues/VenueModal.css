@@ -1,0 +1,72 @@
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: #17231d99;
+}
+
+.venue-modal {
+  position: relative;
+  max-width: 440px;
+  padding: 34px;
+  border-radius: 18px;
+  background: #fff;
+  box-shadow: 0 20px 80px #17231d55;
+}
+
+.venue-modal h2 {
+  margin: 18px 0 8px;
+  font-size: 1.7rem;
+  letter-spacing: -0.05em;
+}
+
+.venue-modal p {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  color: #66756b;
+  line-height: 1.5;
+}
+
+.venue-modal .address-line {
+  align-items: flex-start;
+}
+
+.address-line svg {
+  flex: 0 0 auto;
+  margin-top: 4px;
+}
+
+.modal-close {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  border: 0;
+  color: #748178;
+  background: none;
+  cursor: pointer;
+}
+
+.modal-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 22px 0;
+}
+
+.modal-meta span {
+  padding: 7px 9px;
+  border-radius: 7px;
+  color: #55705c;
+  background: #eef4ed;
+  font-size: 0.75rem;
+}
+
+.map-link {
+  box-sizing: border-box;
+  margin-top: 0;
+  text-decoration: none;
+}

@@ -1,0 +1,31 @@
+import { Footprints } from 'lucide-react';
+import type { TravelEstimate } from '../../types/trip';
+import './TransitDivider.css';
+
+interface TransitDividerProps {
+  estimate?: TravelEstimate;
+}
+
+function formatTravelDuration(minutes: number) {
+  if (minutes < 60) return `${minutes} min`;
+
+  const hours = Math.floor(minutes / 60);
+  const remainingMinutes = minutes % 60;
+  return `${hours} hour${hours === 1 ? '' : 's'} ${remainingMinutes} min`;
+}
+
+export function TransitDivider({ estimate }: TransitDividerProps) {
+  if (!estimate) return null;
+
+  return (
+    <div className="transit-divider" aria-label="Estimated travel time">
+      <span className="transit-line" />
+      <span className="transit-badge">
+        <Footprints size={14} />
+        {formatTravelDuration(estimate.durationMinutes)} walk ·{' '}
+        {estimate.distanceMiles} mi
+      </span>
+      <span className="transit-line" />
+    </div>
+  );
+}
