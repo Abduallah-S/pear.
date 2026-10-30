@@ -19,6 +19,59 @@
 
 ---
 
+## 🎯 Two-Week Classroom MVP Scope
+
+**MVP definition of done:** A user can create a 1–3 day NYC itinerary, view scheduled stops, move or delete stops, refresh the page, and continue using the saved itinerary offline.
+
+### In scope
+
+- NYC-only local venue catalog.
+- Setup for duration, pace, and interest categories.
+- Deterministic itinerary generation with time blocks, meals, and transit buffers.
+- Daily timeline, metrics, and venue detail views.
+- Stop move/delete actions with downstream time recalculation.
+- IndexedDB persistence with localStorage fallback.
+- Responsive mobile and desktop presentation.
+
+### Deferred until after the classroom MVP
+
+- Authentication, accounts, and cloud synchronization.
+- Multiple destinations and live external APIs.
+- Collaboration, sharing, and multi-device editing.
+- Booking, payments, live navigation, and reservations.
+- Budgets, favorites, duplication, and export formats.
+
+### Daily execution checklist
+
+- [ ] **Day 1 — Oct 29:** Replace the starter screen with the Pear app shell; confirm the setup-to-planner route.
+- [ ] **Day 2 — Oct 30:** Add the NYC seed dataset and setup form; render a sample itinerary.
+- [ ] **Day 3 — Oct 31:** Implement Haversine distance and venue/category filtering.
+- [ ] **Day 4 — Nov 1:** Implement daily grouping, pacing rules, and deterministic stop selection.
+- [ ] **Day 5 — Nov 2:** Add time blocks, meal windows, transit buffers, and scheduling tests.
+- [ ] **Day 6 — Nov 3:** Build timeline tabs and activity cards.
+- [ ] **Day 7 — Nov 4:** Add daily summaries, venue details, and map links.
+- [ ] **Day 8 — Nov 5:** Verify the responsive layout at a 360px viewport.
+- [ ] **Day 9 — Nov 6:** Implement move up/down and stop deletion.
+- [ ] **Day 10 — Nov 7:** Implement downstream timetable recalculation and edge-case handling.
+- [ ] **Day 11 — Nov 8:** Add IndexedDB/localStorage persistence and reset behavior.
+- [ ] **Day 12 — Nov 9:** Wire the complete app state and verify refresh/offline behavior.
+- [ ] **Day 13 — Nov 10:** Run build, lint, and focused tests; fix integration defects.
+- [ ] **Day 14 — Nov 11:** Rehearse the three-minute demo and freeze MVP scope.
+- [ ] **Demo window — Nov 10–12:** Present the stable happy path; do not introduce new features.
+
+### MVP acceptance checklist
+
+- [ ] A user can complete setup with at least one category selected.
+- [ ] Generated stops match selected categories and fit the selected number of days.
+- [ ] Each day displays usable times, venue context, and summary metrics.
+- [ ] Moving or removing a stop produces a valid chronological schedule.
+- [ ] Saved state survives a browser refresh.
+- [ ] Saved state remains available in browser offline mode.
+- [ ] `npm run build` passes with zero errors.
+- [ ] `npm run lint` passes without new errors.
+
+---
+
 ## 👤 Individual Workstream Task Lists
 
 ---
