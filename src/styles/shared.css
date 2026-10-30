@@ -1,0 +1,59 @@
+.primary-button,
+.ghost-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 0;
+  border-radius: 10px;
+  padding: 13px 18px;
+  color: #fff;
+  background: #356b40;
+  font: inherit;
+  font-weight: 750;
+  cursor: pointer;
+}
+
+.primary-button {
+  width: 100%;
+  margin-top: 28px;
+}
+
+.primary-button.compact {
+  width: auto;
+  margin: 0 0 20px;
+}
+
+.primary-button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.ghost-button {
+  padding: 9px 13px;
+  color: #356b40;
+  background: #e7f2e7;
+  font-size: 0.8rem;
+}
+
+.category-label,
+.step-pill {
+  padding: 5px 10px;
+  border-radius: 99px;
+  color: #47764e;
+  background: #e7f2e7;
+  font-size: 0.7rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0 0 14px;
+  color: #4b7c54;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+}

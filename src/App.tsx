@@ -1,121 +1,195 @@
-import { useState } from 'react';
-import heroImg from './assets/hero.png';
-import reactLogo from './assets/react.svg';
-import viteLogo from './assets/vite.svg';
-import './App.css';
+import { useEffect, useMemo, useState } from 'react';
+import { RotateCcw, WifiOff } from 'lucide-react';
+import type {
+  Category,
+  PacingStyle,
+  ScheduledStop,
+  TripState,
+} from './types/trip';
+import { nycVenues } from './data/nycVenues';
+import { recalculateDaySchedule } from './engine/recalculate';
+import { generateTrip } from './engine/scheduler';
+import { TripSetupForm } from './components/onboarding/TripSetupForm';
+import { TimelinePlanner } from './components/timeline/TimelinePlanner';
+import { VenueModal } from './components/venues/VenueModal';
+import './styles/layout.css';
+import './styles/shared.css';
+
+const STORAGE_KEY = 'pear-active-trip';
+function loadSavedTrip(): TripState | null {
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY);
+    if (!saved) return null;
+    const parsedTrip = JSON.parse(saved) as TripState;
+    return {
+      ...parsedTrip,
+      days: parsedTrip.days.map((day) => recalculateDaySchedule(day)),
+    };
+  } catch (error) {
+    console.error('Pear could not load the saved trip.', error);
+    return null;
+  }
+}
 
 function App() {
-  const [count, setCount] = useState(0);
+  const [trip, setTrip] = useState<TripState | null>(loadSavedTrip);
+  const [durationDays, setDurationDays] = useState<1 | 2 | 3>(2);
+  const [pacing, setPacing] = useState<PacingStyle>('Moderate');
+  const [selectedCategories, setSelectedCategories] = useState<Category[]>([
+    'History',
+    'Food',
+  ]);
+  const [activeDay, setActiveDay] = useState(1);
+  const [offline, setOffline] = useState(!navigator.onLine);
+  const [selectedStop, setSelectedStop] = useState<ScheduledStop | null>(null);
+
+  useEffect(() => {
+    const handleOnline = () => setOffline(false);
+    const handleOffline = () => setOffline(true);
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+    return () => {
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!trip) return;
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(trip));
+    } catch (error) {
+      console.error('Pear could not save the current trip.', error);
+    }
+  }, [trip]);
+
+  useEffect(() => {
+    if (!selectedStop) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        if (document.activeElement instanceof HTMLElement) {
+          document.activeElement.blur();
+        }
+        setSelectedStop(null);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [selectedStop]);
+
+  const activeSchedule = useMemo(
+    () =>
+      trip?.days.find((day) => day.dayNumber === activeDay) ?? trip?.days[0],
+    [activeDay, trip],
+  );
+
+  const generate = () => {
+    const nextTrip = generateTrip(
+      nycVenues,
+      durationDays,
+      pacing,
+      selectedCategories,
+    );
+    setTrip(nextTrip);
+    setActiveDay(1);
+    window.scrollTo(0, 0);
+  };
+
+  const reset = () => {
+    localStorage.removeItem(STORAGE_KEY);
+    setTrip(null);
+    setSelectedStop(null);
+  };
+
+  const updateStops = (nextStops: ScheduledStop[]) => {
+    if (!trip || !activeSchedule) return;
+    const recalculatedDay = recalculateDaySchedule({
+      ...activeSchedule,
+      stops: nextStops,
+    });
+    const days = trip.days.map((day) =>
+      day.dayNumber === activeSchedule.dayNumber ? recalculatedDay : day,
+    );
+    setTrip({ ...trip, days, lastUpdated: new Date().toISOString() });
+  };
+
+  const moveStop = (index: number, direction: -1 | 1) => {
+    if (!activeSchedule) return;
+    const nextIndex = index + direction;
+    if (nextIndex < 0 || nextIndex >= activeSchedule.stops.length) return;
+    const nextStops = [...activeSchedule.stops];
+    [nextStops[index], nextStops[nextIndex]] = [
+      nextStops[nextIndex],
+      nextStops[index],
+    ];
+    updateStops(nextStops);
+  };
+
+  const removeStop = (index: number) => {
+    if (!activeSchedule) return;
+    updateStops(
+      activeSchedule.stops.filter((_, stopIndex) => stopIndex !== index),
+    );
+  };
 
   return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
+    <div className="app-shell">
+      {offline && (
+        <div className="offline-banner">
+          <WifiOff size={16} /> You are offline. Your itineraries remain
+          accessible.
         </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.tsx</code> and save to test <code>HMR</code>
-          </p>
+      )}
+      <header
+        className={trip ? 'topbar planner-topbar' : 'topbar setup-topbar'}
+      >
+        <div className="brand">
+          <img className="brand-logo" src="/pear-logo.png?v=3" alt="Pear" />
         </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
-        </button>
-      </section>
+        {trip && (
+          <button className="ghost-button" onClick={reset}>
+            <RotateCcw size={16} /> New trip
+          </button>
+        )}
+      </header>
 
-      <div className="ticks"></div>
+      {!trip ? (
+        <main className="setup-layout">
+          <section className="hero-copy">
+            <h1>Make time for the moments that matter.</h1>
+            <p className="hero-text">
+              Build a balanced New York City itinerary in seconds,
+              <br />
+              then take it with you—even offline.
+            </p>
+          </section>
+          <TripSetupForm
+            durationDays={durationDays}
+            pacing={pacing}
+            selectedCategories={selectedCategories}
+            onDurationChange={setDurationDays}
+            onPacingChange={setPacing}
+            onCategoriesChange={setSelectedCategories}
+            onGenerate={generate}
+          />
+        </main>
+      ) : (
+        <TimelinePlanner
+          trip={trip}
+          activeDay={activeDay}
+          activeSchedule={activeSchedule}
+          onDayChange={setActiveDay}
+          onRegenerate={generate}
+          onSelectStop={setSelectedStop}
+          onMoveStop={moveStop}
+          onRemoveStop={removeStop}
+        />
+      )}
 
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
-        </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
-
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
+      {selectedStop && (
+        <VenueModal stop={selectedStop} onClose={() => setSelectedStop(null)} />
+      )}
+    </div>
   );
 }
 

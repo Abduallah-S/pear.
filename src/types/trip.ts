@@ -20,6 +20,12 @@ export interface Venue {
   imageUrl?: string;
 }
 
+export interface TravelEstimate {
+  distanceMiles: number;
+  durationMinutes: number;
+  mode: 'walking';
+}
+
 export interface ScheduledStop {
   id: string; // unique stop instance ID
   venueId: string;
@@ -29,7 +35,8 @@ export interface ScheduledStop {
   arrivalTime: string; // "09:30 AM"
   departureTime: string; // "11:00 AM"
   isMealSlot?: boolean;
-  transitBufferMinutes: number; // default 15
+  transitBufferMinutes: number; // estimated travel time from the previous stop
+  travelFromPrevious?: TravelEstimate;
 }
 
 export interface DaySchedule {

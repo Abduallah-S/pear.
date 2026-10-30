@@ -1,0 +1,32 @@
+.transit-divider {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 14px 34px;
+  color: #76847b;
+}
+
+.transit-line {
+  flex: 1;
+  height: 1px;
+  background: #dfe5dc;
+}
+
+.transit-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 10px;
+  border: 1px solid #dfe5dc;
+  border-radius: 99px;
+  color: #55705c;
+  background: #f7faf6;
+  font-size: 0.72rem;
+  white-space: nowrap;
+}
+
+@media (max-width: 720px) {
+  .transit-divider {
+    margin: 14px 12px;
+  }
+}
