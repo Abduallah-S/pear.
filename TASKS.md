@@ -96,7 +96,7 @@ the shared type contract, and open a review before marking a task `[x]`.
 **Primary locations:** `src/App.tsx`, `src/lib/storage/`,
 `src/components/common/`, `vite.config.ts`
 
-- [ ] **A1. Storage adapter**
+- [x] **A1. Storage adapter**
   - Create `src/lib/storage/dexieStorage.ts`.
   - Implement typed `saveTrip(trip)` and `loadTrip()` functions.
   - Store the active `TripState` in IndexedDB through Dexie.
@@ -104,14 +104,14 @@ the shared type contract, and open a review before marking a task `[x]`.
   - Replace direct storage access in `App.tsx`.
   - Verify save/load after a browser refresh.
 
-- [ ] **A2. Offline application bundle**
+- [x] **A2. Offline application bundle**
   - Configure a service worker/PWA plugin.
   - Cache production HTML, JavaScript, CSS, images, and local data.
   - Add a web manifest if needed by the selected plugin.
   - Verify that an already-loaded app refreshes successfully in browser offline
     mode.
 
-- [ ] **A3. Integration and migration hardening**
+- [x] **A3. Integration and migration hardening**
   - Preserve existing saved trips while moving storage behind the adapter.
   - Surface storage errors instead of silently presenting false success.
   - Confirm reset behavior clears all active-trip storage.
