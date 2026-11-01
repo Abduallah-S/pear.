@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { RotateCcw, WifiOff } from 'lucide-react';
+import { AlertCircle, RotateCcw, WifiOff, X } from 'lucide-react';
 import type {
   Category,
   PacingStyle,
@@ -9,30 +9,17 @@ import type {
 import { nycVenues } from './data/nycVenues';
 import { recalculateDaySchedule } from './engine/recalculate';
 import { generateTrip } from './engine/scheduler';
+import { clearTrip, loadTrip, saveTrip } from './lib/storage/dexieStorage';
 import { TripSetupForm } from './components/onboarding/TripSetupForm';
 import { TimelinePlanner } from './components/timeline/TimelinePlanner';
 import { VenueModal } from './components/venues/VenueModal';
 import './styles/layout.css';
 import './styles/shared.css';
 
-const STORAGE_KEY = 'pear-active-trip';
-function loadSavedTrip(): TripState | null {
-  try {
-    const saved = localStorage.getItem(STORAGE_KEY);
-    if (!saved) return null;
-    const parsedTrip = JSON.parse(saved) as TripState;
-    return {
-      ...parsedTrip,
-      days: parsedTrip.days.map((day) => recalculateDaySchedule(day)),
-    };
-  } catch (error) {
-    console.error('Pear could not load the saved trip.', error);
-    return null;
-  }
-}
-
 function App() {
-  const [trip, setTrip] = useState<TripState | null>(loadSavedTrip);
+  const [trip, setTrip] = useState<TripState | null>(null);
+  const [isInitializing, setIsInitializing] = useState(true);
+  const [storageError, setStorageError] = useState<string | null>(null);
   const [durationDays, setDurationDays] = useState<1 | 2 | 3>(2);
   const [pacing, setPacing] = useState<PacingStyle>('Moderate');
   const [selectedCategories, setSelectedCategories] = useState<Category[]>([
@@ -42,6 +29,35 @@ function App() {
   const [activeDay, setActiveDay] = useState(1);
   const [offline, setOffline] = useState(!navigator.onLine);
   const [selectedStop, setSelectedStop] = useState<ScheduledStop | null>(null);
+
+  useEffect(() => {
+    let isMounted = true;
+    loadTrip()
+      .then((savedTrip) => {
+        if (!isMounted) return;
+        if (savedTrip) {
+          setTrip({
+            ...savedTrip,
+            days: savedTrip.days.map((day) => recalculateDaySchedule(day)),
+          });
+        }
+      })
+      .catch((error) => {
+        console.error('Pear could not load the saved trip.', error);
+        if (isMounted) {
+          setStorageError('Could not load saved trip from storage.');
+        }
+      })
+      .finally(() => {
+        if (isMounted) {
+          setIsInitializing(false);
+        }
+      });
+
+    return () => {
+      isMounted = false;
+    };
+  }, []);
 
   useEffect(() => {
     const handleOnline = () => setOffline(false);
@@ -55,13 +71,12 @@ function App() {
   }, []);
 
   useEffect(() => {
-    if (!trip) return;
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(trip));
-    } catch (error) {
+    if (isInitializing || !trip) return;
+    saveTrip(trip).catch((error) => {
       console.error('Pear could not save the current trip.', error);
-    }
-  }, [trip]);
+      setStorageError('Failed to save trip updates to storage.');
+    });
+  }, [trip, isInitializing]);
 
   useEffect(() => {
     if (!selectedStop) return;
@@ -95,8 +110,13 @@ function App() {
     window.scrollTo(0, 0);
   };
 
-  const reset = () => {
-    localStorage.removeItem(STORAGE_KEY);
+  const reset = async () => {
+    try {
+      await clearTrip();
+    } catch (error) {
+      console.error('Pear could not clear saved trip.', error);
+      setStorageError('Failed to clear saved trip from storage.');
+    }
     setTrip(null);
     setSelectedStop(null);
   };
@@ -132,12 +152,46 @@ function App() {
     );
   };
 
+  if (isInitializing) {
+    return (
+      <div className="app-shell">
+        <header className="topbar setup-topbar">
+          <div className="brand">
+            <img className="brand-logo" src="/pear-logo.png?v=3" alt="Pear" />
+          </div>
+        </header>
+      </div>
+    );
+  }
+
   return (
     <div className="app-shell">
       {offline && (
         <div className="offline-banner">
           <WifiOff size={16} /> You are offline. Your itineraries remain
           accessible.
+        </div>
+      )}
+      {storageError && (
+        <div className="error-banner" role="alert">
+          <AlertCircle size={16} />
+          <span>{storageError}</span>
+          <button
+            type="button"
+            onClick={() => setStorageError(null)}
+            aria-label="Dismiss alert"
+            style={{
+              marginLeft: 'auto',
+              background: 'none',
+              border: 'none',
+              cursor: 'pointer',
+              color: 'inherit',
+              display: 'flex',
+              alignItems: 'center',
+            }}
+          >
+            <X size={14} />
+          </button>
         </div>
       )}
       <header

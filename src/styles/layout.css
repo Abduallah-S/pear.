@@ -69,6 +69,17 @@
   font-size: 0.82rem;
 }
 
+.error-banner {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 9px 16px;
+  color: #7f1d1d;
+  background: #fee2e2;
+  font-size: 0.82rem;
+}
+
 .setup-layout,
 .planner {
   max-width: 1080px;
