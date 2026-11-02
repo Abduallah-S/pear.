@@ -37,7 +37,7 @@ export function VenueModal({ stop, onClose }: VenueModalProps) {
         </div>
         <a
           className="primary-button map-link"
-          href={`https://www.google.com/maps/search/?api=1&query=${stop.venue.lat},${stop.venue.lng}`}
+          href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(stop.venue.name + ' ' + stop.venue.address)}`}
           target="_blank"
           rel="noreferrer"
         >
