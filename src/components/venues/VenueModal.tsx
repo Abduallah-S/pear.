@@ -1,5 +1,5 @@
 import { MapPin, X } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   formatVenueHour,
   getVenueMapUrl,
@@ -16,60 +16,77 @@ interface VenueModalProps {
 
 export function VenueModal({ stop, onClose }: VenueModalProps) {
   const [now, setNow] = useState(() => new Date());
+  const dialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const element = dialog.current;
+    element?.showModal();
+    return () => element?.close();
+  }, []);
   useEffect(() => {
     const timer = window.setInterval(() => setNow(new Date()), 1000);
     return () => window.clearInterval(timer);
   }, []);
   const open = isVenueOpen(stop.venue, now);
   return (
-    <div className="modal-backdrop" onClick={onClose}>
-      <div className="venue-modal" onClick={(event) => event.stopPropagation()}>
-        <button
-          className="modal-close"
-          onClick={onClose}
-          aria-label="Close venue details"
-        >
-          <X size={18} />
-        </button>
-        <span className="category-label">{stop.venue.category}</span>
-        <h2>{stop.venue.name}</h2>
-        <p
-          role="status"
-          className={open === true ? 'text-green-800' : 'text-slate-900'}
-        >
-          {open === null
-            ? 'Hours unavailable'
-            : open
-              ? 'Open now'
-              : 'Closed now'}
-          {' · New York time'}
-        </p>
-        <p>{stop.venue.description}</p>
-        <p className="address-line">
-          <MapPin size={15} /> <span>{stop.venue.address}</span>
-        </p>
-        <div className="modal-meta">
-          <span>{stop.venue.dwellTimeMinutes} min visit</span>
-          <span>{stop.venue.costTier}</span>
-          <span>
-            {hasValidOpeningHours(stop.venue)
-              ? `${formatVenueHour(stop.venue.openingHour)}–${formatVenueHour(stop.venue.closingHour)}${stop.venue.closingHour < stop.venue.openingHour ? ' (next day)' : ''}`
-              : 'Hours unavailable'}
-          </span>
-        </div>
-        <p>
-          Based on catalog hours; weekday, seasonal, and holiday exceptions are
-          not included.
-        </p>
-        <a
-          className="primary-button map-link"
-          href={getVenueMapUrl(stop.venue)}
-          target="_blank"
-          rel="noreferrer"
-        >
-          Open in Google Maps <MapPin size={16} />
-        </a>
+    <dialog
+      ref={dialog}
+      className="venue-modal"
+      aria-labelledby="venue-title"
+      onCancel={onClose}
+      onClick={(event) => {
+        if (event.target === event.currentTarget) {
+          const bounds = event.currentTarget.getBoundingClientRect();
+          if (
+            event.clientX < bounds.left ||
+            event.clientX > bounds.right ||
+            event.clientY < bounds.top ||
+            event.clientY > bounds.bottom
+          )
+            onClose();
+        }
+      }}
+    >
+      <button
+        className="modal-close"
+        onClick={onClose}
+        aria-label="Close venue details"
+      >
+        <X size={18} />
+      </button>
+      <span className="category-label">{stop.venue.category}</span>
+      <h2 id="venue-title">{stop.venue.name}</h2>
+      <p
+        role="status"
+        className={open === true ? 'text-green-800' : 'text-slate-900'}
+      >
+        {open === null ? 'Hours unavailable' : open ? 'Open now' : 'Closed now'}
+        {' · New York time'}
+      </p>
+      <p>{stop.venue.description}</p>
+      <p className="address-line">
+        <MapPin size={15} /> <span>{stop.venue.address}</span>
+      </p>
+      <div className="modal-meta">
+        <span>{stop.venue.dwellTimeMinutes} min visit</span>
+        <span>{stop.venue.costTier}</span>
+        <span>
+          {hasValidOpeningHours(stop.venue)
+            ? `${formatVenueHour(stop.venue.openingHour)}–${formatVenueHour(stop.venue.closingHour)}${stop.venue.closingHour < stop.venue.openingHour ? ' (next day)' : ''}`
+            : 'Hours unavailable'}
+        </span>
       </div>
-    </div>
+      <p>
+        Based on catalog hours; weekday, seasonal, and holiday exceptions are
+        not included.
+      </p>
+      <a
+        className="primary-button map-link"
+        href={getVenueMapUrl(stop.venue)}
+        target="_blank"
+        rel="noreferrer"
+      >
+        Open in Google Maps <MapPin size={16} />
+      </a>
+    </dialog>
   );
 }

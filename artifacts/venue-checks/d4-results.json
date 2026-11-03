@@ -1,0 +1,56 @@
+[
+  {
+    "duration": 1,
+    "pace": "Relaxed",
+    "categories": "all six",
+    "status": "passed"
+  },
+  {
+    "duration": 1,
+    "pace": "Moderate",
+    "categories": "all six",
+    "status": "passed"
+  },
+  {
+    "duration": 1,
+    "pace": "Packed",
+    "categories": "all six",
+    "status": "passed"
+  },
+  {
+    "duration": 2,
+    "pace": "Relaxed",
+    "categories": "all six",
+    "status": "passed"
+  },
+  {
+    "duration": 2,
+    "pace": "Moderate",
+    "categories": "all six",
+    "status": "passed"
+  },
+  {
+    "duration": 2,
+    "pace": "Packed",
+    "categories": "all six",
+    "status": "passed"
+  },
+  {
+    "duration": 3,
+    "pace": "Relaxed",
+    "categories": "all six",
+    "status": "passed"
+  },
+  {
+    "duration": 3,
+    "pace": "Moderate",
+    "categories": "all six",
+    "status": "passed"
+  },
+  {
+    "duration": 3,
+    "pace": "Packed",
+    "categories": "all six",
+    "status": "passed"
+  }
+]

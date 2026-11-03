@@ -9,12 +9,18 @@
 }
 
 .venue-modal {
+  margin: auto;
+  border: 0;
   position: relative;
   max-width: 440px;
   padding: 34px;
   border-radius: 18px;
   background: #fff;
   box-shadow: 0 20px 80px #17231d55;
+}
+
+.venue-modal::backdrop {
+  background: #17231d99;
 }
 
 .venue-modal h2 {
