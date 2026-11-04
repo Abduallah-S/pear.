@@ -1,5 +1,3 @@
-# D3 — Make the app easier to use on phones
+# D3 — Mobile layout
 
-Improved button sizes, text contrast, spacing, wrapping, and popup scrolling. Enabled the styling setup needed for the drawer.
-
-Checked setup, timeline, tabs, venue details, and the drawer at 360px and desktop widths. No sideways page overflow appeared in the tested screens.
+Improved button sizes, spacing, text contrast, and text wrapping for smaller screens. Made venue popups scrollable and adjusted the layout to make the app easier to use on phones.
