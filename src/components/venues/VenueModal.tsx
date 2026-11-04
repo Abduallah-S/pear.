@@ -14,6 +14,13 @@ interface VenueModalProps {
   onClose: () => void;
 }
 
+const newYorkClock = new Intl.DateTimeFormat('en-US', {
+  timeZone: 'America/New_York',
+  hour: 'numeric',
+  minute: '2-digit',
+  hour12: true,
+});
+
 export function VenueModal({ stop, onClose }: VenueModalProps) {
   const [now, setNow] = useState(() => new Date());
   const dialog = useRef<HTMLDialogElement>(null);
@@ -60,7 +67,7 @@ export function VenueModal({ stop, onClose }: VenueModalProps) {
         className={open === true ? 'text-green-800' : 'text-slate-900'}
       >
         {open === null ? 'Hours unavailable' : open ? 'Open now' : 'Closed now'}
-        {' · New York time'}
+        {` · ${newYorkClock.format(now)} in New York`}
       </p>
       <p>{stop.venue.description}</p>
       <p className="address-line">

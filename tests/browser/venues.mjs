@@ -10,8 +10,10 @@ try {
   for (const width of [360, 1280]) {
     const context = await browser.newContext({
       viewport: { width, height: 800 },
+      timezoneId: 'Asia/Tokyo',
     });
     const page = await context.newPage();
+    await page.clock.install({ time: new Date('2026-11-04T13:59:59Z') });
     const errors = [];
     page.on('pageerror', (error) => errors.push(error.message));
     const overflow = async () =>
@@ -40,7 +42,16 @@ try {
     await modal.waitFor();
     assert.match(
       await modal.getByRole('status').innerText(),
-      /(Open|Closed) now.*New York time/,
+      /8:59 AM in New York/,
+    );
+    await page.clock.fastForward(1000);
+    assert.match(
+      await modal.getByRole('status').innerText(),
+      /9:00 AM in New York/,
+    );
+    assert.match(
+      await modal.getByRole('status').innerText(),
+      /(Open|Closed) now.*\d{1,2}:\d{2} [AP]M in New York/,
     );
     assert.match(
       await modal.getByRole('link').getAttribute('href'),
