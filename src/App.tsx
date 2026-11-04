@@ -5,6 +5,7 @@ import type {
   PacingStyle,
   ScheduledStop,
   TripState,
+  Venue,
 } from './types/trip';
 import { loadVenueCatalog, type VenueCatalog } from './data/nycVenues';
 import { recalculateDaySchedule } from './engine/recalculate';
@@ -246,6 +247,27 @@ function App() {
     );
   };
 
+  const [swappingIndex, setSwappingIndex] = useState<number | null>(null);
+
+  const activeSwapStop = swappingIndex !== null && activeSchedule ? activeSchedule.stops[swappingIndex] : null;
+  const existingStopIds = activeSchedule ? new Set(activeSchedule.stops.map(s => s.venue.id)) : new Set();
+  
+  const alternativeVenues = activeSwapStop 
+    ? nycVenues.filter(v => v.category === activeSwapStop.venue.category && !existingStopIds.has(v.id))
+    : [];
+
+  const handleSelectAlternative = (newVenue: Venue) => {
+    if (swappingIndex === null || !activeSchedule) return;
+    const currentStop = activeSchedule.stops[swappingIndex];
+    const nextStops = [...activeSchedule.stops];
+    nextStops[swappingIndex] = {
+      ...currentStop,
+      venue: newVenue,
+    };
+    updateStops(nextStops);
+    setSwappingIndex(null);
+  };
+
   if (isInitializing) {
     return (
       <div className="app-shell">
@@ -369,7 +391,7 @@ function App() {
           )}
         </main>
       ) : (
-        <TimelinePlanner
+          <TimelinePlanner
           trip={trip}
           activeDay={activeDay}
           activeSchedule={activeSchedule}
@@ -378,11 +400,46 @@ function App() {
           onSelectStop={setSelectedStop}
           onMoveStop={moveStop}
           onRemoveStop={removeStop}
+          onSwapStop={(index) => setSwappingIndex(index)} // <--- Add this prop here
         />
       )}
 
       {selectedStop && (
         <VenueModal stop={selectedStop} onClose={() => setSelectedStop(null)} />
+      )}
+
+      {swappingIndex !== null && activeSwapStop && (
+        <div className="modal-backdrop" onClick={() => setSwappingIndex(null)}>
+          <div className="venue-modal" onClick={(e) => e.stopPropagation()}>
+            <button className="modal-close" onClick={() => setSwappingIndex(null)}>
+              <X size={18} />
+            </button>
+            <span className="category-label">{activeSwapStop.venue.category}</span>
+            <h2>Swap {activeSwapStop.venue.name}</h2>
+            <p>Choose an alternative venue for this time slot:</p>
+            
+            <div className="alternatives-list" style={{ marginTop: '1rem', display: 'flex', flexDirection: 'column', gap: '0.75rem', maxHeight: '350px', overflowY: 'auto' }}>
+              {alternativeVenues.map((venue) => (
+                <div 
+                  key={venue.id} 
+                  className="stop-card" 
+                  style={{ cursor: 'pointer', padding: '0.85rem', margin: 0 }}
+                  onClick={() => handleSelectAlternative(venue)}
+                >
+                  <h3>{venue.name}</h3>
+                  <p>{venue.address}</p>
+                  <div className="modal-meta" style={{ marginTop: '0.5rem' }}>
+                    <span>{venue.dwellTimeMinutes} min visit</span>
+                    <span>{venue.costTier}</span>
+                  </div>
+                </div>
+              ))}
+              {alternativeVenues.length === 0 && (
+                <p>No other alternative venues found in this category.</p>
+              )}
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );
