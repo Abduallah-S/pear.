@@ -86,3 +86,112 @@ now uses the same base-aware asset URL as the precache.
 Review the JSON source/access notes and the generation/edit flows before marking
 B1–B4 accepted. Holiday closures, actual dated show availability, reservations and
 live route verification remain outside the undated offline planner.
+
+## November 4 B4 follow-up on the integration branch
+
+Inspected `TASKS.md` B4, Requirements S4.1–S5.3, App, TransitDivider,
+Haversine, travel-time, scheduler, geography, recalculation, storage and tests.
+The initial branch was `test/engine-main-integration`, with only the preceding
+App catalog integration fix uncommitted. That fix and the merged Swap UI remain.
+No shared types, catalog records, storage schema, defaults or dependencies changed.
+
+- PASS: Travel warnings render only above 45 estimated minutes, excluding the
+  additional 15-minute buffer. Tests cover 44, 45 and 46 minutes.
+- PASS: Saved duration, pace and interests restore into regeneration state.
+  Missing legacy duration uses the saved day count; missing interests use the
+  non-meal activity categories. Unknown pace falls back to Moderate; absent
+  usable interests and duration fall back to the existing History/Food and
+  two-day defaults. Saved stops and times are preserved until an accepted edit
+  or regeneration.
+- PASS: Up/Down, Remove and Swap use atomic edit validation. Each candidate meal
+  insertion is checked for opening hours, complete meals, travel and geography
+  before acceptance. Failed proposals leave the trip unchanged. Metrics are
+  recalculated from the accepted legs and dwell durations.
+- PASS: Swap keeps `catalog.eligibleVenues`, category matching and exclusion of
+  already scheduled venues. Exclusion now covers the entire trip, consistent
+  with generation's no-reuse rule. Both `venueId` and `venue` update together;
+  failed swaps retain the selection modal and display their error there.
+- PASS: Pure engine interfaces and the injectable `TravelEstimator` remain
+  compatible. SchedulingError is re-exported from its existing module; its
+  implementation moved to a small dependency-free module to prevent a circular
+  dependency between schedule validation and geography.
+- PARTIAL: Teammate review and acceptance are still outstanding. These checks
+  prepare a review; they do not constitute teammate approval.
+
+### Default generation investigation
+
+The unchanged two-day Moderate History/Food default still fails on day 1.
+There are five eligible History venues and six eligible restaurants. None of
+those restaurants has any other eligible History/Food venue within 0.5 estimated
+walking miles. The closest pair is Katz's/Veselka at 0.588 estimated miles;
+reducing the day count alone cannot resolve that lack of meal predecessors.
+
+Across **all** eligible categories, only John's of Bleecker Street and Los Tacos
+Chelsea have eligible meal predecessors: Washington Square Park (0.405 estimated
+miles) and the High Line (0.275). Two days require four distinct restaurants.
+All 63 nonempty interest combinations were tried at two-day Moderate pace without
+success; the reachable-meal count independently proves that a different interest
+combination cannot solve the current undated catalog shortage. This conclusion
+does not rely on the scheduler's search limit.
+
+Even allowing every currently excluded History/Food record hypothetically gives
+only three reachable restaurants: Chelsea Market, Los Tacos Chelsea and Katz's
+(via the Tenement Museum). This is still fewer than the four distinct meals needed.
+The diagnostic did not change eligibility or assert that these venues are usable.
+
+The scheduler's 20,000-schedule bound, greedy day commitment, and earliest-fit
+timing can miss feasible arrangements in general. None can repair the absent
+meal-neighbor edges in this catalog. Increasing the search limit is therefore
+not a solution to the default failure. The one-day Relaxed Nature case remains
+an explicit passing real-catalog regression.
+
+Two options for approval, without changing the initial preferences:
+
+1. **Targeted Food catalog replacements (recommended).** Replace selected Food
+   slots with independently verified restaurants around existing History
+   clusters, preserving exactly eight Food records and every other category
+   count. Authentic candidates include
+   [The Dead Rabbit](https://www.thedeadrabbit.com/help), whose Taproom publishes
+   daily food service from noon, and
+   [Landmark Tavern](https://thelandmarktavern.com/), whose kitchen publishes
+   noon–10 PM daily. Their addresses are near Fraunces Tavern and Intrepid,
+   respectively. [Añejo](https://www.anejonyc.com/hours-location/) is another
+   Hell's Kitchen candidate with published restaurant hours covering both meals.
+   These are a shortlist, not an approved or fully validated replacement set.
+   Verify entrance coordinates, service windows, access and dwell assumptions,
+   then demonstrate an exact two-day schedule before choosing the smallest
+   replacement set. Requires catalog/source metadata changes and regression
+   tests; UI changes should not be needed. This is the smallest scope, but it
+   trades away some current Food choices and needs catalog-owner approval.
+2. **Dated planning plus targeted service verification.** The UI currently has
+   no travel-date input, and the engine currently receives one undated hours
+   context for the trip. Date-aware input, per-day hours and durable date context
+   could admit museums on their open weekdays and confirmed timed tours. A
+   date alone cannot establish a vendor's kitchen hours: the existing Chelsea
+   Market and Eataly records explicitly describe hall/store access. For example,
+   [Eataly's store page](https://www.eataly.com/us_en/stores/nyc-flatiron)
+   separates market hours from its restaurants. Keep unconfirmed service excluded.
+   This requires UI, scheduling-context/storage and catalog review, and still
+   needs more suitable restaurant coverage for the default. It is more capable,
+   but substantially larger than option 1.
+
+Neither option, nor a default preference change, was implemented without approval.
+
+### Current verification
+
+Production Chromium was actually run at 360×800. Controlled catalog fixtures
+verified valid Up/Down, removal, activity swapping, failed-swap preservation,
+trip-wide duplicate filtering, saved preference restoration/regeneration, legacy
+missing preferences, and the 44/45/46-minute warning boundaries. These fixtures
+did not modify the checked-in catalog. The unmodified real catalog separately
+verified visible default failure, successful Nature generation, rejected move,
+removal and swap without persistence changes, offline refresh with exact saved
+times, both cached JSON files, and successful offline regeneration using restored
+preferences. There were no page errors or horizontal overflow on the checked
+setup, timeline, swap modal and warning layouts. Screenshots were reviewed.
+
+Typecheck, production build, ESLint and changed-file formatting passed.
+Repository-wide `npm run format:check` still fails on pre-existing formatting in
+`src/components/timeline/TimelinePlanner.tsx` and `TASKS.md`; both fail when checked
+directly from HEAD too. They were left unchanged. Full suite counts and the final
+whitespace check are reported with the handoff.

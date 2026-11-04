@@ -1,6 +1,6 @@
 import type { ScheduledStop, Venue } from '../types/trip';
 import { calculateDistanceMiles } from './haversine';
-import { SchedulingError } from './scheduleConstraints';
+import { SchedulingError } from './schedulingError';
 
 /** Radius is straight-line; leg limits use the supplied walking estimate.
  * The default street-grid estimate is not a verified pedestrian route.

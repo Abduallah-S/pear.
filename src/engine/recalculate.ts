@@ -1,8 +1,10 @@
-import type { DaySchedule, ScheduledStop } from '../types/trip';
+import type { DaySchedule, ScheduledStop, TripState } from '../types/trip';
 import { calculateDayMetrics } from './metrics';
+import { validateGeography } from './geography';
 import {
   scheduleOrderedStops,
   SchedulingError,
+  validateSavedSchedule,
   type ScheduleOptions,
 } from './scheduleConstraints';
 export { formatTime } from './scheduleConstraints';
@@ -17,7 +19,11 @@ export function recalculateStops(
     startMinutes: startMinutes ?? options.startMinutes ?? 540,
   };
   const meals = stops.filter((stop) => stop.isMealSlot);
-  if (!meals.length) return scheduleOrderedStops(stops, context);
+  if (!meals.length) {
+    const result = scheduleOrderedStops(stops, context);
+    validateGeography(result);
+    return result;
+  }
   if (meals.length !== 2)
     throw new SchedulingError('Both meal anchors are required.');
   const lunch = meals.find((stop) => stop.id.endsWith('-lunch')) ?? meals[0];
@@ -38,14 +44,16 @@ export function recalculateStops(
         ...activities.slice(dinnerIndex),
       ];
       try {
-        return scheduleOrderedStops(ordered, context);
+        const result = scheduleOrderedStops(ordered, context);
+        validateGeography(result);
+        return result;
       } catch (error) {
         if (!(error instanceof SchedulingError)) throw error;
       }
     }
   }
   throw new SchedulingError(
-    'This edit cannot fit around meals and opening hours.',
+    'This edit cannot satisfy meal windows, opening hours and geographic limits.',
   );
 }
 export function recalculateDaySchedule(
@@ -65,4 +73,40 @@ export function recalculateDaySchedule(
     totalWalkingMiles: metrics.totalWalkingMiles,
     totalDwellHours: metrics.totalDwellHours,
   };
+}
+
+/** Validate a proposed edit completely before the caller commits any trip state. */
+export function recalculateEditedDay(
+  trip: TripState,
+  dayNumber: number,
+  nextStops: ScheduledStop[],
+  options: ScheduleOptions = {},
+): DaySchedule {
+  const day = trip.days.find((candidate) => candidate.dayNumber === dayNumber);
+  if (!day || !validateSavedSchedule(day, options))
+    throw new SchedulingError(
+      'Regenerate this saved itinerary before editing so meals, opening hours and geography can be protected.',
+    );
+  const meals = day.stops.filter((stop) => stop.isMealSlot);
+  const nextMeals = nextStops.filter((stop) => stop.isMealSlot);
+  if (
+    meals.length !== nextMeals.length ||
+    meals.some((meal) => !nextMeals.some((stop) => stop.id === meal.id))
+  )
+    throw new SchedulingError(
+      'Lunch and dinner are protected. Remove an activity instead.',
+    );
+  const allStops = [
+    ...trip.days
+      .filter((candidate) => candidate !== day)
+      .flatMap((day) => day.stops),
+    ...nextStops,
+  ];
+  if (new Set(allStops.map((stop) => stop.venueId)).size !== allStops.length)
+    throw new SchedulingError('A venue cannot appear twice in one trip.');
+  return recalculateDaySchedule(
+    { ...day, stops: nextStops },
+    undefined,
+    options,
+  );
 }

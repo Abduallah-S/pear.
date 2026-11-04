@@ -6,6 +6,8 @@ import {
   validateSavedDay,
 } from '../../src/engine/scheduleConstraints';
 import { calculateDistanceMiles } from '../../src/engine/haversine';
+import { calculateDayMetrics } from '../../src/engine/metrics';
+import { recalculateEditedDay } from '../../src/engine/recalculate';
 import { firstVenue, thirdVenue } from './fixtures';
 import type { Venue } from '../../src/types/trip';
 
@@ -31,6 +33,38 @@ const catalog = [
   ...meals,
 ];
 describe('trip scheduler', () => {
+  it('uses the same replaceable travel estimator and precise metric totals for generation and editing', () => {
+    const options = {
+      estimateTravel: () => ({
+        mode: 'walking' as const,
+        durationMinutes: 12,
+        distanceMiles: 0.333,
+      }),
+    };
+    const trip = generateTrip(catalog, 1, 'Packed', ['History'], options);
+    const day = trip.days[0];
+    const [first, second, ...rest] = day.stops;
+    const edited = recalculateEditedDay(
+      trip,
+      1,
+      [second, first, ...rest],
+      options,
+    );
+    for (const result of [day, edited]) {
+      expect(result.totalWalkingMiles).toBe(1.7);
+      expect(result.totalDwellHours).toBe(5);
+      expect(calculateDayMetrics(result.stops)).toMatchObject({
+        totalWalkingMiles: 1.7,
+        totalDwellHours: 5,
+        travelMinutes: 60,
+        bufferMinutes: 75,
+        transitionMinutes: 135,
+      });
+      expect(
+        result.stops.slice(1).every((stop) => stop.transitBufferMinutes === 27),
+      ).toBe(true);
+    }
+  });
   it.each(['Relaxed', 'Moderate', 'Packed'] as const)(
     'preserves %s primary target plus meals across three days',
     (pacing) => {

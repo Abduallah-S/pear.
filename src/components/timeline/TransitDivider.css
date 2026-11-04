@@ -14,6 +14,8 @@
 
 .transit-badge {
   display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: center;
   align-items: center;
   gap: 5px;
   padding: 6px 10px;
@@ -22,11 +24,34 @@
   color: #55705c;
   background: #f7faf6;
   font-size: 0.72rem;
-  white-space: nowrap;
+  min-width: 0;
+  text-align: center;
+}
+
+.transit-warning {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0 34px 14px;
+  padding: 10px;
+  border: 1px solid #f0c36d;
+  border-radius: 8px;
+  color: #713f12;
+  background: #fffbeb;
+  font-size: 0.8rem;
+}
+
+.transit-warning svg {
+  flex-shrink: 0;
 }
 
 @media (max-width: 720px) {
   .transit-divider {
     margin: 14px 12px;
+  }
+
+  .transit-warning {
+    margin-right: 12px;
+    margin-left: 12px;
   }
 }

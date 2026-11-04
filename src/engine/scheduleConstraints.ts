@@ -5,7 +5,11 @@ import type {
   Venue,
 } from '../types/trip';
 import { calculateDayMetrics } from './metrics';
+import { validateGeography } from './geography';
+import { SchedulingError } from './schedulingError';
 import { estimateWalkingTravel, type TravelEstimator } from './travelTime';
+
+export { SchedulingError } from './schedulingError';
 
 export type OpeningInterval = [number, number];
 export interface ScheduleOptions {
@@ -13,12 +17,6 @@ export interface ScheduleOptions {
   endMinutes?: number;
   hoursByVenue?: Record<string, OpeningInterval[]>;
   estimateTravel?: TravelEstimator;
-}
-export class SchedulingError extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = 'SchedulingError';
-  }
 }
 export function formatTime(totalMinutes: number) {
   const normalized = Math.max(0, Math.round(totalMinutes));
@@ -77,6 +75,10 @@ export function scheduleOrderedStops(
   let mealIndex = 0;
   const used = new Set<string>();
   return stops.map((stop, index) => {
+    if (stop.venueId !== stop.venue.id)
+      throw new SchedulingError(
+        'Stop venue identity does not match its venue.',
+      );
     if (used.has(stop.venueId))
       throw new SchedulingError('A venue cannot appear twice in one day.');
     used.add(stop.venueId);
@@ -181,6 +183,11 @@ export function validateSavedSchedule(
   day: DaySchedule,
   options: ScheduleOptions = {},
 ): boolean {
+  try {
+    validateGeography(day.stops);
+  } catch {
+    return false;
+  }
   if (
     !validateSavedDay(day.stops, options) ||
     day.stops.some((stop) => stop.dayNumber !== day.dayNumber)

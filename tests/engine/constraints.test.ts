@@ -16,14 +16,24 @@ import {
 import { createStop, firstVenue, secondVenue, thirdVenue } from './fixtures';
 const lunch = {
   ...createStop(
-    { ...thirdVenue, id: 'lunch', dwellTimeMinutes: 45 },
+    {
+      ...thirdVenue,
+      id: 'lunch',
+      lat: firstVenue.lat,
+      lng: firstVenue.lng,
+      dwellTimeMinutes: 45,
+    },
     1,
     'day-1-lunch',
   ),
   isMealSlot: true,
 };
 const dinner = {
-  ...createStop({ ...thirdVenue, id: 'dinner' }, 1, 'day-1-dinner'),
+  ...createStop(
+    { ...thirdVenue, id: 'dinner', lat: firstVenue.lat, lng: firstVenue.lng },
+    1,
+    'day-1-dinner',
+  ),
   isMealSlot: true,
 };
 const fixedTravel = () => ({
@@ -163,7 +173,7 @@ describe('time constraints', () => {
   it('moves activities across meals while preserving their requested relative order', () => {
     const late = createStop({
       ...secondVenue,
-      openingHour: 14,
+      openingHour: 11,
       closingHour: 18,
     });
     const results = recalculateStops(

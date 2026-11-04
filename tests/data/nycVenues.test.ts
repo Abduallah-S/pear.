@@ -7,6 +7,7 @@ import {
 } from '../../src/data/nycVenues';
 import { generateTrip } from '../../src/engine/scheduler';
 import { SchedulingError } from '../../src/engine/scheduleConstraints';
+import { estimateWalkingTravel } from '../../src/engine/travelTime';
 const venues = JSON.parse(
   readFileSync(
     new URL('../../public/data/nyc_venues.json', import.meta.url),
@@ -129,6 +130,53 @@ describe('NYC catalog', () => {
         expect(stop.travelFromPrevious!.distanceMiles).toBeLessThanOrEqual(0.5);
       }
     }
+  });
+  it('has insufficient reachable distinct meal venues for any two-day interest combination', () => {
+    const catalog = validateCatalog(venues, details);
+    const reachable = catalog.eligibleVenues.filter(
+      (meal) =>
+        meal.category === 'Food' &&
+        catalog.eligibleVenues.some(
+          (previous) =>
+            previous.id !== meal.id &&
+            estimateWalkingTravel(previous, meal).distanceMiles <= 0.5,
+        ),
+    );
+    expect(reachable.map((meal) => meal.id).sort()).toEqual([
+      'johns-bleecker',
+      'los-tacos-chelsea',
+    ]);
+    expect(reachable.length).toBeLessThan(2 * 2);
+    expect(() =>
+      generateTrip(
+        catalog.eligibleVenues,
+        2,
+        'Moderate',
+        ['History', 'Art', 'Food', 'Nature', 'Architecture', 'Nightlife'],
+        { hoursByVenue: catalog.hoursByVenue },
+      ),
+    ).toThrow(SchedulingError);
+  });
+  it('cannot fix the default two-day plan merely by removing catalog eligibility restrictions', () => {
+    const catalog = validateCatalog(venues, details);
+    const candidates = catalog.venues.filter((venue) =>
+      ['History', 'Food'].includes(venue.category),
+    );
+    const reachable = candidates.filter(
+      (meal) =>
+        meal.category === 'Food' &&
+        candidates.some(
+          (previous) =>
+            previous.id !== meal.id &&
+            estimateWalkingTravel(previous, meal).distanceMiles <= 0.5,
+        ),
+    );
+    // Even this deliberately over-permissive pool has fewer than four distinct meals.
+    expect(reachable.map((meal) => meal.id).sort()).toEqual([
+      'chelsea-market',
+      'katz-deli',
+      'los-tacos-chelsea',
+    ]);
   });
   it('excludes date-dependent and closed-day venues even with display hours', () => {
     const catalog = validateCatalog(venues, details);
