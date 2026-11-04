@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, MapPin, Sparkles, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, MapPin, RefreshCw, Sparkles, X } from 'lucide-react';
 import type { DaySchedule, ScheduledStop, TripState } from '../../types/trip';
 import { TransitDivider } from './TransitDivider';
 import './TimelinePlanner.css';
@@ -12,6 +12,7 @@ interface TimelinePlannerProps {
   onSelectStop: (stop: ScheduledStop) => void;
   onMoveStop: (index: number, direction: -1 | 1) => void;
   onRemoveStop: (index: number) => void;
+  onSwapStop: (index: number) => void;
 }
 
 export function TimelinePlanner({
@@ -23,6 +24,7 @@ export function TimelinePlanner({
   onSelectStop,
   onMoveStop,
   onRemoveStop,
+  onSwapStop,
 }: TimelinePlannerProps) {
   return (
     <main className="planner">
@@ -96,6 +98,12 @@ export function TimelinePlanner({
                 <div className="stop-actions">
                   <button onClick={() => onSelectStop(stop)}>
                     View details
+                  </button>
+                  <button
+                    aria-label="Swap venue with alternative"
+                    onClick={() => onSwapStop(index)}
+                  >
+                    <RefreshCw size={14} /> Swap
                   </button>
                   <button
                     aria-label="Move stop up"
