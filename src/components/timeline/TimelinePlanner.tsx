@@ -57,11 +57,11 @@ export function TimelinePlanner({
         <section className="summary-row">
           <div>
             <strong>{activeSchedule.totalWalkingMiles} mi</strong>
-            <span>walking</span>
+            <span>estimated walking</span>
           </div>
           <div>
             <strong>{activeSchedule.totalDwellHours} hrs</strong>
-            <span>exploring</span>
+            <span>visits, including meals</span>
           </div>
           <div>
             <strong>{activeSchedule.stops.length}</strong>
@@ -92,6 +92,9 @@ export function TimelinePlanner({
                   </div>
                 </div>
                 <h2>{stop.venue.name}</h2>
+                {stop.isMealSlot && (
+                  <span>Protected meal · at least 60 min</span>
+                )}
                 <p>{stop.venue.address}</p>
                 <div className="stop-actions">
                   <button onClick={() => onSelectStop(stop)}>
@@ -100,19 +103,30 @@ export function TimelinePlanner({
                   <button
                     aria-label="Move stop up"
                     onClick={() => onMoveStop(index, -1)}
-                    disabled={index === 0}
+                    disabled={
+                      stop.isMealSlot ||
+                      !activeSchedule.stops
+                        .slice(0, index)
+                        .some((candidate) => !candidate.isMealSlot)
+                    }
                   >
                     <ArrowUp size={14} /> Up
                   </button>
                   <button
                     aria-label="Move stop down"
                     onClick={() => onMoveStop(index, 1)}
-                    disabled={index === activeSchedule.stops.length - 1}
+                    disabled={
+                      stop.isMealSlot ||
+                      !activeSchedule.stops
+                        .slice(index + 1)
+                        .some((candidate) => !candidate.isMealSlot)
+                    }
                   >
                     <ArrowDown size={14} /> Down
                   </button>
                   <button
                     aria-label="Remove stop"
+                    disabled={stop.isMealSlot}
                     onClick={() => onRemoveStop(index)}
                   >
                     <X size={14} /> Remove

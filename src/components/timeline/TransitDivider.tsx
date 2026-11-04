@@ -23,7 +23,7 @@ export function TransitDivider({ estimate }: TransitDividerProps) {
       <span className="transit-badge">
         <Footprints size={14} />
         {formatTravelDuration(estimate.durationMinutes)} walk ·{' '}
-        {estimate.distanceMiles} mi
+        {estimate.distanceMiles.toFixed(1)} mi · 15 min buffer
       </span>
       <span className="transit-line" />
     </div>

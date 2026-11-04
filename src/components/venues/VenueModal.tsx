@@ -31,8 +31,9 @@ export function VenueModal({ stop, onClose }: VenueModalProps) {
           <span>{stop.venue.dwellTimeMinutes} min visit</span>
           <span>{stop.venue.costTier}</span>
           <span>
-            {formatHour(stop.venue.openingHour)}–
-            {formatHour(stop.venue.closingHour)}
+            {stop.venue.openingHour === stop.venue.closingHour
+              ? 'Hours require confirmation'
+              : `${formatHour(stop.venue.openingHour)}–${formatHour(stop.venue.closingHour)}`}
           </span>
         </div>
         <a

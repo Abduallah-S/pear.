@@ -1,68 +1,68 @@
 import type { DaySchedule, ScheduledStop } from '../types/trip';
-import { estimateWalkingTravel } from './travelTime';
-
-const DEFAULT_START_MINUTES = 9 * 60;
-
-export function formatTime(totalMinutes: number) {
-  const normalizedMinutes = Math.max(0, totalMinutes);
-  const hour = Math.floor(normalizedMinutes / 60) % 24;
-  const minutes = normalizedMinutes % 60;
-  const suffix = hour >= 12 ? 'PM' : 'AM';
-  const displayHour = hour % 12 || 12;
-  return `${displayHour}:${minutes.toString().padStart(2, '0')} ${suffix}`;
-}
+import { calculateDayMetrics } from './metrics';
+import {
+  scheduleOrderedStops,
+  SchedulingError,
+  type ScheduleOptions,
+} from './scheduleConstraints';
+export { formatTime } from './scheduleConstraints';
 
 export function recalculateStops(
   stops: ScheduledStop[],
-  startMinutes = DEFAULT_START_MINUTES,
-) {
-  let nextArrivalMinutes = startMinutes;
-
-  return stops.map((stop, index) => {
-    const previousStop = stops[index - 1];
-    const travelFromPrevious = previousStop
-      ? estimateWalkingTravel(previousStop.venue, stop.venue)
-      : undefined;
-    const arrivalMinutes = previousStop
-      ? nextArrivalMinutes + (travelFromPrevious?.durationMinutes ?? 0)
-      : nextArrivalMinutes;
-    const departureMinutes = arrivalMinutes + stop.venue.dwellTimeMinutes;
-
-    nextArrivalMinutes = departureMinutes;
-
-    return {
-      ...stop,
-      arrivalTime: formatTime(arrivalMinutes),
-      departureTime: formatTime(departureMinutes),
-      transitBufferMinutes: travelFromPrevious?.durationMinutes ?? 0,
-      travelFromPrevious,
-    };
-  });
+  startMinutes?: number,
+  options: ScheduleOptions = {},
+): ScheduledStop[] {
+  const context = {
+    ...options,
+    startMinutes: startMinutes ?? options.startMinutes ?? 540,
+  };
+  const meals = stops.filter((stop) => stop.isMealSlot);
+  if (!meals.length) return scheduleOrderedStops(stops, context);
+  if (meals.length !== 2)
+    throw new SchedulingError('Both meal anchors are required.');
+  const lunch = meals.find((stop) => stop.id.endsWith('-lunch')) ?? meals[0];
+  const dinner = meals.find((stop) => stop.id.endsWith('-dinner')) ?? meals[1];
+  const activities = stops.filter((stop) => !stop.isMealSlot);
+  // Keep meals chronological and retain the requested primary activity order.
+  for (let lunchIndex = activities.length; lunchIndex >= 0; lunchIndex--) {
+    for (
+      let dinnerIndex = activities.length;
+      dinnerIndex >= lunchIndex;
+      dinnerIndex--
+    ) {
+      const ordered = [
+        ...activities.slice(0, lunchIndex),
+        lunch,
+        ...activities.slice(lunchIndex, dinnerIndex),
+        dinner,
+        ...activities.slice(dinnerIndex),
+      ];
+      try {
+        return scheduleOrderedStops(ordered, context);
+      } catch (error) {
+        if (!(error instanceof SchedulingError)) throw error;
+      }
+    }
+  }
+  throw new SchedulingError(
+    'This edit cannot fit around meals and opening hours.',
+  );
 }
-
 export function recalculateDaySchedule(
   day: DaySchedule,
-  startMinutes = DEFAULT_START_MINUTES,
+  startMinutes?: number,
+  options: ScheduleOptions = {},
 ): DaySchedule {
-  const stops = recalculateStops(day.stops, startMinutes);
-
+  const stops = recalculateStops(
+    day.stops.map((stop) => ({ ...stop, dayNumber: day.dayNumber })),
+    startMinutes,
+    options,
+  );
+  const metrics = calculateDayMetrics(stops);
   return {
     ...day,
     stops,
-    totalWalkingMiles: Number(
-      stops
-        .reduce(
-          (total, stop) =>
-            total + (stop.travelFromPrevious?.distanceMiles ?? 0),
-          0,
-        )
-        .toFixed(1),
-    ),
-    totalDwellHours: Number(
-      (
-        stops.reduce((total, stop) => total + stop.venue.dwellTimeMinutes, 0) /
-        60
-      ).toFixed(1),
-    ),
+    totalWalkingMiles: metrics.totalWalkingMiles,
+    totalDwellHours: metrics.totalDwellHours,
   };
 }

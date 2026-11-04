@@ -6,9 +6,10 @@ import type {
   ScheduledStop,
   TripState,
 } from './types/trip';
-import { nycVenues } from './data/nycVenues';
+import { loadVenueCatalog, type VenueCatalog } from './data/nycVenues';
 import { recalculateDaySchedule } from './engine/recalculate';
 import { generateTrip } from './engine/scheduler';
+import { validateSavedSchedule } from './engine/scheduleConstraints';
 import { clearTrip, loadTrip, saveTrip } from './lib/storage/dexieStorage';
 import { TripSetupForm } from './components/onboarding/TripSetupForm';
 import { TimelinePlanner } from './components/timeline/TimelinePlanner';
@@ -16,10 +17,17 @@ import { VenueModal } from './components/venues/VenueModal';
 import './styles/layout.css';
 import './styles/shared.css';
 
+const logoUrl = `${import.meta.env.BASE_URL}pear-logo.png`;
+
 function App() {
   const [trip, setTrip] = useState<TripState | null>(null);
   const [isInitializing, setIsInitializing] = useState(true);
   const [storageError, setStorageError] = useState<string | null>(null);
+  const [catalog, setCatalog] = useState<VenueCatalog | null>(null);
+  const [catalogError, setCatalogError] = useState<string | null>(null);
+  const [catalogAttempt, setCatalogAttempt] = useState(0);
+  const [planningError, setPlanningError] = useState<string | null>(null);
+  const [planningNotice, setPlanningNotice] = useState('');
   const [durationDays, setDurationDays] = useState<1 | 2 | 3>(2);
   const [pacing, setPacing] = useState<PacingStyle>('Moderate');
   const [selectedCategories, setSelectedCategories] = useState<Category[]>([
@@ -36,10 +44,7 @@ function App() {
       .then((savedTrip) => {
         if (!isMounted) return;
         if (savedTrip) {
-          setTrip({
-            ...savedTrip,
-            days: savedTrip.days.map((day) => recalculateDaySchedule(day)),
-          });
+          setTrip(savedTrip);
         }
       })
       .catch((error) => {
@@ -58,6 +63,28 @@ function App() {
       isMounted = false;
     };
   }, []);
+
+  useEffect(() => {
+    let active = true;
+    loadVenueCatalog()
+      .then((loaded) => {
+        if (active) {
+          setCatalog(loaded);
+          setCatalogError(null);
+        }
+      })
+      .catch((error: unknown) => {
+        if (active)
+          setCatalogError(
+            error instanceof Error
+              ? error.message
+              : 'Could not load the venue catalog.',
+          );
+      });
+    return () => {
+      active = false;
+    };
+  }, [catalogAttempt]);
 
   useEffect(() => {
     const handleOnline = () => setOffline(false);
@@ -99,15 +126,37 @@ function App() {
   );
 
   const generate = () => {
-    const nextTrip = generateTrip(
-      nycVenues,
-      durationDays,
-      pacing,
-      selectedCategories,
-    );
-    setTrip(nextTrip);
-    setActiveDay(1);
-    window.scrollTo(0, 0);
+    if (!catalog) {
+      setPlanningError('The venue catalog must load before generation.');
+      return;
+    }
+    try {
+      const notices: string[] = [];
+      const timestamp = new Date().toISOString();
+      const nextTrip = generateTrip(
+        catalog.eligibleVenues,
+        durationDays,
+        pacing,
+        selectedCategories,
+        {
+          hoursByVenue: catalog.hoursByVenue,
+          tripId: `trip-${crypto.randomUUID()}`,
+          timestamp,
+          onNotice: (notice) => notices.push(notice),
+        },
+      );
+      setTrip(nextTrip);
+      setPlanningError(null);
+      setPlanningNotice(notices.join(' '));
+      setActiveDay(1);
+      window.scrollTo(0, 0);
+    } catch (error) {
+      setPlanningError(
+        error instanceof Error
+          ? error.message
+          : 'Could not create a feasible itinerary.',
+      );
+    }
   };
 
   const reset = async () => {
@@ -119,23 +168,68 @@ function App() {
     }
     setTrip(null);
     setSelectedStop(null);
+    setPlanningError(null);
+    setPlanningNotice('');
   };
 
   const updateStops = (nextStops: ScheduledStop[]) => {
     if (!trip || !activeSchedule) return;
-    const recalculatedDay = recalculateDaySchedule({
-      ...activeSchedule,
-      stops: nextStops,
-    });
-    const days = trip.days.map((day) =>
-      day.dayNumber === activeSchedule.dayNumber ? recalculatedDay : day,
-    );
-    setTrip({ ...trip, days, lastUpdated: new Date().toISOString() });
+    if (!catalog) {
+      setPlanningError('Load the venue catalog before editing.');
+      return;
+    }
+    if (
+      !validateSavedSchedule(activeSchedule, {
+        hoursByVenue: catalog.hoursByVenue,
+      })
+    ) {
+      setPlanningError(
+        'Regenerate this saved itinerary before editing so meals and opening hours can be protected.',
+      );
+      return;
+    }
+    if (
+      activeSchedule.stops.filter((stop) => stop.isMealSlot).length !==
+      nextStops.filter((stop) => stop.isMealSlot).length
+    ) {
+      setPlanningError(
+        'Lunch and dinner are protected. Remove an activity instead.',
+      );
+      return;
+    }
+    try {
+      const recalculatedDay = recalculateDaySchedule(
+        {
+          ...activeSchedule,
+          stops: nextStops,
+        },
+        540,
+        { hoursByVenue: catalog.hoursByVenue },
+      );
+      const days = trip.days.map((day) =>
+        day.dayNumber === activeSchedule.dayNumber ? recalculatedDay : day,
+      );
+      setTrip({ ...trip, days, lastUpdated: new Date().toISOString() });
+      setPlanningError(null);
+      setPlanningNotice('Schedule and daily totals updated.');
+      setSelectedStop(null);
+    } catch (error) {
+      setPlanningError(
+        error instanceof Error
+          ? error.message
+          : 'This edit cannot fit within the schedule.',
+      );
+    }
   };
 
   const moveStop = (index: number, direction: -1 | 1) => {
     if (!activeSchedule) return;
-    const nextIndex = index + direction;
+    if (activeSchedule.stops[index].isMealSlot) {
+      setPlanningError('Meal anchors stay within their required windows.');
+      return;
+    }
+    let nextIndex = index + direction;
+    while (activeSchedule.stops[nextIndex]?.isMealSlot) nextIndex += direction;
     if (nextIndex < 0 || nextIndex >= activeSchedule.stops.length) return;
     const nextStops = [...activeSchedule.stops];
     [nextStops[index], nextStops[nextIndex]] = [
@@ -157,7 +251,7 @@ function App() {
       <div className="app-shell">
         <header className="topbar setup-topbar">
           <div className="brand">
-            <img className="brand-logo" src="/pear-logo.png?v=3" alt="Pear" />
+            <img className="brand-logo" src={logoUrl} alt="Pear" />
           </div>
         </header>
       </div>
@@ -166,6 +260,45 @@ function App() {
 
   return (
     <div className="app-shell">
+      {catalogError && (
+        <div className="error-banner" role="alert">
+          {catalogError}{' '}
+          <button
+            type="button"
+            onClick={() => {
+              setCatalogError(null);
+              setCatalogAttempt((attempt) => attempt + 1);
+            }}
+          >
+            Retry catalog
+          </button>
+        </div>
+      )}
+      {planningError && (
+        <div className="error-banner" role="alert">
+          {planningError}
+        </div>
+      )}
+      {planningNotice && <p role="status">{planningNotice}</p>}
+      {catalog && (
+        <p className="hero-text">
+          Undated plans use common weekly hours;{' '}
+          {catalog.venues.length - catalog.eligibleVenues.length} venues need a
+          date or confirmed access. Holiday and exceptional closures are not
+          included.
+        </p>
+      )}
+      {trip &&
+        catalog &&
+        trip.days.some(
+          (day) =>
+            !validateSavedSchedule(day, { hoursByVenue: catalog.hoursByVenue }),
+        ) && (
+          <div className="error-banner" role="status">
+            This saved itinerary needs regeneration to meet current meal and
+            opening-hours rules. Your saved times have been preserved.
+          </div>
+        )}
       {offline && (
         <div className="offline-banner">
           <WifiOff size={16} /> You are offline. Your itineraries remain
@@ -198,7 +331,7 @@ function App() {
         className={trip ? 'topbar planner-topbar' : 'topbar setup-topbar'}
       >
         <div className="brand">
-          <img className="brand-logo" src="/pear-logo.png?v=3" alt="Pear" />
+          <img className="brand-logo" src={logoUrl} alt="Pear" />
         </div>
         {trip && (
           <button className="ghost-button" onClick={reset}>
@@ -217,15 +350,23 @@ function App() {
               then take it with you—even offline.
             </p>
           </section>
-          <TripSetupForm
-            durationDays={durationDays}
-            pacing={pacing}
-            selectedCategories={selectedCategories}
-            onDurationChange={setDurationDays}
-            onPacingChange={setPacing}
-            onCategoriesChange={setSelectedCategories}
-            onGenerate={generate}
-          />
+          {catalog ? (
+            <TripSetupForm
+              durationDays={durationDays}
+              pacing={pacing}
+              selectedCategories={selectedCategories}
+              onDurationChange={setDurationDays}
+              onPacingChange={setPacing}
+              onCategoriesChange={setSelectedCategories}
+              onGenerate={generate}
+            />
+          ) : (
+            <p role="status">
+              {catalogError
+                ? 'Catalog unavailable. Use Retry catalog above.'
+                : 'Loading the local venue catalog…'}
+            </p>
+          )}
         </main>
       ) : (
         <TimelinePlanner
