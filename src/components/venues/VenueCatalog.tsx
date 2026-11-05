@@ -24,7 +24,7 @@ export function VenueCatalog({
     category ? [category] : [],
   );
   return (
-    <section className="mx-auto max-w-5xl px-5 py-4">
+    <div className="venue-catalog-trigger">
       <button
         className="primary-button compact"
         onClick={() => {
@@ -32,12 +32,18 @@ export function VenueCatalog({
           dialog.current?.showModal();
         }}
       >
-        Add a venue to Day {dayNumber}
+        Add a stop
       </button>
       <dialog
         ref={dialog}
         className="fixed inset-y-0 left-auto right-0 m-0 h-dvh max-h-dvh w-full max-w-md overflow-y-auto border-0 bg-white p-6 text-slate-900 shadow-xl backdrop:bg-black/40"
         aria-labelledby="catalog-title"
+        onCancel={() => dialog.current?.close()}
+        onClick={(event) => {
+          if (event.target === event.currentTarget) {
+            dialog.current?.close();
+          }
+        }}
       >
         <div className="flex items-center justify-between gap-4">
           <h2 id="catalog-title" className="text-xl font-bold">
@@ -113,6 +119,6 @@ export function VenueCatalog({
           ))}
         </ul>
       </dialog>
-    </section>
+    </div>
   );
 }
