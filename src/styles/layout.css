@@ -142,6 +142,10 @@
   margin: 0 0 20px;
 }
 
+.venue-catalog-trigger {
+  padding-top: 16px;
+}
+
 @media (max-width: 720px) {
   .topbar {
     width: calc(100% - 24px);
@@ -175,7 +179,22 @@
     display: block;
   }
 
-  .compact {
+  .planner-heading > div {
+    width: 100%;
+  }
+
+  .planner-heading .venue-catalog-trigger {
+    padding-top: 24px;
+  }
+
+  .planner-heading .hero-text {
+    margin-left: 0;
+    margin-right: 0;
+  }
+
+  .primary-button.compact {
+    width: 100%;
+    margin-top: 0;
     margin-bottom: 0;
   }
 }

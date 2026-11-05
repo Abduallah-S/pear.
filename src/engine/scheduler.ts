@@ -27,11 +27,11 @@ export function generateTrip(
   const days: DaySchedule[] = Array.from(
     { length: durationDays },
     (_, dayIndex) => {
-      const selected = Array.from({ length: stopsPerDay }, (_, stopIndex) => {
-        return matchingVenues[
-          (dayIndex * stopsPerDay + stopIndex) % matchingVenues.length
-        ];
-      });
+      const startIndex = dayIndex * stopsPerDay;
+      const selected = matchingVenues.slice(
+        startIndex,
+        startIndex + stopsPerDay,
+      );
       const stops: ScheduledStop[] = selected.map((venue, stopIndex) => {
         return {
           id: `${venue.id}-day-${dayIndex + 1}-${stopIndex}`,

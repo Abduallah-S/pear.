@@ -1,6 +1,12 @@
-import { ArrowDown, ArrowUp, MapPin, RefreshCw, Sparkles, X } from 'lucide-react';
-import type { DaySchedule, ScheduledStop, TripState } from '../../types/trip';
+import { ArrowDown, ArrowUp, MapPin, RefreshCw, X } from 'lucide-react';
+import type {
+  DaySchedule,
+  ScheduledStop,
+  TripState,
+  Venue,
+} from '../../types/trip';
 import { TransitDivider } from './TransitDivider';
+import { VenueCatalog } from '../venues/VenueCatalog';
 import './TimelinePlanner.css';
 
 interface TimelinePlannerProps {
@@ -8,11 +14,13 @@ interface TimelinePlannerProps {
   activeDay: number;
   activeSchedule: DaySchedule | undefined;
   onDayChange: (day: number) => void;
-  onRegenerate: () => void;
   onSelectStop: (stop: ScheduledStop) => void;
   onMoveStop: (index: number, direction: -1 | 1) => void;
   onRemoveStop: (index: number) => void;
   onSwapStop: (index: number) => void;
+  venues: Venue[];
+  visitedIds: string[];
+  onAddVenue: (venue: Venue) => void;
 }
 
 export function TimelinePlanner({
@@ -20,11 +28,13 @@ export function TimelinePlanner({
   activeDay,
   activeSchedule,
   onDayChange,
-  onRegenerate,
   onSelectStop,
   onMoveStop,
   onRemoveStop,
   onSwapStop,
+  venues,
+  visitedIds,
+  onAddVenue,
 }: TimelinePlannerProps) {
   return (
     <main className="planner">
@@ -37,9 +47,12 @@ export function TimelinePlanner({
             to your interests.
           </p>
         </div>
-        <button className="primary-button compact" onClick={onRegenerate}>
-          <Sparkles size={17} /> Regenerate
-        </button>
+        <VenueCatalog
+          venues={venues}
+          visitedIds={visitedIds}
+          dayNumber={activeSchedule?.dayNumber ?? activeDay}
+          onAdd={onAddVenue}
+        />
       </section>
       <div className="day-tabs">
         {trip.days.map((day) => (
@@ -97,7 +110,7 @@ export function TimelinePlanner({
                 <p>{stop.venue.address}</p>
                 <div className="stop-actions">
                   <button onClick={() => onSelectStop(stop)}>
-                    View details
+                    Details
                   </button>
                   <button
                     aria-label="Swap venue with alternative"

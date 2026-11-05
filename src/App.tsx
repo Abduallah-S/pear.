@@ -14,7 +14,6 @@ import { clearTrip, loadTrip, saveTrip } from './lib/storage/dexieStorage';
 import { TripSetupForm } from './components/onboarding/TripSetupForm';
 import { TimelinePlanner } from './components/timeline/TimelinePlanner';
 import { VenueModal } from './components/venues/VenueModal';
-import { VenueCatalog } from './components/venues/VenueCatalog';
 import './styles/layout.css';
 import './styles/shared.css';
 import './styles/responsive.css';
@@ -292,22 +291,15 @@ function App() {
           activeDay={activeDay}
           activeSchedule={activeSchedule}
           onDayChange={setActiveDay}
-          onRegenerate={generate}
           onSelectStop={setSelectedStop}
           onMoveStop={moveStop}
           onRemoveStop={removeStop}
-          onSwapStop={(index) => setSwappingIndex(index)} // <--- Add this prop here
-        />
-      )}
-
-      {trip && activeSchedule && (
-        <VenueCatalog
+          onSwapStop={(index) => setSwappingIndex(index)}
           venues={nycVenues}
           visitedIds={trip.days.flatMap((day) =>
             day.stops.map((stop) => stop.venueId),
           )}
-          dayNumber={activeSchedule.dayNumber}
-          onAdd={addVenue}
+          onAddVenue={addVenue}
         />
       )}
       {selectedStop && (
