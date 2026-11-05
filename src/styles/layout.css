@@ -59,6 +59,9 @@
 }
 
 .offline-banner {
+  position: sticky;
+  top: 0;
+  z-index: 20;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -67,6 +70,10 @@
   color: #5c4312;
   background: #fff3cc;
   font-size: 0.82rem;
+}
+
+.has-offline-banner .topbar {
+  top: 34px;
 }
 
 .error-banner {

@@ -25,10 +25,7 @@ function App() {
   const [storageError, setStorageError] = useState<string | null>(null);
   const [durationDays, setDurationDays] = useState<1 | 2 | 3>(2);
   const [pacing, setPacing] = useState<PacingStyle>('Moderate');
-  const [selectedCategories, setSelectedCategories] = useState<Category[]>([
-    'History',
-    'Food',
-  ]);
+  const [selectedCategories, setSelectedCategories] = useState<Category[]>([]);
   const [activeDay, setActiveDay] = useState(1);
   const [offline, setOffline] = useState(!navigator.onLine);
   const [selectedStop, setSelectedStop] = useState<ScheduledStop | null>(null);
@@ -211,9 +208,15 @@ function App() {
   if (isInitializing) {
     return (
       <div className="app-shell">
+        {offline && (
+          <div className="offline-banner">
+            <WifiOff size={16} /> You are offline. Your itineraries remain
+            accessible.
+          </div>
+        )}
         <header className="topbar setup-topbar">
           <div className="brand">
-            <img className="brand-logo" src="/pear-logo.png?v=3" alt="Pear" />
+            <img className="brand-logo" src="/pear-logo.png" alt="Pear" />
           </div>
         </header>
       </div>
@@ -221,7 +224,7 @@ function App() {
   }
 
   return (
-    <div className="app-shell">
+    <div className={offline ? 'app-shell has-offline-banner' : 'app-shell'}>
       {offline && (
         <div className="offline-banner">
           <WifiOff size={16} /> You are offline. Your itineraries remain
@@ -254,7 +257,7 @@ function App() {
         className={trip ? 'topbar planner-topbar' : 'topbar setup-topbar'}
       >
         <div className="brand">
-          <img className="brand-logo" src="/pear-logo.png?v=3" alt="Pear" />
+          <img className="brand-logo" src="/pear-logo.png" alt="Pear" />
         </div>
         {trip && (
           <button className="ghost-button" onClick={reset}>

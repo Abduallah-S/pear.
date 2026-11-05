@@ -68,9 +68,17 @@ input {
 }
 
 .validation {
-  margin: 10px 0 0;
-  color: #b64e3c;
-  font-size: 0.78rem;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 10px;
+  padding: 10px 12px;
+  border: 1px solid #eadfbd;
+  border-radius: 10px;
+  color: #6f5c2c;
+  background: #fffaf0;
+  font-size: 0.8rem;
+  line-height: 1.35;
 }
 
 @media (max-width: 720px) {
