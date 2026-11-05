@@ -14,6 +14,18 @@ function formatHour(hour: number) {
   return `${displayHour}:00 ${suffix}`;
 }
 
+function formatVisitDuration(minutes: number) {
+  if (minutes < 60) return `${minutes} min`;
+
+  const hours = Math.floor(minutes / 60);
+  const remainingMinutes = minutes % 60;
+  const hourLabel = `${hours} hour${hours === 1 ? '' : 's'}`;
+
+  return remainingMinutes === 0
+    ? hourLabel
+    : `${hourLabel} ${remainingMinutes} min`;
+}
+
 export function VenueModal({ stop, onClose }: VenueModalProps) {
   return (
     <div className="modal-backdrop" onClick={onClose}>
@@ -28,7 +40,7 @@ export function VenueModal({ stop, onClose }: VenueModalProps) {
           <MapPin size={15} /> <span>{stop.venue.address}</span>
         </p>
         <div className="modal-meta">
-          <span>{stop.venue.dwellTimeMinutes} min visit</span>
+          <span>{formatVisitDuration(stop.venue.dwellTimeMinutes)} visit</span>
           <span>{stop.venue.costTier}</span>
           <span>
             {formatHour(stop.venue.openingHour)}–
