@@ -14,8 +14,10 @@ import { clearTrip, loadTrip, saveTrip } from './lib/storage/dexieStorage';
 import { TripSetupForm } from './components/onboarding/TripSetupForm';
 import { TimelinePlanner } from './components/timeline/TimelinePlanner';
 import { VenueModal } from './components/venues/VenueModal';
+import { VenueCatalog } from './components/venues/VenueCatalog';
 import './styles/layout.css';
 import './styles/shared.css';
+import './styles/responsive.css';
 
 function App() {
   const [trip, setTrip] = useState<TripState | null>(null);
@@ -128,6 +130,15 @@ function App() {
       ...activeSchedule,
       stops: nextStops,
     });
+    recalculatedDay.stops = recalculatedDay.stops.map((stop) => {
+      const [clock, period] = stop.arrivalTime.split(' ');
+      const hour =
+        (Number(clock.split(':')[0]) % 12) + (period === 'PM' ? 12 : 0);
+      return {
+        ...stop,
+        timeBlock: hour < 12 ? 'Morning' : hour < 17 ? 'Afternoon' : 'Evening',
+      };
+    });
     const days = trip.days.map((day) =>
       day.dayNumber === activeSchedule.dayNumber ? recalculatedDay : day,
     );
@@ -144,6 +155,29 @@ function App() {
       nextStops[index],
     ];
     updateStops(nextStops);
+  };
+
+  const addVenue = (venue: Venue) => {
+    if (!activeSchedule || !trip) return;
+    if (
+      trip.days.some((day) =>
+        day.stops.some((stop) => stop.venueId === venue.id),
+      )
+    )
+      return;
+    updateStops([
+      ...activeSchedule.stops,
+      {
+        id: `${venue.id}-day-${activeSchedule.dayNumber}-manual`,
+        venueId: venue.id,
+        venue,
+        dayNumber: activeSchedule.dayNumber,
+        timeBlock: 'Morning',
+        arrivalTime: '',
+        departureTime: '',
+        transitBufferMinutes: 0,
+      },
+    ]);
   };
 
   const removeStop = (index: number) => {
@@ -263,6 +297,16 @@ function App() {
         />
       )}
 
+      {trip && activeSchedule && (
+        <VenueCatalog
+          venues={nycVenues}
+          visitedIds={trip.days.flatMap((day) =>
+            day.stops.map((stop) => stop.venueId),
+          )}
+          dayNumber={activeSchedule.dayNumber}
+          onAdd={addVenue}
+        />
+      )}
       {selectedStop && (
         <VenueModal stop={selectedStop} onClose={() => setSelectedStop(null)} />
       )}
