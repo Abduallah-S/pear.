@@ -168,7 +168,7 @@ function App() {
     updateStops([
       ...activeSchedule.stops,
       {
-        id: crypto.randomUUID(),
+        id: `${venue.id}-day-${activeSchedule.dayNumber}-manual`,
         venueId: venue.id,
         venue,
         dayNumber: activeSchedule.dayNumber,

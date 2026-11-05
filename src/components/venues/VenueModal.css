@@ -11,7 +11,11 @@
 .venue-modal {
   margin: auto;
   border: 0;
-  position: relative;
+  position: fixed;
+  inset: 0;
+  max-height: calc(100dvh - 40px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
   max-width: 440px;
   padding: 34px;
   border-radius: 18px;

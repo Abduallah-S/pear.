@@ -1,5 +1,5 @@
 import { MapPin, X } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   formatVenueHour,
   getVenueMapUrl,
@@ -24,10 +24,32 @@ const newYorkClock = new Intl.DateTimeFormat('en-US', {
 export function VenueModal({ stop, onClose }: VenueModalProps) {
   const [now, setNow] = useState(() => new Date());
   const dialog = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const element = dialog.current;
+    const trigger = document.activeElement;
+    const { scrollX, scrollY } = window;
+    const body = document.body;
+    const previousStyle = {
+      position: body.style.position,
+      top: body.style.top,
+      left: body.style.left,
+      width: body.style.width,
+    };
+    // Lock the background on touch browsers while keeping the dialog scrollable.
+    Object.assign(body.style, {
+      position: 'fixed',
+      top: `-${scrollY}px`,
+      left: `-${scrollX}px`,
+      width: '100%',
+    });
     element?.showModal();
-    return () => element?.close();
+    return () => {
+      element?.close();
+      Object.assign(body.style, previousStyle);
+      if (trigger instanceof HTMLElement)
+        trigger.focus({ preventScroll: true });
+      window.scrollTo({ left: scrollX, top: scrollY, behavior: 'instant' });
+    };
   }, []);
   useEffect(() => {
     const timer = window.setInterval(() => setNow(new Date()), 1000);
