@@ -1,4 +1,11 @@
 import { MapPin, X } from 'lucide-react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import {
+  formatVenueHour,
+  getVenueMapUrl,
+  hasValidOpeningHours,
+  isVenueOpen,
+} from '../../lib/venueFilters';
 import type { ScheduledStop } from '../../types/trip';
 import './VenueModal.css';
 
@@ -7,12 +14,12 @@ interface VenueModalProps {
   onClose: () => void;
 }
 
-function formatHour(hour: number) {
-  if (hour === 24) return '12:00 AM';
-  const suffix = hour >= 12 ? 'PM' : 'AM';
-  const displayHour = hour % 12 || 12;
-  return `${displayHour}:00 ${suffix}`;
-}
+const newYorkClock = new Intl.DateTimeFormat('en-US', {
+  timeZone: 'America/New_York',
+  hour: 'numeric',
+  minute: '2-digit',
+  hour12: true,
+});
 
 function formatVisitDuration(minutes: number) {
   if (minutes < 60) return `${minutes} min`;
@@ -27,35 +34,100 @@ function formatVisitDuration(minutes: number) {
 }
 
 export function VenueModal({ stop, onClose }: VenueModalProps) {
+  const [now, setNow] = useState(() => new Date());
+  const dialog = useRef<HTMLDialogElement>(null);
+  useLayoutEffect(() => {
+    const element = dialog.current;
+    const trigger = document.activeElement;
+    const { scrollX, scrollY } = window;
+    const body = document.body;
+    const previousStyle = {
+      position: body.style.position,
+      top: body.style.top,
+      left: body.style.left,
+      width: body.style.width,
+    };
+    // Lock the background on touch browsers while keeping the dialog scrollable.
+    Object.assign(body.style, {
+      position: 'fixed',
+      top: `-${scrollY}px`,
+      left: `-${scrollX}px`,
+      width: '100%',
+    });
+    element?.showModal();
+    return () => {
+      element?.close();
+      Object.assign(body.style, previousStyle);
+      if (trigger instanceof HTMLElement)
+        trigger.focus({ preventScroll: true });
+      window.scrollTo({ left: scrollX, top: scrollY, behavior: 'instant' });
+    };
+  }, []);
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(new Date()), 1000);
+    return () => window.clearInterval(timer);
+  }, []);
+  const open = isVenueOpen(stop.venue, now);
   return (
-    <div className="modal-backdrop" onClick={onClose}>
-      <div className="venue-modal" onClick={(event) => event.stopPropagation()}>
-        <button className="modal-close" onClick={onClose}>
-          <X size={18} />
-        </button>
-        <span className="category-label">{stop.venue.category}</span>
-        <h2>{stop.venue.name}</h2>
-        <p>{stop.venue.description}</p>
-        <p className="address-line">
-          <MapPin size={15} /> <span>{stop.venue.address}</span>
-        </p>
-        <div className="modal-meta">
-          <span>{formatVisitDuration(stop.venue.dwellTimeMinutes)} visit</span>
-          <span>{stop.venue.costTier}</span>
-          <span>
-            {formatHour(stop.venue.openingHour)}–
-            {formatHour(stop.venue.closingHour)}
-          </span>
-        </div>
-        <a
-          className="primary-button map-link"
-          href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(stop.venue.name + ' ' + stop.venue.address)}`}
-          target="_blank"
-          rel="noreferrer"
-        >
-          Open in Google Maps <MapPin size={16} />
-        </a>
+    <dialog
+      ref={dialog}
+      className="venue-modal"
+      aria-labelledby="venue-title"
+      onCancel={onClose}
+      onClick={(event) => {
+        if (event.target === event.currentTarget) {
+          const bounds = event.currentTarget.getBoundingClientRect();
+          if (
+            event.clientX < bounds.left ||
+            event.clientX > bounds.right ||
+            event.clientY < bounds.top ||
+            event.clientY > bounds.bottom
+          )
+            onClose();
+        }
+      }}
+    >
+      <button
+        className="modal-close"
+        onClick={onClose}
+        aria-label="Close venue details"
+      >
+        <X size={18} />
+      </button>
+      <span className="category-label">{stop.venue.category}</span>
+      <h2 id="venue-title">{stop.venue.name}</h2>
+      <p
+        role="status"
+        className={open === true ? 'text-green-800' : 'text-slate-900'}
+      >
+        {open === null ? 'Hours unavailable' : open ? 'Open now' : 'Closed now'}
+        {` · ${newYorkClock.format(now)} in New York`}
+      </p>
+      <p>{stop.venue.description}</p>
+      <p className="address-line">
+        <MapPin size={15} /> <span>{stop.venue.address}</span>
+      </p>
+      <div className="modal-meta">
+        <span>{formatVisitDuration(stop.venue.dwellTimeMinutes)} visit</span>
+        <span>{stop.venue.costTier}</span>
+        <span>
+          {hasValidOpeningHours(stop.venue)
+            ? `${formatVenueHour(stop.venue.openingHour)}–${formatVenueHour(stop.venue.closingHour)}${stop.venue.closingHour < stop.venue.openingHour ? ' (next day)' : ''}`
+            : 'Hours unavailable'}
+        </span>
       </div>
-    </div>
+      <p>
+        Based on catalog hours; weekday, seasonal, and holiday exceptions are
+        not included.
+      </p>
+      <a
+        className="primary-button map-link"
+        href={getVenueMapUrl(stop.venue)}
+        target="_blank"
+        rel="noreferrer"
+      >
+        Open in Google Maps <MapPin size={16} />
+      </a>
+    </dialog>
   );
 }

@@ -1,0 +1,150 @@
+/* Shared responsive and contrast corrections for Angel's D3 workstream. */
+button,
+select,
+a {
+  -webkit-tap-highlight-color: transparent;
+}
+
+button:focus-visible,
+select:focus-visible,
+a:focus-visible {
+  outline: 3px solid #17231d;
+  outline-offset: 3px;
+}
+
+.choice,
+.category,
+.ghost-button,
+.stop-actions button {
+  min-height: 44px;
+}
+
+.choice.active,
+.category.selected,
+.stop-actions button:first-child {
+  background: #356b40;
+}
+
+.day-tab,
+.summary-row span,
+.time-column span,
+.stop-content p,
+.empty-state {
+  color: #53635a;
+}
+
+.stop-content,
+.planner-heading > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.stop-labels,
+.time-column {
+  flex-wrap: wrap;
+}
+
+.modal-backdrop {
+  z-index: 30;
+}
+
+.venue-modal {
+  width: min(100%, 440px);
+  max-height: calc(100dvh - 40px);
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+}
+
+.modal-close {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  top: 4px;
+  right: 4px;
+  color: #315d3b;
+}
+
+.venue-modal p {
+  color: #53635a;
+}
+
+.venue-modal p[role='status'] {
+  display: block;
+  font-weight: 700;
+  color: #17231d;
+}
+
+@media (max-width: 480px) {
+  .planner-topbar {
+    justify-content: space-between;
+  }
+
+  .topbar .ghost-button {
+    position: static;
+  }
+
+  .setup-card {
+    padding: 20px 16px;
+  }
+
+  .section-heading {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .category-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .category {
+    padding-inline: 6px;
+    overflow-wrap: anywhere;
+  }
+
+  .day-tab {
+    flex: 1;
+    padding-inline: 10px;
+  }
+
+  .summary-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .stop-card {
+    padding: 18px;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .stop-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .stop-actions button {
+    justify-content: center;
+    font-size: 0.8rem;
+  }
+
+  .transit-divider {
+    margin-inline: 0;
+  }
+
+  .transit-badge {
+    white-space: normal;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  .venue-modal {
+    padding: 28px 20px 20px;
+  }
+
+  .venue-modal h2 {
+    font-size: 1.45rem;
+  }
+
+  .empty-state {
+    padding: 28px 16px;
+  }
+}
