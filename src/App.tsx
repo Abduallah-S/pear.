@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { AlertCircle, RotateCcw, WifiOff, X } from 'lucide-react';
 import type {
   Category,
@@ -14,6 +14,7 @@ import { clearTrip, loadTrip, saveTrip } from './lib/storage/dexieStorage';
 import { TripSetupForm } from './components/onboarding/TripSetupForm';
 import { TimelinePlanner } from './components/timeline/TimelinePlanner';
 import { VenueModal } from './components/venues/VenueModal';
+import type { VenueCatalogHandle } from './components/venues/VenueCatalog';
 import './styles/layout.css';
 import './styles/shared.css';
 import './styles/responsive.css';
@@ -28,6 +29,7 @@ function App() {
   const [activeDay, setActiveDay] = useState(1);
   const [offline, setOffline] = useState(!navigator.onLine);
   const [selectedStop, setSelectedStop] = useState<ScheduledStop | null>(null);
+  const venueCatalogRef = useRef<VenueCatalogHandle>(null);
 
   useEffect(() => {
     let isMounted = true;
@@ -300,6 +302,7 @@ function App() {
             day.stops.map((stop) => stop.venueId),
           )}
           onAddVenue={addVenue}
+          venueCatalogRef={venueCatalogRef}
         />
       )}
       {selectedStop && (

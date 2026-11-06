@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { forwardRef, useImperativeHandle, useRef, useState } from 'react';
 import type { Category, Venue } from '../../types/trip';
 import { filterVenuesByCategory } from '../../lib/venueFilters';
 
@@ -9,12 +9,12 @@ interface VenueCatalogProps {
   onAdd: (venue: Venue) => void;
 }
 
-export function VenueCatalog({
-  venues,
-  visitedIds,
-  dayNumber,
-  onAdd,
-}: VenueCatalogProps) {
+export interface VenueCatalogHandle {
+  open: () => void;
+}
+
+export const VenueCatalog = forwardRef<VenueCatalogHandle, VenueCatalogProps>(
+  function VenueCatalog({ venues, visitedIds, dayNumber, onAdd }, ref) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [category, setCategory] = useState<Category | ''>('');
   const [message, setMessage] = useState('');
@@ -23,6 +23,14 @@ export function VenueCatalog({
     available,
     category ? [category] : [],
   );
+
+  useImperativeHandle(ref, () => ({
+    open: () => {
+      setMessage('');
+      dialog.current?.showModal();
+    },
+  }));
+
   return (
     <div className="venue-catalog-trigger">
       <button
@@ -121,4 +129,5 @@ export function VenueCatalog({
       </dialog>
     </div>
   );
-}
+  },
+);
