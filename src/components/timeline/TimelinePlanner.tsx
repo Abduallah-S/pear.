@@ -1,4 +1,5 @@
-import { ArrowDown, ArrowUp, MapPin, RefreshCw, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, RefreshCw, X } from 'lucide-react';
+import type { RefObject } from 'react';
 import type {
   DaySchedule,
   ScheduledStop,
@@ -7,6 +8,7 @@ import type {
 } from '../../types/trip';
 import { TransitDivider } from './TransitDivider';
 import { VenueCatalog } from '../venues/VenueCatalog';
+import type { VenueCatalogHandle } from '../venues/VenueCatalog';
 import './TimelinePlanner.css';
 
 interface TimelinePlannerProps {
@@ -21,6 +23,7 @@ interface TimelinePlannerProps {
   venues: Venue[];
   visitedIds: string[];
   onAddVenue: (venue: Venue) => void;
+  venueCatalogRef: RefObject<VenueCatalogHandle | null>;
 }
 
 export function TimelinePlanner({
@@ -35,6 +38,7 @@ export function TimelinePlanner({
   venues,
   visitedIds,
   onAddVenue,
+  venueCatalogRef,
 }: TimelinePlannerProps) {
   return (
     <main className="planner">
@@ -52,6 +56,7 @@ export function TimelinePlanner({
           visitedIds={visitedIds}
           dayNumber={activeSchedule?.dayNumber ?? activeDay}
           onAdd={onAddVenue}
+          ref={venueCatalogRef}
         />
       </section>
       <div className="day-tabs">
@@ -109,9 +114,7 @@ export function TimelinePlanner({
                 <h2>{stop.venue.name}</h2>
                 <p>{stop.venue.address}</p>
                 <div className="stop-actions">
-                  <button onClick={() => onSelectStop(stop)}>
-                    Details
-                  </button>
+                  <button onClick={() => onSelectStop(stop)}>Details</button>
                   <button
                     aria-label="Swap venue with alternative"
                     onClick={() => onSwapStop(index)}
@@ -145,9 +148,14 @@ export function TimelinePlanner({
         ))}
         {!activeSchedule?.stops.length && (
           <div className="empty-state">
-            <MapPin size={28} />
             <h2>Your day is wide open.</h2>
-            <p>Generate a new itinerary to fill it with possibilities.</p>
+            <p>Add a stop or start a new trip.</p>
+            <button
+              className="primary-button compact"
+              onClick={() => venueCatalogRef.current?.open()}
+            >
+              Add a stop
+            </button>
           </div>
         )}
       </section>
