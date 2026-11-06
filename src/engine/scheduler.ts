@@ -11,16 +11,19 @@ import { calculateDayMetrics } from './metrics';
 import { validateGeography } from './geography';
 import { estimateWalkingTravel } from './travelTime';
 import {
+  activityTargets,
+  mealWalkingLimit,
+  mealWalkingAttempts,
+  PACE_ACTIVITY_TARGETS,
+  PREFERRED_MEAL_WALKING_MILES,
+  STRICT_PLANNING_POLICY,
+} from './planningPolicy';
+import {
   scheduleOrderedStops,
   SchedulingError,
   type ScheduleOptions,
 } from './scheduleConstraints';
 
-const paceStopCounts: Record<PacingStyle, number> = {
-  Relaxed: 2,
-  Moderate: 3,
-  Packed: 4,
-};
 export interface GenerationContext extends ScheduleOptions {
   tripId?: string;
   timestamp?: string;
@@ -64,17 +67,18 @@ function attempt(
   }
 }
 /** Deterministic bounded search; failures do not prove that no arrangement exists. */
-export function generateTrip(
+function generateAtTarget(
   venues: Venue[],
   durationDays: 1 | 2 | 3,
   pacing: PacingStyle,
   selectedCategories: Category[],
-  context: GenerationContext = {},
+  context: GenerationContext,
+  target: number,
 ): TripState {
   if (
     !selectedCategories.length ||
     ![1, 2, 3].includes(durationDays) ||
-    !paceStopCounts[pacing]
+    !PACE_ACTIVITY_TARGETS[pacing]
   )
     throw new SchedulingError('Choose valid trip preferences.');
   if (new Set(venues.map((venue) => venue.id)).size !== venues.length)
@@ -86,6 +90,7 @@ export function generateTrip(
   const food = sorted.filter((venue) => venue.category === 'Food');
   const used = new Set<string>();
   const days: DaySchedule[] = [];
+  const maxMealWalkingMiles = mealWalkingLimit(context.policy);
   for (let day = 1; day <= durationDays; day++) {
     const futureDays = durationDays - day;
     const leavesFutureCapacity = (assigned: Set<string>) => {
@@ -104,10 +109,9 @@ export function generateTrip(
         remainingPrimary.length -
           foodActivities +
           Math.min(foodActivities, remainingFood - futureDays * 2) >=
-          futureDays * paceStopCounts[pacing]
+          futureDays * target
       );
     };
-    const target = paceStopCounts[pacing];
     let attempts = 0;
     const visited = new Set<string>();
     const completeDay = (
@@ -126,7 +130,7 @@ export function generateTrip(
       const activities = result.filter((stop) => !stop.isMealSlot);
       if (activities.length === target) {
         try {
-          validateGeography(result);
+          validateGeography(result, context.policy);
           return result;
         } catch (error) {
           if (!(error instanceof SchedulingError)) throw error;
@@ -180,7 +184,7 @@ export function generateTrip(
             (previous) =>
               previous.id !== venue.id &&
               !used.has(previous.id) &&
-              estimate(previous, venue).distanceMiles <= 0.5,
+              estimate(previous, venue).distanceMiles <= maxMealWalkingMiles,
           ),
       );
       for (const lunch of meals) {
@@ -213,7 +217,7 @@ export function generateTrip(
     }
     if (!stops)
       throw new SchedulingError(
-        `Day ${day}: no compliant ${pacing} plan found under the deterministic search policy. Required: ${target} matching activities, two distinct meals within 0.5 estimated walking miles of their preceding stops, opening hours, meal windows, and block/leg limits. Try fewer days or more interests.`,
+        `Day ${day}: no compliant ${pacing} plan found under the deterministic search policy. Required: ${target} matching activities, two distinct meals within ${maxMealWalkingMiles} estimated walking miles of their preceding stops, opening hours, meal windows, and block/leg limits. Try fewer days or more interests.`,
       );
     stops.forEach((stop) => used.add(stop.venueId));
     const metrics = calculateDayMetrics(stops);
@@ -235,4 +239,58 @@ export function generateTrip(
     createdAt: timestamp,
     lastUpdated: timestamp,
   };
+}
+
+/** Try the requested pace first. Fallback is opt-in and never returns a partial trip. */
+export function generateTrip(
+  venues: Venue[],
+  durationDays: 1 | 2 | 3,
+  pacing: PacingStyle,
+  selectedCategories: Category[],
+  context: GenerationContext = {},
+): TripState {
+  if (!PACE_ACTIVITY_TARGETS[pacing])
+    throw new SchedulingError('Choose valid trip preferences.');
+  const policy = context.policy ?? STRICT_PLANNING_POLICY;
+  const maxMealWalkingMiles = mealWalkingLimit(policy);
+  const limits = mealWalkingAttempts(policy);
+  let lastFailure: SchedulingError | undefined;
+  for (const target of activityTargets(pacing, policy)) {
+    for (const limit of limits) {
+      let trip: TripState;
+      try {
+        trip = generateAtTarget(
+          venues,
+          durationDays,
+          pacing,
+          selectedCategories,
+          { ...context, policy: { ...policy, maxMealWalkingMiles: limit } },
+          target,
+        );
+      } catch (error) {
+        if (!(error instanceof SchedulingError)) throw error;
+        lastFailure = error;
+        continue;
+      }
+      if (target < PACE_ACTIVITY_TARGETS[pacing])
+        context.onNotice?.(
+          `${pacing} fallback: ${target} matching activities per day instead of ${PACE_ACTIVITY_TARGETS[pacing]} so the complete trip fits.`,
+        );
+      if (
+        trip.days.some((day) =>
+          day.stops.some(
+            (stop) =>
+              stop.isMealSlot &&
+              (stop.travelFromPrevious?.distanceMiles ?? 0) >
+                PREFERRED_MEAL_WALKING_MILES,
+          ),
+        )
+      )
+        context.onNotice?.(
+          `Meal-distance fallback: some meal walks exceed the preferred 0.5 miles, with a ${maxMealWalkingMiles}-mile maximum. Review the planning adjustments below.`,
+        );
+      return trip;
+    }
+  }
+  throw lastFailure!;
 }

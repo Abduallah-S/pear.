@@ -1,6 +1,7 @@
 import type { DaySchedule, ScheduledStop, TripState } from '../types/trip';
 import { calculateDayMetrics } from './metrics';
 import { validateGeography } from './geography';
+import { mealWalkingAttempts, STRICT_PLANNING_POLICY } from './planningPolicy';
 import {
   scheduleOrderedStops,
   SchedulingError,
@@ -21,7 +22,8 @@ export function recalculateStops(
   const meals = stops.filter((stop) => stop.isMealSlot);
   if (!meals.length) {
     const result = scheduleOrderedStops(stops, context);
-    validateGeography(result);
+    if (context.validationMode !== 'manual')
+      validateGeography(result, context.policy);
     return result;
   }
   if (meals.length !== 2)
@@ -29,29 +31,46 @@ export function recalculateStops(
   const lunch = meals.find((stop) => stop.id.endsWith('-lunch')) ?? meals[0];
   const dinner = meals.find((stop) => stop.id.endsWith('-dinner')) ?? meals[1];
   const activities = stops.filter((stop) => !stop.isMealSlot);
+  const failures = new Set<string>();
   // Keep meals chronological and retain the requested primary activity order.
-  for (let lunchIndex = activities.length; lunchIndex >= 0; lunchIndex--) {
-    for (
-      let dinnerIndex = activities.length;
-      dinnerIndex >= lunchIndex;
-      dinnerIndex--
-    ) {
-      const ordered = [
-        ...activities.slice(0, lunchIndex),
-        lunch,
-        ...activities.slice(lunchIndex, dinnerIndex),
-        dinner,
-        ...activities.slice(dinnerIndex),
-      ];
-      try {
-        const result = scheduleOrderedStops(ordered, context);
-        validateGeography(result);
-        return result;
-      } catch (error) {
-        if (!(error instanceof SchedulingError)) throw error;
+  // Prefer the original meal distance before trying the approved fallback.
+  const policies =
+    context.validationMode === 'manual'
+      ? [context.policy]
+      : mealWalkingAttempts(context.policy).map((maxMealWalkingMiles) => ({
+          ...(context.policy ?? STRICT_PLANNING_POLICY),
+          maxMealWalkingMiles,
+        }));
+  for (const policy of policies) {
+    for (let lunchIndex = activities.length; lunchIndex >= 0; lunchIndex--) {
+      for (
+        let dinnerIndex = activities.length;
+        dinnerIndex >= lunchIndex;
+        dinnerIndex--
+      ) {
+        const ordered = [
+          ...activities.slice(0, lunchIndex),
+          lunch,
+          ...activities.slice(lunchIndex, dinnerIndex),
+          dinner,
+          ...activities.slice(dinnerIndex),
+        ];
+        try {
+          const result = scheduleOrderedStops(ordered, context);
+          if (context.validationMode !== 'manual')
+            validateGeography(result, policy);
+          return result;
+        } catch (error) {
+          if (!(error instanceof SchedulingError)) throw error;
+          failures.add(error.message);
+        }
       }
     }
   }
+  if (context.validationMode === 'manual')
+    throw new SchedulingError(
+      `No arrangement preserves the requested activity order, protected meals and daily hours. Conflicts include: ${[...failures].slice(0, 2).join(' ')}`,
+    );
   throw new SchedulingError(
     'This edit cannot satisfy meal windows, opening hours and geographic limits.',
   );
@@ -83,11 +102,28 @@ export function recalculateEditedDay(
   options: ScheduleOptions = {},
 ): DaySchedule {
   const day = trip.days.find((candidate) => candidate.dayNumber === dayNumber);
-  if (!day || !validateSavedSchedule(day, options))
+  if (
+    !day ||
+    (options.validationMode !== 'manual' &&
+      !validateSavedSchedule(day, options))
+  )
     throw new SchedulingError(
       'Regenerate this saved itinerary before editing so meals, opening hours and geography can be protected.',
     );
   const meals = day.stops.filter((stop) => stop.isMealSlot);
+  if (options.validationMode === 'manual' && meals.length !== 2)
+    throw new SchedulingError(
+      'Regenerate this itinerary to restore its protected lunch and dinner before editing.',
+    );
+  if (options.validationMode === 'manual') {
+    const unavailable = nextStops.find(
+      (stop) => options.manualAvailability?.[stop.venueId]?.status === 'closed',
+    );
+    if (unavailable)
+      throw new SchedulingError(
+        `${unavailable.venue.name}: ${options.manualAvailability![unavailable.venueId].message}`,
+      );
+  }
   const nextMeals = nextStops.filter((stop) => stop.isMealSlot);
   if (
     meals.length !== nextMeals.length ||

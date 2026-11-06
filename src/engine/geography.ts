@@ -1,11 +1,16 @@
 import type { ScheduledStop, Venue } from '../types/trip';
 import { calculateDistanceMiles } from './haversine';
 import { SchedulingError } from './schedulingError';
+import { mealWalkingLimit, type PlanningPolicy } from './planningPolicy';
 
 /** Radius is straight-line; leg limits use the supplied walking estimate.
  * The default street-grid estimate is not a verified pedestrian route.
  */
-export function validateGeography(stops: ScheduledStop[]): void {
+export function validateGeography(
+  stops: ScheduledStop[],
+  policy?: PlanningPolicy,
+): void {
+  const maxMealWalkingMiles = mealWalkingLimit(policy);
   const anchors = new Map<string, Venue>();
   for (const [index, stop] of stops.entries()) {
     const previous = stops[index - 1];
@@ -19,9 +24,9 @@ export function validateGeography(stops: ScheduledStop[]): void {
       if (!anchor) anchors.set(stop.timeBlock, stop.venue);
     }
     if (stop.isMealSlot) {
-      if (!previous || !travel || travel.distanceMiles > 0.5)
+      if (!previous || !travel || travel.distanceMiles > maxMealWalkingMiles)
         throw new SchedulingError(
-          'Meals require a preceding stop within 0.5 estimated walking miles.',
+          `Meals require a preceding stop within ${maxMealWalkingMiles} estimated walking miles.`,
         );
     }
     if (previous?.timeBlock === stop.timeBlock) {
@@ -38,4 +43,35 @@ export function validateGeography(stops: ScheduledStop[]): void {
         );
     }
   }
+}
+
+/** Advisory diagnostics for user-customized routes; never changes the stops. */
+export function manualGeographyWarnings(stops: ScheduledStop[]): string[] {
+  const warnings = new Set<string>();
+  const anchors = new Map<string, Venue>();
+  for (const [index, stop] of stops.entries()) {
+    const previous = stops[index - 1];
+    const anchor = anchors.get(stop.timeBlock);
+    if (stop.timeBlock !== 'Evening') {
+      if (anchor && calculateDistanceMiles(anchor, stop.venue) > 2)
+        warnings.add(
+          `${stop.timeBlock} stops extend beyond the recommended two-mile cluster.`,
+        );
+      if (!anchor) anchors.set(stop.timeBlock, stop.venue);
+    }
+    if (previous?.timeBlock === stop.timeBlock) {
+      if (calculateDistanceMiles(previous.venue, stop.venue) > 2)
+        warnings.add(
+          `Cross-city travel within ${stop.timeBlock.toLowerCase()}; consider reordering stops.`,
+        );
+      if (
+        stop.timeBlock !== 'Evening' &&
+        (stop.travelFromPrevious?.distanceMiles ?? 0) >= 1.25
+      )
+        warnings.add(
+          `Long daytime walk to ${stop.venue.name}: ${stop.travelFromPrevious!.distanceMiles.toFixed(1)} mi.`,
+        );
+    }
+  }
+  return [...warnings];
 }

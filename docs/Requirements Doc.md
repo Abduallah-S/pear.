@@ -110,6 +110,7 @@ Pear is an automated travel itinerary planner designed to eliminate trip plannin
     - Selecting "Relaxed" pace schedules 2–3 primary attractions per day with extended dwell times.
     - Selecting "Moderate" pace schedules 3–4 attractions per day with standard transit buffers.
     - Selecting "Packed" pace schedules 4–6 activities per day with compact transition windows.
+    - **Approved Manhattan MVP fallback (November 5, 2026):** Try the requested activity target first. If the complete Moderate trip still cannot fit after the approved meal-distance fallback, allow two matching primary activities per day and disclose the reduced count. Relaxed and Packed targets are unchanged. The shared planning policy can disable this exception.
 - **S2.4: Interest Category Weighting**
   - **Story:** As a Traveler, I want to toggle interest tags (Culture, Food, Outdoors, Architecture, Nightlife), so that generated recommendations reflect my personal travel style.
   - **Acceptance Criteria:**
@@ -128,6 +129,7 @@ Pear is an automated travel itinerary planner designed to eliminate trip plannin
   - **Acceptance Criteria:**
     - Given an attraction is closed on a specific day of the week, When that day's itinerary is generated, Then the closed attraction is excluded from that day's schedule.
     - Given an attraction has a posted closing time, When a visit is scheduled, Then the scheduled departure time from that attraction is set no later than the posted closing time.
+    - **Approved manual customization exception (November 5, 2026):** All catalog venues are browsable. Unknown or date-dependent availability may be selected provisionally, with explicit unverified-hours disclosures that survive saved/offline reload. Known access windows, door-time restrictions and catalog closures remain enforced; unknown hours are never presented as confirmed opening hours. Without a trip date, weekday-dependent availability remains provisional.
 - **S3.3: Activity Diversity & Fatigue Balancing**
   - **Story:** As a Traveler, I want alternating activity types throughout the day, so that I do not experience mental or physical burnout.
   - **Acceptance Criteria:**
@@ -141,6 +143,7 @@ Pear is an automated travel itinerary planner designed to eliminate trip plannin
     - All stops scheduled within a single morning or afternoon block must fall within a shared geographic zone no greater than a 2.0-mile bounding radius, with consecutive walking segments constrained to under 1.25 miles (as defined in NFR5).
     - The optimization engine sequences stops within the block in a continuous geographical order to minimize backtracking.
     - Cross-city transit exceeding the 2.0-mile local cluster boundary is restricted to transitions between major daily blocks (e.g., morning to afternoon or afternoon to evening).
+    - **Approved manual customization exception (November 5, 2026):** Geographic clustering, walking thresholds, meal proximity and pacing are advisory for Add, Swap, Move and Remove. The UI warns about inefficient routes; automatic generation retains all existing geographic rules and its approved bounded fallback. Manual changes must still fit protected meals, known availability, travel buffers and daily boundaries without overlaps or duplicate venues. No activities may be silently dropped or substituted.
 - **S4.2: Realistic Inter-Stop Transit Buffers**
   - **Story:** As an active explorer, I want calculated travel buffers inserted between consecutive stops, so that my itinerary remains logistically feasible.
   - **Acceptance Criteria:**
@@ -162,6 +165,8 @@ Pear is an automated travel itinerary planner designed to eliminate trip plannin
   - **Story:** As a Traveler, I want meal suggestions located near my prior activity, so that I do not have to travel far just to eat.
   - **Acceptance Criteria:**
     - Suggested restaurants are located within a 0.5-mile walking distance from the preceding scheduled stop.
+    - User-selected meal venues may exceed proximity recommendations with warnings. Protected meal replacements remain Food venues and retain the required meal windows and dwell duration.
+    - **Approved Manhattan MVP fallback (November 5, 2026):** Try the 0.5-mile limit first. If no complete plan is found, permit meal walks up to 2.0 estimated walking miles and disclose longer meal walks. Opening hours, meal windows, travel buffers, no venue reuse, selected interests, daytime block radii and consecutive-leg limits remain mandatory. The existing Manhattan catalog is unchanged.
 - **S5.3: Geographic Bounding & Transit Thresholds**
   - **Story:** As a Traveler, I want consecutive stops within a morning or afternoon block constrained to realistic distances, so that I am not fatigued by excessive walking or long transit legs.
   - **Acceptance Criteria:**

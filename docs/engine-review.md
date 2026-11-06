@@ -1,5 +1,174 @@
 # B1–B4 teammate review
 
+## Manual customization — approved November 5, 2026
+
+Automatic generation and its bounded fallback are unchanged. Manual Add, Swap,
+Move and Remove use an explicit `validationMode: 'manual'` in the existing
+recalculation flow. Geography and activity counts produce advisory messages;
+known availability, positive dwell, real travel plus buffers, meal windows,
+daily boundaries, stop identity and trip-wide venue uniqueness remain mandatory.
+Only a complete accepted candidate updates trip state. Requested activity order
+and chosen venues are preserved; protected meals can be repositioned within
+their windows. No activities are dropped, substituted or shortened to make an
+edit fit. Added stops receive unique instance IDs, including after a manual stop
+is swapped and its former venue is added again.
+
+Manual pickers use all 40 catalog records, excluding already scheduled venues.
+Activity swaps can cross categories without changing the saved generation
+interests. Meal swaps are Food-only. Teammates' Add drawer, Swap cards, native
+venue details dialog, NYC clock, storage and offline behavior are retained.
+
+`buildManualAvailability` derives published/provisional/closed status and
+planning bounds from companion metadata. Weekday-dependent visits use published
+bounds on possible open days and remain explicitly provisional. Missing recurring
+hours receive provisional planning bounds within the daily window; these bounds
+are not represented as asserted opening hours. Known door times are retained.
+Four small metadata annotations carry restrictions already described in the
+catalog notes: Neue Galerie's unresolved closure and the earliest door times
+for Blue Note, Village Vanguard and Dizzy's. The closure remains blocked until
+the catalog record is reviewed, rather than automatically assuming reopening.
+No venue identity/category records or frozen shared types changed.
+
+Availability disclosures and route warnings derive from saved stops plus the
+cached catalog. The same manual rules validate saved trips and later edits,
+so customized geography does not force regeneration after refresh. Details for
+provisional venues never assert that the venue is open or display 0–0 as confirmed
+hours. Genuine failures name conflicting venues, dwell requirements, time bounds
+and known access windows; the original trip remains intact.
+
+Changes for this phase are confined to App integration, the existing
+recalculation/validation and geography helpers, catalog metadata typing,
+availability helpers, venue UI and summary warnings, companion annotations,
+focused tests and these requirement/review notes. `scheduler.ts` is unchanged.
+The sections below retain earlier implementation history; their manual geography
+restrictions are superseded by this approved customization behavior.
+
+### Manual customization verification and demo readiness
+
+The complete suite passes **127 tests across 14 files**, including the new
+`tests/engine/manualCustomization.test.ts`. Typecheck, production build and
+ESLint pass. Changed-file formatting and Git whitespace checks pass; the full
+formatting command still flags the same three untouched files documented below.
+
+`tests/browser/manual-customization.mjs` passed against the production preview
+at 360×800 and 1280×800. With the actual catalog it verifies all 40 records are
+available to manual selection (minus visited venues), an Add beyond the two-mile
+cluster with geographic/long-walk warnings, a cross-category activity Swap,
+unverified Empire State Building hours and provisional details, a real MoMA
+time conflict with exact trip preservation, offline reload and subsequent edits,
+Food-only protected meal replacement, and unchanged default regeneration.
+It also verifies unique stop IDs after swapping an added stop and re-adding its
+former venue, plus advisory counts above the requested pace. A controlled local
+catalog fixture separately verifies successful Move Up/Down without the actual
+catalog's time limitations. No page errors or horizontal overflow were observed.
+
+Run the browser check from the repository root after starting a production
+preview on port 4180: `node tests/browser/manual-customization.mjs`. It uses the
+existing Playwright dependency and installed Chrome by default; optional
+`PEAR_PREVIEW_URL` and `PEAR_BROWSER_EXECUTABLE` select another local preview or
+Chromium executable. No dependency or storage migration was introduced.
+
+The app is ready for the team demo of default generation and the verified
+customization flows. Provisional visits still require users to confirm dates,
+hours and tickets; they are not promises of access. Known closure annotations
+need catalog review before reopening is assumed. Some Add/Swap choices cannot
+fit known hours, protected meals and the current activity order; the app reports
+those failures rather than removing other stops. Regenerate intentionally
+rebuilds from the original generation preferences. Previously documented
+unsupported automatic preference combinations remain unchanged.
+
+## Active Manhattan MVP policy — approved November 5, 2026
+
+The UI now uses `ACTIVE_PLANNING_POLICY` in `src/engine/planningPolicy.ts`.
+It tries the requested activity count with the original 0.5-mile meal limit,
+then with an inclusive 2-mile meal limit. If the full Moderate trip still cannot
+fit, it repeats those attempts with two matching activities per day. Each attempt
+starts from the complete unused catalog; a failed attempt never returns partial
+days or modifies saved state. Relaxed and Packed activity counts are unchanged.
+
+Generation, manual editing and saved-trip validation receive the same policy.
+Opening hours, meal windows, travel/buffer gaps, no venue reuse, selected
+interests, daytime block radii and consecutive-leg limits stay mandatory.
+Visible planning adjustments are derived from saved stops, so shorter days and
+longer meal walks remain disclosed after editing and offline reload.
+
+To disable fallback, set `ACTIVE_PLANNING_POLICY = STRICT_PLANNING_POLICY`.
+The meal cap and per-pace minimum are kept together in `MANHATTAN_MVP_POLICY`
+for later changes. Pure engine callers retain strict behavior unless they pass
+a policy explicitly. No catalog records, frozen types, storage schema or initial
+preferences changed. The catalog remains focused on Manhattan locations,
+including the Manhattan entrance of the Brooklyn Bridge.
+
+The unchanged two-day Moderate History/Food default now produces a complete
+eight-stop plan: two matching activities and two protected meals per day. The
+one-day Relaxed Nature plan still succeeds without fallback. Three-day
+History/Food remains infeasible: the six eligible restaurants are needed for
+meals, leaving only five eligible History venues for six required activities.
+Other preference combinations can also fail honestly rather than break hard
+constraints. Search remains bounded and greedy across days.
+
+The historical sections below describe the strict-policy baseline and earlier
+verification; their default-generation failure does not describe the active UI.
+
+### Current integration and verification handoff
+
+Both conflicts (`src/App.tsx` and `VenueModal.tsx`) are resolved. App preserves
+async catalog loading/retry, saved preference restoration, atomic edits, eligible
+swap choices, base-aware assets, and the merged offline layout and venue browser.
+The modal preserves the merged native dialog, focus/scroll restoration and live
+New York clock. The catalog type/component naming collision and removed
+`nycVenues` references are fixed. Rejected additions no longer announce success.
+
+The default's original failure was insufficient meal-neighbor coverage, not a
+category spelling or loader failure: only two eligible restaurants have any
+eligible predecessor within 0.5 estimated miles, while two days need four unique
+meals. The approved exceptions are documented under S2.3 and S5.2. No other
+requirement relaxation was implemented. Edits also try 0.5-mile meal placements
+before the configured fallback.
+
+| Files changed during integration/fallback work                        | Purpose                                                                                                      |
+| --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `src/App.tsx`                                                         | Reconcile root state/data flow and share the active policy across generation, editing and saved-trip checks. |
+| `src/components/venues/VenueModal.tsx`                                | Resolve conflict while retaining the accessible venue details implementation.                                |
+| `src/components/venues/VenueCatalog.tsx`                              | Reflect the actual result of validated additions.                                                            |
+| `src/components/venues/venueFilters.test.ts`                          | Replace the deleted synchronous catalog export with a local JSON fixture.                                    |
+| `src/engine/planningPolicy.ts`                                        | Centralize pacing targets, meal limits and the strict/MVP switch.                                            |
+| `src/engine/scheduler.ts`                                             | Retry complete plans with the approved bounds and report accepted fallback.                                  |
+| `src/engine/geography.ts`, `scheduleConstraints.ts`, `recalculate.ts` | Use the same optional policy without changing the other hard constraints.                                    |
+| `src/components/summary/PlanningAdjustments.tsx`                      | Disclose shorter days and longer meal walks from persisted stop data.                                        |
+| `tests/engine/planningPolicy.test.ts`                                 | Cover the real default, strict preference, bounds, determinism, atomic edits and hard constraints.           |
+| `docs/Requirements Doc.md`, `docs/engine-review.md`                   | Record the approved exceptions, configuration, verification and limitations.                                 |
+
+Automated verification: **112 tests across 13 files pass**. Typecheck, production
+build, ESLint, changed-file Prettier checks and Git whitespace checks pass. The
+repository-wide formatting command still reports the untouched
+`artifacts/venue-checks/d4-results.json`, `TimelinePlanner.tsx`, and `TASKS.md`;
+these issues were present before this work.
+
+Fresh production Chromium checks passed at **360×800 and 1280×800** with the
+unchanged real catalog: two-day default generation, displayed adjustments,
+rejected move/swap preserving saved state, accepted removal with new totals,
+saved preference restoration/regeneration, exact saved times after offline
+reload, both local JSON files offline, offline regeneration, one-day Relaxed
+Nature without fallback, and Architecture-only generation. Controlled catalog
+fixtures separately passed valid Up/Down, swaps, trip-wide duplicate exclusion,
+successful/rejected additions, legacy preference restoration, dialog focus and
+scroll restoration, the live NYC clock, and 44/45/46-minute warning boundaries.
+No page errors or horizontal overflow occurred; screenshots were inspected.
+The focused browser harnesses ran outside the repository and did not replace the
+inherited browser scripts or modify their previous result artifact.
+
+**B1:** The 40-record catalog is retained unchanged; source/access review remains
+for the catalog owner. **B2/B3:** Default geographic/time scheduling works with
+the explicitly approved MVP exceptions; unsupported preference combinations
+still fail instead of returning invalid trips. **B4:** Automated checks and
+focused browser regression checks pass; teammate acceptance remains pending.
+The app is ready for focused teammate testing of this default flow, not a claim
+that every duration/category combination is feasible. Undated hours, bounded
+greedy search, approximate walking routes and exceptional closures remain MVP
+limitations. The current branch and existing merge changes are preserved; no
+commit, push, reset or rebase was performed.
+
 The temporary 12-venue input is replaced by 40 local JSON records: Food 8, Art 8,
 History 8, Nature 6, Architecture 5, Nightlife 5. Companion records contain source
 URLs checked November 3, 2026, weekly intervals (Sunday first), access notes,

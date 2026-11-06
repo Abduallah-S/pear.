@@ -253,6 +253,7 @@
     "checkedAt": "2026-11-03",
     "requiresDate": true,
     "notes": "Galleries reopening November 12, 2026; closed Tuesdays; age restrictions. Excluded while current closure is unresolved for undated trips.",
+    "manualClosure": "The catalog reports a temporary gallery closure with reopening listed for November 12, 2026. Confirm reopening before scheduling; undated visits remain blocked until this record is reviewed.",
     "coordinateNote": "Approximate pedestrian entrance or street address; curated for neighborhood planning, not surveyed navigation.",
     "costNote": "Relative planning tier; $ also represents free entry. Dwell is an editorial estimate, not an official required duration."
   },
@@ -623,6 +624,7 @@
     "checkedAt": "2026-11-03",
     "requiresDate": true,
     "notes": "Historical ID retained. Doors at 6 PM for 8 PM sets; ticketed sets, not continuous access. Excluded from automatic scheduling. No verified recurring continuous interval is asserted; 0–0 in the Venue record means availability unconfirmed.",
+    "manualNotBeforeMinutes": 1080,
     "coordinateNote": "Approximate pedestrian entrance or street address; curated for neighborhood planning, not surveyed navigation.",
     "costNote": "Relative planning tier; $ also represents free entry. Dwell is an editorial estimate, not an official required duration."
   },
@@ -632,6 +634,7 @@
     "checkedAt": "2026-11-03",
     "requiresDate": true,
     "notes": "Doors 7 PM; sets 8 and 10 PM. Closing time not verified; indicative evening envelope only. Ages 15+; excluded from automatic scheduling. No verified recurring continuous interval is asserted; 0–0 in the Venue record means availability unconfirmed.",
+    "manualNotBeforeMinutes": 1140,
     "coordinateNote": "Approximate pedestrian entrance or street address; curated for neighborhood planning, not surveyed navigation.",
     "costNote": "Relative planning tier; $ also represents free entry. Dwell is an editorial estimate, not an official required duration."
   },
@@ -650,6 +653,7 @@
     "checkedAt": "2026-11-03",
     "requiresDate": true,
     "notes": "Ticketed sets; weekday doors 6 PM, Sunday 4 PM. Closing time not verified; indicative envelope only. Excluded from automatic scheduling. No verified recurring continuous interval is asserted; 0–0 in the Venue record means availability unconfirmed.",
+    "manualNotBeforeMinutes": 1080,
     "coordinateNote": "Approximate pedestrian entrance or street address; curated for neighborhood planning, not surveyed navigation.",
     "costNote": "Relative planning tier; $ also represents free entry. Dwell is an editorial estimate, not an official required duration."
   }

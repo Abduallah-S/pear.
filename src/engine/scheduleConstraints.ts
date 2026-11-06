@@ -8,6 +8,8 @@ import { calculateDayMetrics } from './metrics';
 import { validateGeography } from './geography';
 import { SchedulingError } from './schedulingError';
 import { estimateWalkingTravel, type TravelEstimator } from './travelTime';
+import type { PlanningPolicy } from './planningPolicy';
+import type { ManualVenueAvailability } from '../lib/venueFilters';
 
 export { SchedulingError } from './schedulingError';
 
@@ -17,6 +19,9 @@ export interface ScheduleOptions {
   endMinutes?: number;
   hoursByVenue?: Record<string, OpeningInterval[]>;
   estimateTravel?: TravelEstimator;
+  policy?: PlanningPolicy;
+  validationMode?: 'automatic' | 'manual';
+  manualAvailability?: Record<string, ManualVenueAvailability>;
 }
 export function formatTime(totalMinutes: number) {
   const normalized = Math.max(0, Math.round(totalMinutes));
@@ -36,14 +41,22 @@ export function venueIntervals(
   venue: Venue,
   options: ScheduleOptions,
 ): OpeningInterval[] {
-  const intervals: OpeningInterval[] = options.hoursByVenue?.[venue.id] ?? [
-    [
-      venue.openingHour * 60,
-      (venue.closingHour < venue.openingHour
-        ? venue.closingHour + 24
-        : venue.closingHour) * 60,
-    ],
-  ];
+  const manual =
+    options.validationMode === 'manual'
+      ? options.manualAvailability?.[venue.id]
+      : undefined;
+  const intervals: OpeningInterval[] = manual
+    ? manual.status === 'closed'
+      ? []
+      : manual.intervals
+    : (options.hoursByVenue?.[venue.id] ?? [
+        [
+          venue.openingHour * 60,
+          (venue.closingHour < venue.openingHour
+            ? venue.closingHour + 24
+            : venue.closingHour) * 60,
+        ],
+      ]);
   // Include the previous day's overnight tail for early-morning custom boundaries.
   return [
     ...intervals.map(([start, end]): OpeningInterval => [
@@ -107,19 +120,43 @@ export function scheduleOrderedStops(
     let latest = end;
     if (stop.isMealSlot) {
       if (stop.venue.category !== 'Food' || mealIndex > 1)
-        throw new SchedulingError('Invalid meal anchors.');
+        throw new SchedulingError(
+          options.validationMode === 'manual'
+            ? `${stop.venue.name}: protected lunch and dinner replacements must be Food venues.`
+            : 'Invalid meal anchors.',
+        );
       const window = mealIndex++ === 0 ? [720, 840] : [1110, 1260];
       earliest = Math.max(earliest, window[0]);
       latest = Math.min(latest, window[1]);
     }
-    const interval = venueIntervals(stop.venue, options).find(
+    const intervals = venueIntervals(stop.venue, options);
+    const interval = intervals.find(
       ([open, close]) =>
         Math.max(open, earliest) + dwell <= Math.min(close, latest),
     );
-    if (!interval)
+    if (!interval) {
+      if (options.validationMode === 'manual') {
+        const availability = options.manualAvailability?.[stop.venueId];
+        if (availability?.status === 'closed')
+          throw new SchedulingError(
+            `${stop.venue.name}: ${availability.message}`,
+          );
+        throw new SchedulingError(
+          `${stop.venue.name} needs ${dwell} uninterrupted minutes after ${formatTime(earliest)} and before ${formatTime(latest)}${stop.isMealSlot ? ' within its protected meal window' : ''}. ${availability?.status === 'provisional' ? 'Provisional planning bounds' : 'Known access windows'}: ${
+            intervals
+              .filter(([, close]) => close > 0)
+              .map(
+                ([open, close]) =>
+                  `${formatTime(Math.max(0, open))}–${formatTime(close)}`,
+              )
+              .join(', ') || 'none'
+          }. Travel buffers and the daily boundary must also fit.`,
+        );
+      }
       throw new SchedulingError(
         `${stop.venue.name} cannot fit within opening hours and the daily schedule.`,
       );
+    }
     const arrival = Math.max(earliest, interval[0]);
     next = arrival + dwell;
     return {
@@ -184,7 +221,8 @@ export function validateSavedSchedule(
   options: ScheduleOptions = {},
 ): boolean {
   try {
-    validateGeography(day.stops);
+    if (options.validationMode !== 'manual')
+      validateGeography(day.stops, options.policy);
   } catch {
     return false;
   }

@@ -1,4 +1,4 @@
-import { Sparkles } from 'lucide-react';
+import { AlertCircle, Sparkles } from 'lucide-react';
 import type { Category, PacingStyle } from '../../types/trip';
 import './TripSetupForm.css';
 
@@ -75,6 +75,12 @@ export function TripSetupForm({
         ))}
       </div>
       <label>What are you into?</label>
+      {!selectedCategories.length && (
+        <p className="validation" role="alert">
+          <AlertCircle size={16} aria-hidden="true" />
+          <span>Choose at least one interest to continue.</span>
+        </p>
+      )}
       <div className="category-grid">
         {categories.map((category) => (
           <button
@@ -97,9 +103,6 @@ export function TripSetupForm({
       >
         Generate my itinerary <Sparkles size={18} />
       </button>
-      {!selectedCategories.length && (
-        <p className="validation">Choose at least one interest to continue.</p>
-      )}
     </section>
   );
 }

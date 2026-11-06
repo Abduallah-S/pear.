@@ -7,17 +7,29 @@ import type {
   TripState,
   Venue,
 } from './types/trip';
-import { loadVenueCatalog, type VenueCatalog } from './data/nycVenues';
+import {
+  loadVenueCatalog,
+  type VenueCatalog as LoadedVenueCatalog,
+} from './data/nycVenues';
 import { recalculateEditedDay } from './engine/recalculate';
 import { generateTrip } from './engine/scheduler';
-import { validateSavedSchedule } from './engine/scheduleConstraints';
+import { ACTIVE_PLANNING_POLICY } from './engine/planningPolicy';
+import {
+  validateSavedSchedule,
+  type ScheduleOptions,
+} from './engine/scheduleConstraints';
+import { buildManualAvailability } from './lib/venueFilters';
 import { clearTrip, loadTrip, saveTrip } from './lib/storage/dexieStorage';
 import { restoreTripPreferences } from './lib/storage/tripPreferences';
 import { TripSetupForm } from './components/onboarding/TripSetupForm';
 import { TimelinePlanner } from './components/timeline/TimelinePlanner';
 import { VenueModal } from './components/venues/VenueModal';
+import { VenueCatalog } from './components/venues/VenueCatalog';
+import { PlanningAdjustments } from './components/summary/PlanningAdjustments';
+import { VenueAvailabilityNotice } from './components/venues/VenueAvailabilityNotice';
 import './styles/layout.css';
 import './styles/shared.css';
+import './styles/responsive.css';
 
 const logoUrl = `${import.meta.env.BASE_URL}pear-logo.png`;
 
@@ -25,7 +37,7 @@ function App() {
   const [trip, setTrip] = useState<TripState | null>(null);
   const [isInitializing, setIsInitializing] = useState(true);
   const [storageError, setStorageError] = useState<string | null>(null);
-  const [catalog, setCatalog] = useState<VenueCatalog | null>(null);
+  const [catalog, setCatalog] = useState<LoadedVenueCatalog | null>(null);
   const [catalogError, setCatalogError] = useState<string | null>(null);
   const [catalogAttempt, setCatalogAttempt] = useState(0);
   const [planningError, setPlanningError] = useState<string | null>(null);
@@ -40,6 +52,17 @@ function App() {
   const [offline, setOffline] = useState(!navigator.onLine);
   const [selectedStop, setSelectedStop] = useState<ScheduledStop | null>(null);
   const [swappingIndex, setSwappingIndex] = useState<number | null>(null);
+  const manualAvailability = useMemo(
+    () =>
+      catalog ? buildManualAvailability(catalog.venues, catalog.details) : {},
+    [catalog],
+  );
+  const manualOptions: ScheduleOptions = {
+    validationMode: 'manual',
+    hoursByVenue: catalog?.hoursByVenue,
+    policy: ACTIVE_PLANNING_POLICY,
+    manualAvailability,
+  };
 
   useEffect(() => {
     let isMounted = true;
@@ -138,7 +161,6 @@ function App() {
       return;
     }
     try {
-      const notices: string[] = [];
       const timestamp = new Date().toISOString();
       const nextTrip = generateTrip(
         catalog.eligibleVenues,
@@ -147,14 +169,14 @@ function App() {
         selectedCategories,
         {
           hoursByVenue: catalog.hoursByVenue,
+          policy: ACTIVE_PLANNING_POLICY,
           tripId: `trip-${crypto.randomUUID()}`,
           timestamp,
-          onNotice: (notice) => notices.push(notice),
         },
       );
       setTrip(nextTrip);
       setPlanningError(null);
-      setPlanningNotice(notices.join(' '));
+      setPlanningNotice('');
       setActiveDay(1);
       setSwappingIndex(null);
       window.scrollTo(0, 0);
@@ -192,7 +214,7 @@ function App() {
         trip,
         activeSchedule.dayNumber,
         nextStops,
-        { hoursByVenue: catalog.hoursByVenue },
+        manualOptions,
       );
       const days = trip.days.map((day) =>
         day.dayNumber === activeSchedule.dayNumber ? recalculatedDay : day,
@@ -229,6 +251,37 @@ function App() {
     updateStops(nextStops);
   };
 
+  const addVenue = (venue: Venue) => {
+    if (!activeSchedule || !trip || !catalog) return false;
+    if (!catalog.venues.some((candidate) => candidate.id === venue.id)) {
+      setPlanningError('Choose a venue from the loaded catalog.');
+      return false;
+    }
+    if (
+      trip.days.some((day) =>
+        day.stops.some((stop) => stop.venueId === venue.id),
+      )
+    ) {
+      setPlanningError(
+        `${venue.name} is already in this trip. Choose an unvisited venue.`,
+      );
+      return false;
+    }
+    return updateStops([
+      ...activeSchedule.stops,
+      {
+        id: `${venue.id}-day-${activeSchedule.dayNumber}-manual-${crypto.randomUUID()}`,
+        venueId: venue.id,
+        venue,
+        dayNumber: activeSchedule.dayNumber,
+        timeBlock: 'Morning',
+        arrivalTime: '',
+        departureTime: '',
+        transitBufferMinutes: 0,
+      },
+    ]);
+  };
+
   const removeStop = (index: number) => {
     if (!activeSchedule) return;
     updateStops(
@@ -246,9 +299,9 @@ function App() {
 
   const alternativeVenues =
     catalog && activeSwapStop
-      ? catalog.eligibleVenues.filter(
+      ? catalog.venues.filter(
           (venue) =>
-            venue.category === activeSwapStop.venue.category &&
+            (!activeSwapStop.isMealSlot || venue.category === 'Food') &&
             !existingStopIds.has(venue.id),
         )
       : [];
@@ -272,7 +325,13 @@ function App() {
 
   if (isInitializing) {
     return (
-      <div className="app-shell">
+      <div className={offline ? 'app-shell has-offline-banner' : 'app-shell'}>
+        {offline && (
+          <div className="offline-banner">
+            <WifiOff size={16} /> You are offline. Your itineraries remain
+            accessible.
+          </div>
+        )}
         <header className="topbar setup-topbar">
           <div className="brand">
             <img className="brand-logo" src={logoUrl} alt="Pear" />
@@ -283,7 +342,7 @@ function App() {
   }
 
   return (
-    <div className="app-shell">
+    <div className={offline ? 'app-shell has-offline-banner' : 'app-shell'}>
       {catalogError && (
         <div className="error-banner" role="alert">
           {catalogError}{' '}
@@ -314,14 +373,11 @@ function App() {
       )}
       {trip &&
         catalog &&
-        trip.days.some(
-          (day) =>
-            !validateSavedSchedule(day, { hoursByVenue: catalog.hoursByVenue }),
-        ) && (
+        trip.days.some((day) => !validateSavedSchedule(day, manualOptions)) && (
           <div className="error-banner" role="status">
-            This saved itinerary needs regeneration to meet current meal,
-            opening-hours and geography rules. Your saved times have been
-            preserved.
+            This saved itinerary has a time, availability or totals issue. Your
+            saved stops and times are preserved; edit the affected stops or
+            regenerate.
           </div>
         )}
       {offline && (
@@ -364,6 +420,13 @@ function App() {
           </button>
         )}
       </header>
+
+      {trip && (
+        <PlanningAdjustments
+          trip={trip}
+          availabilityByVenue={manualAvailability}
+        />
+      )}
 
       {!trip ? (
         <main className="setup-layout">
@@ -410,8 +473,24 @@ function App() {
         />
       )}
 
+      {trip && activeSchedule && catalog && (
+        <VenueCatalog
+          venues={catalog.venues}
+          visitedIds={trip.days.flatMap((day) =>
+            day.stops.map((stop) => stop.venueId),
+          )}
+          dayNumber={activeSchedule.dayNumber}
+          onAdd={addVenue}
+          availabilityByVenue={manualAvailability}
+          error={planningError}
+        />
+      )}
       {selectedStop && (
-        <VenueModal stop={selectedStop} onClose={() => setSelectedStop(null)} />
+        <VenueModal
+          stop={selectedStop}
+          onClose={() => setSelectedStop(null)}
+          availability={manualAvailability[selectedStop.venueId]}
+        />
       )}
 
       {swappingIndex !== null && activeSwapStop && (
@@ -427,7 +506,12 @@ function App() {
               {activeSwapStop.venue.category}
             </span>
             <h2>Swap {activeSwapStop.venue.name}</h2>
-            <p>Choose an alternative venue for this time slot:</p>
+            <p>
+              {activeSwapStop.isMealSlot
+                ? 'Choose a Food venue for this protected meal.'
+                : 'Choose an activity from any category.'}{' '}
+              Times and travel will be recalculated.
+            </p>
             {planningError && <p role="alert">{planningError}</p>}
 
             <div
@@ -457,7 +541,11 @@ function App() {
                   >
                     <h3>{venue.name}</h3>
                     <p>{venue.address}</p>
+                    <VenueAvailabilityNotice
+                      availability={manualAvailability[venue.id]}
+                    />
                     <div className="modal-meta" style={{ marginTop: '0.5rem' }}>
+                      <span>{venue.category}</span>
                       <span>{venue.dwellTimeMinutes} min visit</span>
                       <span>{venue.costTier}</span>
                     </div>
@@ -465,7 +553,10 @@ function App() {
                 ))
               )}
               {catalog && alternativeVenues.length === 0 && (
-                <p>No other alternative venues found in this category.</p>
+                <p>
+                  No unvisited {activeSwapStop.isMealSlot ? 'Food ' : ''}venues
+                  remain.
+                </p>
               )}
             </div>
           </div>

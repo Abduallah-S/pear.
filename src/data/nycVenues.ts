@@ -10,6 +10,9 @@ export interface VenueDetails {
   notes: string;
   coordinateNote: string;
   costNote: string;
+  // Manual planning restrictions from the existing source/access notes.
+  manualNotBeforeMinutes?: number;
+  manualClosure?: string;
 }
 export interface VenueCatalog {
   venues: Venue[];
@@ -120,6 +123,13 @@ export function validateCatalog(
       typeof detail.checkedAt !== 'string' ||
       !/^\d{4}-\d{2}-\d{2}$/.test(detail.checkedAt) ||
       typeof detail.requiresDate !== 'boolean' ||
+      (detail.manualNotBeforeMinutes !== undefined &&
+        (!Number.isInteger(detail.manualNotBeforeMinutes) ||
+          Number(detail.manualNotBeforeMinutes) < 0 ||
+          Number(detail.manualNotBeforeMinutes) >= 1440)) ||
+      (detail.manualClosure !== undefined &&
+        (typeof detail.manualClosure !== 'string' ||
+          !detail.manualClosure.trim())) ||
       !['notes', 'coordinateNote', 'costNote'].every(
         (key) => typeof detail[key] === 'string',
       )
