@@ -14,3 +14,11 @@
 .venue-catalog-trigger .catalog-card .catalog-description {
   margin-bottom: 12px;
 }
+
+.venue-catalog-trigger .catalog-card .category-label,
+.venue-catalog-trigger .catalog-card .cost {
+  display: inline-flex;
+  flex: 0 0 auto;
+  width: fit-content;
+  align-items: center;
+}

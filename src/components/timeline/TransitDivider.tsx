@@ -1,4 +1,4 @@
-import { Footprints, TriangleAlert } from 'lucide-react';
+import { Footprints } from 'lucide-react';
 import type { TravelEstimate } from '../../types/trip';
 import './TransitDivider.css';
 
@@ -28,13 +28,6 @@ export function TransitDivider({ estimate }: TransitDividerProps) {
         </span>
         <span className="transit-line" />
       </div>
-      {estimate.durationMinutes > 45 && (
-        <p className="transit-warning" role="status">
-          <TriangleAlert size={16} aria-hidden="true" />
-          Long walk: estimated travel exceeds 45 minutes before the 15-minute
-          buffer.
-        </p>
-      )}
     </div>
   );
 }

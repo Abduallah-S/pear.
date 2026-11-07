@@ -109,3 +109,75 @@
   margin-top: 0;
   text-decoration: none;
 }
+
+.modal-meta span {
+  display: inline-flex;
+  flex: 0 0 auto;
+  width: fit-content;
+  white-space: nowrap;
+}
+
+.swap-error {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 16px 0;
+  padding: 12px 14px;
+  border: 1px solid #fecaca;
+  border-radius: 10px;
+  color: #991b1b;
+  background: #fef2f2;
+  font-size: 0.9rem;
+  line-height: 1.4;
+}
+
+.swap-error svg {
+  flex: 0 0 auto;
+  margin-top: 2px;
+}
+
+.swap-modal {
+  position: relative;
+  inset: auto;
+  width: min(100%, 560px);
+  max-height: calc(100dvh - 40px);
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #9ab79d transparent;
+}
+
+.swap-modal .alternatives-list {
+  max-height: none !important;
+  overflow: visible !important;
+}
+
+.swap-modal .stop-card {
+  cursor: pointer;
+  transition:
+    border-color 0.15s ease,
+    background 0.15s ease,
+    transform 0.15s ease;
+}
+
+.swap-modal .stop-card:hover {
+  border-color: #356b40;
+  background: #f4faf3;
+}
+
+.swap-modal .stop-card:focus-within {
+  outline: 3px solid #a7d3ad;
+  outline-offset: 2px;
+}
+
+.swap-modal::-webkit-scrollbar {
+  width: 6px;
+}
+
+.swap-modal::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.swap-modal::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: #9ab79d;
+}

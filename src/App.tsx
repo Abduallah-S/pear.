@@ -18,14 +18,13 @@ import {
   validateSavedSchedule,
   type ScheduleOptions,
 } from './engine/scheduleConstraints';
-import { buildManualAvailability } from './lib/venueFilters';
+import { buildManualAvailability, formatVenueHour } from './lib/venueFilters';
 import { clearTrip, loadTrip, saveTrip } from './lib/storage/dexieStorage';
 import { restoreTripPreferences } from './lib/storage/tripPreferences';
 import { TripSetupForm } from './components/onboarding/TripSetupForm';
 import { TimelinePlanner } from './components/timeline/TimelinePlanner';
 import { VenueModal } from './components/venues/VenueModal';
 import type { VenueCatalogHandle } from './components/venues/VenueCatalog';
-import { VenueAvailabilityNotice } from './components/venues/VenueAvailabilityNotice';
 import './styles/layout.css';
 import './styles/shared.css';
 import './styles/responsive.css';
@@ -155,6 +154,16 @@ function App() {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [selectedStop]);
 
+  useEffect(() => {
+    if (!planningNotice) return;
+
+    const timer = window.setTimeout(() => {
+      setPlanningNotice('');
+    }, 2000);
+
+    return () => window.clearTimeout(timer);
+  }, [planningNotice]);
+
   const activeSchedule = useMemo(
     () =>
       trip?.days.find((day) => day.dayNumber === activeDay) ?? trip?.days[0],
@@ -188,9 +197,7 @@ function App() {
       window.scrollTo(0, 0);
     } catch (error) {
       console.error('Pear could not generate the itinerary.', error);
-      setPlanningError(
-        planningMessage('generate'),
-      );
+      setPlanningError(planningMessage('generate'));
     }
   };
 
@@ -226,14 +233,12 @@ function App() {
       );
       setTrip({ ...trip, days, lastUpdated: new Date().toISOString() });
       setPlanningError(null);
-      setPlanningNotice('Schedule and daily totals updated.');
+      setPlanningNotice('Your itinerary has been updated.');
       setSelectedStop(null);
       return true;
     } catch (error) {
       console.error('Pear could not apply the schedule change.', error);
-      setPlanningError(
-        planningMessage('edit'),
-      );
+      setPlanningError(planningMessage('edit'));
       return false;
     }
   };
@@ -361,12 +366,16 @@ function App() {
           </button>
         </div>
       )}
-      {planningError && (
+      {planningError && swappingIndex === null && (
         <div className="error-banner" role="alert">
           {planningError}
         </div>
       )}
-      {planningNotice && <p role="status">{planningNotice}</p>}
+      {planningNotice && (
+        <div className="planning-toast" role="status" aria-live="polite">
+          {planningNotice}
+        </div>
+      )}
       {trip &&
         catalog &&
         trip.days.some((day) => !validateSavedSchedule(day, manualOptions)) && (
@@ -456,7 +465,10 @@ function App() {
           onSelectStop={setSelectedStop}
           onMoveStop={moveStop}
           onRemoveStop={removeStop}
-          onSwapStop={setSwappingIndex}
+          onSwapStop={(index) => {
+            setPlanningError(null);
+            setSwappingIndex(index);
+          }}
           venues={catalog?.venues ?? []}
           visitedIds={trip.days.flatMap((day) =>
             day.stops.map((stop) => stop.venueId),
@@ -476,7 +488,10 @@ function App() {
 
       {swappingIndex !== null && activeSwapStop && (
         <div className="modal-backdrop" onClick={() => setSwappingIndex(null)}>
-          <div className="venue-modal" onClick={(e) => e.stopPropagation()}>
+          <div
+            className="venue-modal swap-modal"
+            onClick={(e) => e.stopPropagation()}
+          >
             <button
               className="modal-close"
               onClick={() => setSwappingIndex(null)}
@@ -493,7 +508,12 @@ function App() {
                 : 'Choose an activity from any category.'}{' '}
               Times and travel will be recalculated.
             </p>
-            {planningError && <p role="alert">{planningError}</p>}
+            {planningError && (
+              <div className="swap-error" role="alert">
+                <AlertCircle size={18} aria-hidden="true" />
+                <span>{planningError}</span>
+              </div>
+            )}
 
             <div
               className="alternatives-list"
@@ -502,8 +522,6 @@ function App() {
                 display: 'flex',
                 flexDirection: 'column',
                 gap: '0.75rem',
-                maxHeight: '350px',
-                overflowY: 'auto',
               }}
             >
               {!catalog ? (
@@ -522,9 +540,27 @@ function App() {
                   >
                     <h3>{venue.name}</h3>
                     <p>{venue.address}</p>
-                    <VenueAvailabilityNotice
-                      availability={manualAvailability[venue.id]}
-                    />
+                    {(() => {
+                      const availability = manualAvailability[venue.id];
+
+                      return (
+                        <p className="swap-hours">
+                          <strong>Hours:</strong>{' '}
+                          {availability?.status === 'published'
+                            ? availability.intervals
+                                .map(([open, close]) => {
+                                  const closingLabel =
+                                    close % 1440 === 0 && close > open
+                                      ? 'midnight'
+                                      : formatVenueHour(close / 60);
+
+                                  return `${formatVenueHour(open / 60)}–${closingLabel}`;
+                                })
+                                .join(', ')
+                            : 'hours unavailable'}
+                        </p>
+                      );
+                    })()}
                     <div className="modal-meta" style={{ marginTop: '0.5rem' }}>
                       <span>{venue.category}</span>
                       <span>{venue.dwellTimeMinutes} min visit</span>

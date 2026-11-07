@@ -160,7 +160,11 @@ export const VenueCatalog = forwardRef<VenueCatalogHandle, VenueCatalogProps>(
                   if (!availability || availability.status === 'provisional')
                     return (
                       <p className="my-2">
-                        <strong>Hours:</strong> hours unavailable
+                        <strong>Hours:</strong>{' '}
+                        {formatHours(
+                          venue.openingHour * 60,
+                          venue.closingHour * 60,
+                        )}
                       </p>
                     );
                   if (availability.status === 'closed')
