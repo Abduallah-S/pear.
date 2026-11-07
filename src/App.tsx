@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { AlertCircle, RotateCcw, WifiOff, X } from 'lucide-react';
 import type {
   Category,
@@ -24,14 +24,19 @@ import { restoreTripPreferences } from './lib/storage/tripPreferences';
 import { TripSetupForm } from './components/onboarding/TripSetupForm';
 import { TimelinePlanner } from './components/timeline/TimelinePlanner';
 import { VenueModal } from './components/venues/VenueModal';
-import { VenueCatalog } from './components/venues/VenueCatalog';
-import { PlanningAdjustments } from './components/summary/PlanningAdjustments';
+import type { VenueCatalogHandle } from './components/venues/VenueCatalog';
 import { VenueAvailabilityNotice } from './components/venues/VenueAvailabilityNotice';
 import './styles/layout.css';
 import './styles/shared.css';
 import './styles/responsive.css';
 
 const logoUrl = `${import.meta.env.BASE_URL}pear-logo.png`;
+
+function planningMessage(action: 'generate' | 'edit') {
+  return action === 'generate'
+    ? 'We could not create a complete itinerary with those choices. Try a lighter pace, fewer days, or more interests.'
+    : 'That change does not fit the schedule. Try another venue or a different stop order.';
+}
 
 function App() {
   const [trip, setTrip] = useState<TripState | null>(null);
@@ -63,6 +68,7 @@ function App() {
     policy: ACTIVE_PLANNING_POLICY,
     manualAvailability,
   };
+  const venueCatalogRef = useRef<VenueCatalogHandle>(null);
 
   useEffect(() => {
     let isMounted = true;
@@ -163,12 +169,12 @@ function App() {
     try {
       const timestamp = new Date().toISOString();
       const nextTrip = generateTrip(
-        catalog.eligibleVenues,
+        catalog.venues,
         durationDays,
         pacing,
         selectedCategories,
         {
-          hoursByVenue: catalog.hoursByVenue,
+          hoursByVenue: catalog.planningHoursByVenue,
           policy: ACTIVE_PLANNING_POLICY,
           tripId: `trip-${crypto.randomUUID()}`,
           timestamp,
@@ -181,10 +187,9 @@ function App() {
       setSwappingIndex(null);
       window.scrollTo(0, 0);
     } catch (error) {
+      console.error('Pear could not generate the itinerary.', error);
       setPlanningError(
-        error instanceof Error
-          ? error.message
-          : 'Could not create a feasible itinerary.',
+        planningMessage('generate'),
       );
     }
   };
@@ -225,10 +230,9 @@ function App() {
       setSelectedStop(null);
       return true;
     } catch (error) {
+      console.error('Pear could not apply the schedule change.', error);
       setPlanningError(
-        error instanceof Error
-          ? error.message
-          : 'This edit cannot fit within the schedule.',
+        planningMessage('edit'),
       );
       return false;
     }
@@ -363,21 +367,12 @@ function App() {
         </div>
       )}
       {planningNotice && <p role="status">{planningNotice}</p>}
-      {catalog && (
-        <p className="hero-text">
-          Undated plans use common weekly hours;{' '}
-          {catalog.venues.length - catalog.eligibleVenues.length} venues need a
-          date or confirmed access. Holiday and exceptional closures are not
-          included.
-        </p>
-      )}
       {trip &&
         catalog &&
         trip.days.some((day) => !validateSavedSchedule(day, manualOptions)) && (
           <div className="error-banner" role="status">
-            This saved itinerary has a time, availability or totals issue. Your
-            saved stops and times are preserved; edit the affected stops or
-            regenerate.
+            This saved itinerary needs attention. Your stops are preserved; edit
+            a stop or start a new trip to refresh the schedule.
           </div>
         )}
       {offline && (
@@ -421,13 +416,6 @@ function App() {
         )}
       </header>
 
-      {trip && (
-        <PlanningAdjustments
-          trip={trip}
-          availabilityByVenue={manualAvailability}
-        />
-      )}
-
       {!trip ? (
         <main className="setup-layout">
           <section className="hero-copy">
@@ -465,24 +453,17 @@ function App() {
             setActiveDay(day);
             setSwappingIndex(null);
           }}
-          onRegenerate={generate}
           onSelectStop={setSelectedStop}
           onMoveStop={moveStop}
           onRemoveStop={removeStop}
           onSwapStop={setSwappingIndex}
-        />
-      )}
-
-      {trip && activeSchedule && catalog && (
-        <VenueCatalog
-          venues={catalog.venues}
+          venues={catalog?.venues ?? []}
           visitedIds={trip.days.flatMap((day) =>
             day.stops.map((stop) => stop.venueId),
           )}
-          dayNumber={activeSchedule.dayNumber}
-          onAdd={addVenue}
+          onAddVenue={addVenue}
+          venueCatalogRef={venueCatalogRef}
           availabilityByVenue={manualAvailability}
-          error={planningError}
         />
       )}
       {selectedStop && (

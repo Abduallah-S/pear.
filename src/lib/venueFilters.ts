@@ -65,10 +65,10 @@ export function getManualVenueAvailability(
     status: provisional ? 'provisional' : 'published',
     label: provisional
       ? 'Date/access unverified — provisional visit'
-      : 'Published hours — not live-verified',
+      : 'Hours',
     message: provisional
-      ? `Confirm the travel date, opening hours and any service/ticket requirements. Published access hours alone do not confirm this visit.${closedDays.length ? ` Closed ${closedDays.join(', ')}.` : ''}`
-      : 'Based on published weekly hours. Holiday and exceptional closures are not included.',
+      ? `Check the date, hours and any ticket requirements before visiting.${closedDays.length ? ` Closed ${closedDays.join(', ')}.` : ''}`
+      : '',
     intervals,
   };
 }

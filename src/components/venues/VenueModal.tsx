@@ -8,7 +8,6 @@ import {
 import type { ScheduledStop } from '../../types/trip';
 import './VenueModal.css';
 import type { ManualVenueAvailability } from '../../lib/venueFilters';
-import { VenueAvailabilityNotice } from './VenueAvailabilityNotice';
 
 interface VenueModalProps {
   stop: ScheduledStop;
@@ -33,6 +32,12 @@ function formatVisitDuration(minutes: number) {
   return remainingMinutes === 0
     ? hourLabel
     : `${hourLabel} ${remainingMinutes} min`;
+}
+
+function formatHours(open: number, close: number) {
+  const closingLabel =
+    close % 1440 === 0 && close > open ? 'midnight' : formatVenueHour(close / 60);
+  return `${formatVenueHour(open / 60)}–${closingLabel}`;
 }
 
 export function VenueModal({ stop, onClose, availability }: VenueModalProps) {
@@ -101,40 +106,34 @@ export function VenueModal({ stop, onClose, availability }: VenueModalProps) {
       </button>
       <span className="category-label">{stop.venue.category}</span>
       <h2 id="venue-title">{stop.venue.name}</h2>
-      <p
-        role="status"
-        className={open === true ? 'text-green-800' : 'text-slate-900'}
-      >
-        {open === null
-          ? 'Availability unverified'
-          : open
-            ? 'Within catalog hours now'
-            : 'Outside catalog hours now'}
-        {` · ${newYorkClock.format(now)} in New York`}
-      </p>
-      <VenueAvailabilityNotice availability={availability} />
-      <p>{stop.venue.description}</p>
-      <p className="address-line">
-        <MapPin size={15} /> <span>{stop.venue.address}</span>
-      </p>
+      <p className="venue-description">{stop.venue.description}</p>
+      <div className="hours-block">
+        <strong className="block">Hours</strong>
+        <p>
+          {availability?.status === 'published'
+            ? availability.intervals
+                .map(([open, close]) => formatHours(open, close))
+                .join(', ')
+            : 'Hours unavailable'}
+        </p>
+        {availability?.status === 'published' && (
+          <p
+            role="status"
+            className={`venue-status ${
+              open === true ? 'is-open' : open === false ? 'is-closed' : ''
+            }`}
+          >
+            <span>{open ? 'Open now' : 'Closed now'}</span>
+            <span className="venue-status-time">
+              {` · ${newYorkClock.format(now)} in New York`}
+            </span>
+          </p>
+        )}
+      </div>
       <div className="modal-meta">
         <span>{formatVisitDuration(stop.venue.dwellTimeMinutes)} visit</span>
         <span>{stop.venue.costTier}</span>
-        <span>
-          {availability?.status === 'published'
-            ? availability.intervals
-                .map(
-                  ([open, close]) =>
-                    `${formatVenueHour(open / 60)}–${formatVenueHour(close / 60)}${close >= 1440 ? ' (next day)' : ''}`,
-                )
-                .join(', ')
-            : 'Visit times are provisional — confirm availability'}
-        </span>
       </div>
-      <p>
-        Based on catalog hours; weekday, seasonal, and holiday exceptions are
-        not included.
-      </p>
       <a
         className="primary-button map-link"
         href={getVenueMapUrl(stop.venue)}

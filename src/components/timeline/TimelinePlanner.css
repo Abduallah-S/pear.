@@ -166,6 +166,10 @@
   color: #315d3b;
 }
 
+.empty-state .primary-button.compact {
+  margin-top: 24px;
+}
+
 @media (max-width: 720px) {
   .summary-row {
     grid-template-columns: repeat(2, 1fr);
@@ -183,7 +187,7 @@
   }
 
   .day-tabs {
-    margin-top: 34px;
+    margin-top: 1px;
     overflow-x: auto;
   }
 

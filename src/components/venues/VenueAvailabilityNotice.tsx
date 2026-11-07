@@ -15,10 +15,12 @@ export function VenueAvailabilityNotice({
       <strong className="block">
         {availability?.label ?? 'Availability unverified'}
       </strong>
-      <span className="block">
-        {availability?.message ??
-          'Load the catalog and confirm hours before visiting. Planned times are unverified.'}
-      </span>
+      {(availability?.message || !availability) && (
+        <span className="block">
+          {availability?.message ??
+            'Load the catalog and confirm hours before visiting. Planned times are unverified.'}
+        </span>
+      )}
     </div>
   );
 }

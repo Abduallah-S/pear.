@@ -18,6 +18,7 @@ export interface VenueCatalog {
   venues: Venue[];
   details: Record<string, VenueDetails>;
   hoursByVenue: Record<string, OpeningInterval[]>;
+  planningHoursByVenue: Record<string, OpeningInterval[]>;
   eligibleVenues: Venue[];
 }
 const categories: Category[] = [
@@ -163,10 +164,31 @@ export function validateCatalog(
       return [venue.id, hours];
     }),
   );
+  const planningHoursByVenue = Object.fromEntries(
+    venues.map((venue) => {
+      const fallbackHours: OpeningInterval[] = [
+        [
+          venue.openingHour * 60,
+          (venue.closingHour < venue.openingHour
+            ? venue.closingHour + 24
+            : venue.closingHour) * 60,
+        ],
+      ];
+      return [
+        venue.id,
+        hoursByVenue[venue.id].some(
+          ([start, end]) => end - start >= venue.dwellTimeMinutes,
+        )
+          ? hoursByVenue[venue.id]
+          : fallbackHours,
+      ];
+    }),
+  );
   return {
     venues,
     details,
     hoursByVenue,
+    planningHoursByVenue,
     eligibleVenues: venues.filter((venue) =>
       hoursByVenue[venue.id].some(
         ([start, end]) => end - start >= venue.dwellTimeMinutes,

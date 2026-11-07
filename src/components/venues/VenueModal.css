@@ -33,12 +33,41 @@
   letter-spacing: -0.05em;
 }
 
+.hours-block {
+  margin: 0 0 16px;
+}
+
+.venue-description {
+  margin-bottom: 16px;
+}
+
+.hours-block strong {
+  display: block;
+  margin-bottom: 4px;
+}
+
+.venue-modal .hours-block p {
+  display: block;
+}
+
 .venue-modal p {
   display: flex;
   align-items: flex-start;
   gap: 7px;
   color: #66756b;
   line-height: 1.5;
+}
+
+.venue-modal p.venue-status.is-open {
+  color: #166534;
+}
+
+.venue-modal p.venue-status.is-closed {
+  color: #991b1b;
+}
+
+.venue-status-time {
+  color: #17231d;
 }
 
 .venue-modal .address-line {

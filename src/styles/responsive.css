@@ -117,13 +117,17 @@ a:focus-visible {
   }
 
   .stop-actions {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    display: flex;
+    gap: 6px;
   }
 
   .stop-actions button {
+    min-width: 0;
+    min-height: 36px;
+    padding: 6px 8px;
     justify-content: center;
-    font-size: 0.8rem;
+    font-size: 0.72rem;
+    flex: 1 1 auto;
   }
 
   .transit-divider {

@@ -1,6 +1,15 @@
-import { ArrowDown, ArrowUp, MapPin, RefreshCw, Sparkles, X } from 'lucide-react';
-import type { DaySchedule, ScheduledStop, TripState } from '../../types/trip';
+import { ArrowDown, ArrowUp, MapPin, RefreshCw, X } from 'lucide-react';
+import type { RefObject } from 'react';
+import type {
+  DaySchedule,
+  ScheduledStop,
+  TripState,
+  Venue,
+} from '../../types/trip';
 import { TransitDivider } from './TransitDivider';
+import { VenueCatalog } from '../venues/VenueCatalog';
+import type { VenueCatalogHandle } from '../venues/VenueCatalog';
+import type { ManualVenueAvailability } from '../../lib/venueFilters';
 import './TimelinePlanner.css';
 
 interface TimelinePlannerProps {
@@ -8,11 +17,15 @@ interface TimelinePlannerProps {
   activeDay: number;
   activeSchedule: DaySchedule | undefined;
   onDayChange: (day: number) => void;
-  onRegenerate: () => void;
   onSelectStop: (stop: ScheduledStop) => void;
   onMoveStop: (index: number, direction: -1 | 1) => void;
   onRemoveStop: (index: number) => void;
   onSwapStop: (index: number) => void;
+  venues: Venue[];
+  visitedIds: string[];
+  onAddVenue: (venue: Venue) => boolean;
+  venueCatalogRef: RefObject<VenueCatalogHandle | null>;
+  availabilityByVenue?: Record<string, ManualVenueAvailability>;
 }
 
 export function TimelinePlanner({
@@ -20,12 +33,23 @@ export function TimelinePlanner({
   activeDay,
   activeSchedule,
   onDayChange,
-  onRegenerate,
   onSelectStop,
   onMoveStop,
   onRemoveStop,
   onSwapStop,
+  venues,
+  visitedIds,
+  onAddVenue,
+  venueCatalogRef,
+  availabilityByVenue,
 }: TimelinePlannerProps) {
+  const mealLabel = (stop: ScheduledStop) =>
+    stop.timeBlock === 'Morning'
+      ? 'Breakfast'
+      : stop.timeBlock === 'Afternoon'
+        ? 'Lunch'
+        : 'Dinner';
+
   return (
     <main className="planner">
       <section className="planner-heading">
@@ -37,9 +61,14 @@ export function TimelinePlanner({
             to your interests.
           </p>
         </div>
-        <button className="primary-button compact" onClick={onRegenerate}>
-          <Sparkles size={17} /> Regenerate
-        </button>
+        <VenueCatalog
+          venues={venues}
+          visitedIds={visitedIds}
+          dayNumber={activeSchedule?.dayNumber ?? activeDay}
+          onAdd={onAddVenue}
+          ref={venueCatalogRef}
+          availabilityByVenue={availabilityByVenue}
+        />
       </section>
       <div className="day-tabs">
         {trip.days.map((day) => (
@@ -87,21 +116,24 @@ export function TimelinePlanner({
               <div className="stop-content">
                 <div className="stop-topline">
                   <div className="stop-labels">
-                    <span className="category-label">
-                      {stop.venue.category}
-                    </span>
+                    {stop.isMealSlot && (
+                      <span className="category-label">{mealLabel(stop)}</span>
+                    )}
+                    {!stop.isMealSlot && (
+                      <span className="category-label">
+                        {stop.venue.category}
+                      </span>
+                    )}
                     <span className="cost">{stop.venue.costTier}</span>
                   </div>
                 </div>
                 <h2>{stop.venue.name}</h2>
-                {stop.isMealSlot && (
-                  <span>Protected meal · at least 60 min</span>
-                )}
-                <p>{stop.venue.address}</p>
+                <p className="stop-address">
+                  <MapPin size={15} aria-hidden="true" />
+                  <span>{stop.venue.address}</span>
+                </p>
                 <div className="stop-actions">
-                  <button onClick={() => onSelectStop(stop)}>
-                    View details
-                  </button>
+                  <button onClick={() => onSelectStop(stop)}>Details</button>
                   <button
                     aria-label="Swap venue with alternative"
                     onClick={() => onSwapStop(index)}
@@ -146,9 +178,14 @@ export function TimelinePlanner({
         ))}
         {!activeSchedule?.stops.length && (
           <div className="empty-state">
-            <MapPin size={28} />
             <h2>Your day is wide open.</h2>
-            <p>Generate a new itinerary to fill it with possibilities.</p>
+            <p>Add a stop or start a new trip.</p>
+            <button
+              className="primary-button compact"
+              onClick={() => venueCatalogRef.current?.open()}
+            >
+              Add a stop
+            </button>
           </div>
         )}
       </section>

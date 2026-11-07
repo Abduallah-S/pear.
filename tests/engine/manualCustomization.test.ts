@@ -158,7 +158,7 @@ describe('manual customization with automatic generation preserved', () => {
         onClose: () => {},
       }),
     );
-    expect(modal).toContain('Availability unverified');
+    expect(modal).toContain('Hours unavailable');
     expect(modal).not.toContain('Within catalog hours now');
     expect(modal).not.toContain('12:00 AM–12:00 AM');
   });
