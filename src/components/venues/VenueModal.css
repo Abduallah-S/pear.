@@ -152,11 +152,30 @@
 }
 
 .swap-modal .stop-card {
+  display: block;
   cursor: pointer;
+  overflow-wrap: normal;
   transition:
     border-color 0.15s ease,
     background 0.15s ease,
     transform 0.15s ease;
+}
+
+.swap-modal .stop-card .swap-hours {
+  margin-top: 16px;
+}
+
+.swap-modal .stop-card .modal-meta {
+  margin-top: 16px !important;
+  margin-bottom: 0;
+}
+
+.swap-modal .stop-card p {
+  display: block;
+}
+
+.swap-modal .stop-card h3 {
+  font-weight: 700;
 }
 
 .swap-modal .stop-card:hover {
