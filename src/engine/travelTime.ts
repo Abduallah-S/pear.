@@ -4,6 +4,8 @@ import { calculateDistanceMiles } from './haversine';
 const STREET_GRID_FACTOR = 1.25;
 const WALKING_SPEED_MILES_PER_HOUR = 3;
 
+export type TravelEstimator = (from: Venue, to: Venue) => TravelEstimate;
+
 export function estimateWalkingTravel(from: Venue, to: Venue): TravelEstimate {
   const distanceMiles = calculateDistanceMiles(from, to) * STREET_GRID_FACTOR;
   const durationMinutes = Math.max(
@@ -12,7 +14,8 @@ export function estimateWalkingTravel(from: Venue, to: Venue): TravelEstimate {
   );
 
   return {
-    distanceMiles: Number(distanceMiles.toFixed(1)),
+    // Street-grid approximation, not a measured route. Round daily totals only.
+    distanceMiles,
     durationMinutes,
     mode: 'walking',
   };

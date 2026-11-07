@@ -3,15 +3,16 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   formatVenueHour,
   getVenueMapUrl,
-  hasValidOpeningHours,
   isVenueOpen,
 } from '../../lib/venueFilters';
 import type { ScheduledStop } from '../../types/trip';
 import './VenueModal.css';
+import type { ManualVenueAvailability } from '../../lib/venueFilters';
 
 interface VenueModalProps {
   stop: ScheduledStop;
   onClose: () => void;
+  availability?: ManualVenueAvailability;
 }
 
 const newYorkClock = new Intl.DateTimeFormat('en-US', {
@@ -33,7 +34,13 @@ function formatVisitDuration(minutes: number) {
     : `${hourLabel} ${remainingMinutes} min`;
 }
 
-export function VenueModal({ stop, onClose }: VenueModalProps) {
+function formatHours(open: number, close: number) {
+  const closingLabel =
+    close % 1440 === 0 && close > open ? 'midnight' : formatVenueHour(close / 60);
+  return `${formatVenueHour(open / 60)}–${closingLabel}`;
+}
+
+export function VenueModal({ stop, onClose, availability }: VenueModalProps) {
   const [now, setNow] = useState(() => new Date());
   const dialog = useRef<HTMLDialogElement>(null);
   useLayoutEffect(() => {
@@ -67,7 +74,10 @@ export function VenueModal({ stop, onClose }: VenueModalProps) {
     const timer = window.setInterval(() => setNow(new Date()), 1000);
     return () => window.clearInterval(timer);
   }, []);
-  const open = isVenueOpen(stop.venue, now);
+  const open =
+    availability?.status === 'published'
+      ? isVenueOpen(stop.venue, now, availability.intervals)
+      : null;
   return (
     <dialog
       ref={dialog}
@@ -96,30 +106,34 @@ export function VenueModal({ stop, onClose }: VenueModalProps) {
       </button>
       <span className="category-label">{stop.venue.category}</span>
       <h2 id="venue-title">{stop.venue.name}</h2>
-      <p
-        role="status"
-        className={open === true ? 'text-green-800' : 'text-slate-900'}
-      >
-        {open === null ? 'Hours unavailable' : open ? 'Open now' : 'Closed now'}
-        {` · ${newYorkClock.format(now)} in New York`}
-      </p>
-      <p>{stop.venue.description}</p>
-      <p className="address-line">
-        <MapPin size={15} /> <span>{stop.venue.address}</span>
-      </p>
+      <p className="venue-description">{stop.venue.description}</p>
+      <div className="hours-block">
+        <strong className="block">Hours</strong>
+        <p>
+          {availability?.status === 'published'
+            ? availability.intervals
+                .map(([open, close]) => formatHours(open, close))
+                .join(', ')
+            : 'Hours unavailable'}
+        </p>
+        {availability?.status === 'published' && (
+          <p
+            role="status"
+            className={`venue-status ${
+              open === true ? 'is-open' : open === false ? 'is-closed' : ''
+            }`}
+          >
+            <span>{open ? 'Open now' : 'Closed now'}</span>
+            <span className="venue-status-time">
+              {` · ${newYorkClock.format(now)} in New York`}
+            </span>
+          </p>
+        )}
+      </div>
       <div className="modal-meta">
         <span>{formatVisitDuration(stop.venue.dwellTimeMinutes)} visit</span>
         <span>{stop.venue.costTier}</span>
-        <span>
-          {hasValidOpeningHours(stop.venue)
-            ? `${formatVenueHour(stop.venue.openingHour)}–${formatVenueHour(stop.venue.closingHour)}${stop.venue.closingHour < stop.venue.openingHour ? ' (next day)' : ''}`
-            : 'Hours unavailable'}
-        </span>
       </div>
-      <p>
-        Based on catalog hours; weekday, seasonal, and holiday exceptions are
-        not included.
-      </p>
       <a
         className="primary-button map-link"
         href={getVenueMapUrl(stop.venue)}

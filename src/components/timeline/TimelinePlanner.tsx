@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, RefreshCw, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, MapPin, RefreshCw, X } from 'lucide-react';
 import type { RefObject } from 'react';
 import type {
   DaySchedule,
@@ -9,6 +9,7 @@ import type {
 import { TransitDivider } from './TransitDivider';
 import { VenueCatalog } from '../venues/VenueCatalog';
 import type { VenueCatalogHandle } from '../venues/VenueCatalog';
+import type { ManualVenueAvailability } from '../../lib/venueFilters';
 import './TimelinePlanner.css';
 
 interface TimelinePlannerProps {
@@ -22,8 +23,9 @@ interface TimelinePlannerProps {
   onSwapStop: (index: number) => void;
   venues: Venue[];
   visitedIds: string[];
-  onAddVenue: (venue: Venue) => void;
+  onAddVenue: (venue: Venue) => boolean;
   venueCatalogRef: RefObject<VenueCatalogHandle | null>;
+  availabilityByVenue?: Record<string, ManualVenueAvailability>;
 }
 
 export function TimelinePlanner({
@@ -39,7 +41,15 @@ export function TimelinePlanner({
   visitedIds,
   onAddVenue,
   venueCatalogRef,
+  availabilityByVenue,
 }: TimelinePlannerProps) {
+  const mealLabel = (stop: ScheduledStop) =>
+    stop.timeBlock === 'Morning'
+      ? 'Breakfast'
+      : stop.timeBlock === 'Afternoon'
+        ? 'Lunch'
+        : 'Dinner';
+
   return (
     <main className="planner">
       <section className="planner-heading">
@@ -57,6 +67,7 @@ export function TimelinePlanner({
           dayNumber={activeSchedule?.dayNumber ?? activeDay}
           onAdd={onAddVenue}
           ref={venueCatalogRef}
+          availabilityByVenue={availabilityByVenue}
         />
       </section>
       <div className="day-tabs">
@@ -77,11 +88,11 @@ export function TimelinePlanner({
         <section className="summary-row">
           <div>
             <strong>{activeSchedule.totalWalkingMiles} mi</strong>
-            <span>walking</span>
+            <span>estimated walking</span>
           </div>
           <div>
             <strong>{activeSchedule.totalDwellHours} hrs</strong>
-            <span>exploring</span>
+            <span>visits, including meals</span>
           </div>
           <div>
             <strong>{activeSchedule.stops.length}</strong>
@@ -105,14 +116,22 @@ export function TimelinePlanner({
               <div className="stop-content">
                 <div className="stop-topline">
                   <div className="stop-labels">
-                    <span className="category-label">
-                      {stop.venue.category}
-                    </span>
+                    {stop.isMealSlot && (
+                      <span className="category-label">{mealLabel(stop)}</span>
+                    )}
+                    {!stop.isMealSlot && (
+                      <span className="category-label">
+                        {stop.venue.category}
+                      </span>
+                    )}
                     <span className="cost">{stop.venue.costTier}</span>
                   </div>
                 </div>
                 <h2>{stop.venue.name}</h2>
-                <p>{stop.venue.address}</p>
+                <p className="stop-address">
+                  <MapPin size={15} aria-hidden="true" />
+                  <span>{stop.venue.address}</span>
+                </p>
                 <div className="stop-actions">
                   <button onClick={() => onSelectStop(stop)}>Details</button>
                   <button
@@ -124,19 +143,30 @@ export function TimelinePlanner({
                   <button
                     aria-label="Move stop up"
                     onClick={() => onMoveStop(index, -1)}
-                    disabled={index === 0}
+                    disabled={
+                      stop.isMealSlot ||
+                      !activeSchedule.stops
+                        .slice(0, index)
+                        .some((candidate) => !candidate.isMealSlot)
+                    }
                   >
                     <ArrowUp size={14} /> Up
                   </button>
                   <button
                     aria-label="Move stop down"
                     onClick={() => onMoveStop(index, 1)}
-                    disabled={index === activeSchedule.stops.length - 1}
+                    disabled={
+                      stop.isMealSlot ||
+                      !activeSchedule.stops
+                        .slice(index + 1)
+                        .some((candidate) => !candidate.isMealSlot)
+                    }
                   >
                     <ArrowDown size={14} /> Down
                   </button>
                   <button
                     aria-label="Remove stop"
+                    disabled={stop.isMealSlot}
                     onClick={() => onRemoveStop(index)}
                   >
                     <X size={14} /> Remove

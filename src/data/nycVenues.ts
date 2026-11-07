@@ -1,160 +1,215 @@
-import type { Venue } from '../types/trip';
+import type { Category, Venue } from '../types/trip';
+import type { OpeningInterval } from '../engine/scheduleConstraints';
 
-export const nycVenues: Venue[] = [
-  {
-    id: 'met',
-    name: 'The Metropolitan Museum of Art',
-    category: 'Art',
-    lat: 40.7794,
-    lng: -73.9632,
-    address: '1000 5th Ave, New York, NY',
-    dwellTimeMinutes: 120,
-    costTier: '$$$',
-    openingHour: 10,
-    closingHour: 17,
-    description: 'World-renowned art museum on Museum Mile.',
-  },
-  {
-    id: 'central-park',
-    name: 'Central Park',
-    category: 'Nature',
-    lat: 40.7829,
-    lng: -73.9654,
-    address: 'Central Park, New York, NY',
-    dwellTimeMinutes: 90,
-    costTier: '$',
-    openingHour: 6,
-    closingHour: 22,
-    description: 'A green escape with scenic paths and iconic landmarks.',
-  },
-  {
-    id: 'grand-central',
-    name: 'Grand Central Terminal',
-    category: 'Architecture',
-    lat: 40.7527,
-    lng: -73.9772,
-    address: '89 E 42nd St, New York, NY',
-    dwellTimeMinutes: 60,
-    costTier: '$',
-    openingHour: 5,
-    closingHour: 2,
-    description: 'A landmark Beaux-Arts transit hall with a famous ceiling.',
-  },
-  {
-    id: 'empire-state',
-    name: 'Empire State Building',
-    category: 'Architecture',
-    lat: 40.7484,
-    lng: -73.9857,
-    address: '20 W 34th St, New York, NY',
-    dwellTimeMinutes: 90,
-    costTier: '$$$',
-    openingHour: 9,
-    closingHour: 23,
-    description: 'Classic New York skyline views from Midtown.',
-  },
-  {
-    id: 'times-square',
-    name: 'Times Square',
-    category: 'Nightlife',
-    lat: 40.758,
-    lng: -73.9855,
-    address: 'Manhattan, New York, NY',
-    dwellTimeMinutes: 60,
-    costTier: '$',
-    openingHour: 0,
-    closingHour: 24,
-    description: 'The bright, energetic heart of Broadway and Midtown.',
-  },
-  {
-    id: 'chelsea-market',
-    name: 'Chelsea Market',
-    category: 'Food',
-    lat: 40.7424,
-    lng: -74.0061,
-    address: '75 9th Ave, New York, NY',
-    dwellTimeMinutes: 75,
-    costTier: '$$',
-    openingHour: 7,
-    closingHour: 22,
-    description: 'A lively food hall in a historic meatpacking building.',
-  },
-  {
-    id: 'high-line',
-    name: 'The High Line',
-    category: 'Nature',
-    lat: 40.748,
-    lng: -74.0048,
-    address: 'New York, NY',
-    dwellTimeMinutes: 90,
-    costTier: '$',
-    openingHour: 7,
-    closingHour: 20,
-    description: 'Elevated gardens and city views on a converted rail line.',
-  },
-  {
-    id: 'statue-liberty',
-    name: 'Statue of Liberty',
-    category: 'History',
-    lat: 40.6892,
-    lng: -74.0445,
-    address: 'Liberty Island, New York, NY',
-    dwellTimeMinutes: 150,
-    costTier: '$$$',
-    openingHour: 9,
-    closingHour: 17,
-    description: 'An enduring symbol of New York Harbor and immigration.',
-  },
-  {
-    id: '9-11-memorial',
-    name: '9/11 Memorial & Museum',
-    category: 'History',
-    lat: 40.7115,
-    lng: -74.0134,
-    address: '180 Greenwich St, New York, NY',
-    dwellTimeMinutes: 120,
-    costTier: '$$$',
-    openingHour: 9,
-    closingHour: 19,
-    description: 'A reflective memorial and museum in Lower Manhattan.',
-  },
-  {
-    id: 'brooklyn-bridge',
-    name: 'Brooklyn Bridge',
-    category: 'Architecture',
-    lat: 40.7061,
-    lng: -73.9969,
-    address: 'Brooklyn Bridge, New York, NY',
-    dwellTimeMinutes: 75,
-    costTier: '$',
-    openingHour: 0,
-    closingHour: 24,
-    description: 'Walk across one of New York’s most recognizable landmarks.',
-  },
-  {
-    id: 'smorgasburg',
-    name: 'Smorgasburg',
-    category: 'Food',
-    lat: 40.7218,
-    lng: -73.961,
-    address: '90 Kent Ave, Brooklyn, NY',
-    dwellTimeMinutes: 90,
-    costTier: '$$',
-    openingHour: 11,
-    closingHour: 18,
-    description: 'A seasonal outdoor market featuring local food vendors.',
-  },
-  {
-    id: 'jazz-standard',
-    name: 'Blue Note Jazz Club',
-    category: 'Nightlife',
-    lat: 40.7308,
-    lng: -74.0005,
-    address: '131 W 3rd St, New York, NY',
-    dwellTimeMinutes: 120,
-    costTier: '$$$',
-    openingHour: 18,
-    closingHour: 24,
-    description: 'An intimate Greenwich Village venue for live jazz.',
-  },
+export interface VenueDetails {
+  // null means no verified recurring schedule (for example, ticketed jazz sets).
+  weeklyHours: OpeningInterval[][] | null;
+  sourceUrls: string[];
+  checkedAt: string;
+  requiresDate: boolean;
+  notes: string;
+  coordinateNote: string;
+  costNote: string;
+  // Manual planning restrictions from the existing source/access notes.
+  manualNotBeforeMinutes?: number;
+  manualClosure?: string;
+}
+export interface VenueCatalog {
+  venues: Venue[];
+  details: Record<string, VenueDetails>;
+  hoursByVenue: Record<string, OpeningInterval[]>;
+  planningHoursByVenue: Record<string, OpeningInterval[]>;
+  eligibleVenues: Venue[];
+}
+const categories: Category[] = [
+  'Food',
+  'Art',
+  'History',
+  'Nature',
+  'Architecture',
+  'Nightlife',
 ];
+const counts = [8, 8, 8, 6, 5, 5];
+function record(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+function intervals(value: unknown): value is OpeningInterval[] {
+  return (
+    Array.isArray(value) &&
+    value.every(
+      (pair, index) =>
+        Array.isArray(pair) &&
+        pair.length === 2 &&
+        pair.every(Number.isInteger) &&
+        pair[0] >= 0 &&
+        pair[0] < 1440 &&
+        pair[1] > pair[0] &&
+        pair[1] <= 2880 &&
+        (index === 0 || value[index - 1][1] <= pair[0]),
+    )
+  );
+}
+/** Common operating-day hours; empty or closed days never gain inferred availability. */
+export function commonWeeklyHours(
+  weekly: OpeningInterval[][],
+): OpeningInterval[] {
+  return weekly.reduce<OpeningInterval[]>(
+    (common, day) =>
+      common.flatMap(([start, end]) =>
+        day.flatMap(([open, close]): OpeningInterval[] =>
+          Math.max(start, open) < Math.min(end, close)
+            ? [[Math.max(start, open), Math.min(end, close)]]
+            : [],
+        ),
+      ),
+    [[0, 2880]],
+  );
+}
+export function validateCatalog(
+  rawVenues: unknown,
+  rawDetails: unknown,
+): VenueCatalog {
+  if (
+    !Array.isArray(rawVenues) ||
+    rawVenues.length !== 40 ||
+    !record(rawDetails)
+  )
+    throw new Error('Expected the 40-venue NYC catalog and companion details.');
+  const ids = new Set<string>();
+  for (const venue of rawVenues) {
+    if (
+      !record(venue) ||
+      !['id', 'name', 'address', 'description'].every(
+        (key) =>
+          typeof venue[key] === 'string' && (venue[key] as string).trim(),
+      ) ||
+      typeof venue.id !== 'string' ||
+      ids.has(venue.id) ||
+      !categories.includes(venue.category as Category) ||
+      typeof venue.lat !== 'number' ||
+      venue.lat < 40.49 ||
+      venue.lat > 40.92 ||
+      typeof venue.lng !== 'number' ||
+      venue.lng < -74.26 ||
+      venue.lng > -73.69 ||
+      !Number.isFinite(venue.lat) ||
+      !Number.isFinite(venue.lng) ||
+      !Number.isInteger(venue.dwellTimeMinutes) ||
+      (venue.dwellTimeMinutes as number) <= 0 ||
+      !['$', '$$', '$$$', '$$$$'].includes(venue.costTier as string) ||
+      !['openingHour', 'closingHour'].every(
+        (key) =>
+          Number.isInteger(venue[key]) &&
+          (venue[key] as number) >= 0 &&
+          (venue[key] as number) <= 24,
+      ) ||
+      (venue.imageUrl !== undefined && typeof venue.imageUrl !== 'string')
+    )
+      throw new Error('Invalid or duplicate venue record.');
+    ids.add(venue.id);
+    const detail = rawDetails[venue.id];
+    if (
+      !record(detail) ||
+      !(
+        (detail.weeklyHours === null && detail.requiresDate === true) ||
+        (Array.isArray(detail.weeklyHours) &&
+          detail.weeklyHours.length === 7 &&
+          detail.weeklyHours.every(intervals))
+      ) ||
+      !Array.isArray(detail.sourceUrls) ||
+      !detail.sourceUrls.length ||
+      !detail.sourceUrls.every(
+        (url) => typeof url === 'string' && /^https:\/\//.test(url),
+      ) ||
+      typeof detail.checkedAt !== 'string' ||
+      !/^\d{4}-\d{2}-\d{2}$/.test(detail.checkedAt) ||
+      typeof detail.requiresDate !== 'boolean' ||
+      (detail.manualNotBeforeMinutes !== undefined &&
+        (!Number.isInteger(detail.manualNotBeforeMinutes) ||
+          Number(detail.manualNotBeforeMinutes) < 0 ||
+          Number(detail.manualNotBeforeMinutes) >= 1440)) ||
+      (detail.manualClosure !== undefined &&
+        (typeof detail.manualClosure !== 'string' ||
+          !detail.manualClosure.trim())) ||
+      !['notes', 'coordinateNote', 'costNote'].every(
+        (key) => typeof detail[key] === 'string',
+      )
+    )
+      throw new Error(`Missing or invalid details for ${venue.id}.`);
+  }
+  if (Object.keys(rawDetails).length !== ids.size)
+    throw new Error('Catalog details must match venue IDs exactly.');
+  const venues = rawVenues as Venue[];
+  categories.forEach((category, index) => {
+    if (
+      venues.filter((venue) => venue.category === category).length !==
+      counts[index]
+    )
+      throw new Error(`Incorrect ${category} count.`);
+  });
+  const details = rawDetails as unknown as Record<string, VenueDetails>;
+  const hoursByVenue = Object.fromEntries(
+    venues.map((venue) => {
+      const detail = details[venue.id];
+      // Whole-hour bounds agree with the existing venue modal.
+      const hours =
+        detail.requiresDate || !detail.weeklyHours
+          ? []
+          : commonWeeklyHours(detail.weeklyHours)
+              .map(([start, end]): OpeningInterval => [
+                Math.ceil(start / 60) * 60,
+                Math.floor(end / 60) * 60,
+              ])
+              .filter(([start, end]) => start < end);
+      return [venue.id, hours];
+    }),
+  );
+  const planningHoursByVenue = Object.fromEntries(
+    venues.map((venue) => {
+      const fallbackHours: OpeningInterval[] = [
+        [
+          venue.openingHour * 60,
+          (venue.closingHour < venue.openingHour
+            ? venue.closingHour + 24
+            : venue.closingHour) * 60,
+        ],
+      ];
+      return [
+        venue.id,
+        hoursByVenue[venue.id].some(
+          ([start, end]) => end - start >= venue.dwellTimeMinutes,
+        )
+          ? hoursByVenue[venue.id]
+          : fallbackHours,
+      ];
+    }),
+  );
+  return {
+    venues,
+    details,
+    hoursByVenue,
+    planningHoursByVenue,
+    eligibleVenues: venues.filter((venue) =>
+      hoursByVenue[venue.id].some(
+        ([start, end]) => end - start >= venue.dwellTimeMinutes,
+      ),
+    ),
+  };
+}
+export async function loadVenueCatalog(
+  fetcher: typeof fetch = fetch,
+): Promise<VenueCatalog> {
+  const base = import.meta.env.BASE_URL;
+  const responses = await Promise.all([
+    fetcher(`${base}data/nyc_venues.json`),
+    fetcher(`${base}data/nyc_venue_details.json`),
+  ]);
+  if (responses.some((response) => !response.ok))
+    throw new Error(
+      'Could not load the local venue catalog. Retry after the app is cached.',
+    );
+  const [venues, details] = await Promise.all(
+    responses.map((response) => response.json()),
+  );
+  return validateCatalog(venues, details);
+}

@@ -11,14 +11,17 @@ export function calculateDistanceMiles(first: Venue, second: Venue) {
   const longitudeDelta = toRadians(second.lng - first.lng);
   const firstLatitude = toRadians(first.lat);
   const secondLatitude = toRadians(second.lat);
-  const haversine =
+  const rawHaversine =
     Math.sin(latitudeDelta / 2) ** 2 +
     Math.cos(firstLatitude) *
       Math.cos(secondLatitude) *
       Math.sin(longitudeDelta / 2) ** 2;
 
+  const haversine = Math.min(1, Math.max(0, rawHaversine));
   return (
-    2 * EARTH_RADIUS_MILES * Math.atan2(Math.sqrt(haversine), Math.sqrt(1 - haversine))
+    2 *
+    EARTH_RADIUS_MILES *
+    Math.atan2(Math.sqrt(haversine), Math.sqrt(1 - haversine))
   );
 }
 

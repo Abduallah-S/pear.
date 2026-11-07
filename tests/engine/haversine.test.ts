@@ -6,6 +6,19 @@ import {
 import { createStop, firstVenue, secondVenue, thirdVenue } from './fixtures';
 
 describe('haversine distance calculations', () => {
+  it('is symmetric, zero at the same point, and finite at antipodes', () => {
+    expect(calculateDistanceMiles(firstVenue, firstVenue)).toBe(0);
+    expect(calculateDistanceMiles(firstVenue, secondVenue)).toBeCloseTo(
+      calculateDistanceMiles(secondVenue, firstVenue),
+      10,
+    );
+    expect(
+      calculateDistanceMiles(
+        { ...firstVenue, lat: 0, lng: 0 },
+        { ...firstVenue, lat: 0, lng: 180 },
+      ),
+    ).toBeCloseTo(12436.94, 0);
+  });
   it('calculates a short route in statute miles', () => {
     const distance = calculateDistanceMiles(firstVenue, secondVenue);
 

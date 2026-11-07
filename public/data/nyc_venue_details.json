@@ -1,0 +1,660 @@
+{
+  "chelsea-market": {
+    "weeklyHours": [
+      [[420, 1320]],
+      [[420, 1320]],
+      [[420, 1320]],
+      [[420, 1320]],
+      [[420, 1320]],
+      [[420, 1320]],
+      [[420, 1320]]
+    ],
+    "sourceUrls": ["https://www.chelseamarket.com/visit"],
+    "checkedAt": "2026-11-03",
+    "requiresDate": true,
+    "notes": "Hall access verified; meal service is not guaranteed across every vendor.",
+    "coordinateNote": "Approximate pedestrian entrance or street address; curated for neighborhood planning, not surveyed navigation.",
+    "costNote": "Relative planning tier; $ also represents free entry. Dwell is an editorial estimate, not an official required duration."
+  },
+  "katz-deli": {
+    "weeklyHours": [
+      [[0, 1380]],
+      [[480, 1380]],
+      [[480, 1380]],
+      [[480, 1380]],
+      [[480, 1380]],
+      [[480, 1440]],
+      [[0, 1440]]
+    ],
+    "sourceUrls": ["https://katzsdelicatessen.com/address"],
+    "checkedAt": "2026-11-03",
+    "requiresDate": false,
+    "notes": "Queues can exceed the visit estimate.",
+    "coordinateNote": "Approximate pedestrian entrance or street address; curated for neighborhood planning, not surveyed navigation.",
+    "costNote": "Relative planning tier; $ also represents free entry. Dwell is an editorial estimate, not an official required duration."
+  },
+  "veselka": {
+    "weeklyHours": [
+      [[0, 1380]],
+      [[540, 1440]],
+      [[540, 1440]],
+      [[540, 1440]],
+      [[540, 1440]],
+      [[540, 1440]],
+      [[0, 1440]]
+    ],
+    "sourceUrls": ["https://veselka.com/pages/locations"],
+    "checkedAt": "2026-11-03",
+    "requiresDate": false,
+    "notes": "Limited reservations; queues are not modeled.",
+    "coordinateNote": "Approximate pedestrian entrance or street address; curated for neighborhood planning, not surveyed navigation.",
+    "costNote": "Relative planning tier; $ also represents free entry. Dwell is an editorial estimate, not an official required duration."
+  },
+  "balthazar": {
+    "weeklyHours": [
+      [[540, 1440]],
+      [[540, 1440]],
+      [[540, 1440]],
+      [[540, 1440]],
+      [[540, 1440]],
+      [[540, 1440]],
+      [[540, 1440]]
+    ],
+    "sourceUrls": ["https://balthazarny.com/contact-us/"],
+    "checkedAt": "2026-11-03",
+    "requiresDate": false,
+    "notes": "Common public access is 9 AM–midnight. Reservations recommended.",
+    "coordinateNote": "Approximate pedestrian entrance or street address; curated for neighborhood planning, not surveyed navigation.",
+    "costNote": "Relative planning tier; $ also represents free entry. Dwell is an editorial estimate, not an official required duration."
+  },
+  "eataly-flatiron": {
+    "weeklyHours": [
+      [[420, 1380]],
+      [[420, 1380]],
+      [[420, 1380]],
+      [[420, 1380]],
+      [[420, 1380]],
+      [[420, 1380]],
+      [[420, 1380]]
+    ],
+    "sourceUrls": ["https://www.eataly.com/us_en/stores/nyc-flatiron"],
+    "checkedAt": "2026-11-03",
+    "requiresDate": true,
+    "notes": "Store hours only; individual restaurants differ. Excluded from automatic meals until service hours are modeled.",
+    "coordinateNote": "Approximate pedestrian entrance or street address; curated for neighborhood planning, not surveyed navigation.",
+    "costNote": "Relative planning tier; $ also represents free entry. Dwell is an editorial estimate, not an official required duration."
+  },
+  "johns-bleecker": {
+    "weeklyHours": [
+      [[690, 1320]],
+      [[690, 1320]],
+      [[690, 1320]],
+      [[690, 1320]],
+      [[690, 1320]],
+      [[690, 1380]],
+      [[690, 1380]]
+    ],
+    "sourceUrls": ["https://johnsofbleecker.com/?v=SELECT"],
+    "checkedAt": "2026-11-03",
+    "requiresDate": false,
+    "notes": "Whole pies; walk-in waits are not modeled.",
+    "coordinateNote": "Approximate pedestrian entrance or street address; curated for neighborhood planning, not surveyed navigation.",
+    "costNote": "Relative planning tier; $ also represents free entry. Dwell is an editorial estimate, not an official required duration."
+  },
+  "los-tacos-chelsea": {
+    "weeklyHours": [
+      [[660, 1320]],
+      [[660, 1320]],
+      [[660, 1320]],
+      [[660, 1320]],
+      [[660, 1320]],
+      [[660, 1320]],
+      [[660, 1320]]
+    ],
+    "sourceUrls": [
+      "https://www.lostacos1.com/location/los-tacos-chelsea-market/"
+    ],
+    "checkedAt": "2026-11-03",
+    "requiresDate": false,
+    "notes": "Counter service; seating availability varies.",
+    "coordinateNote": "Approximate pedestrian entrance or street address; curated for neighborhood planning, not surveyed navigation.",
+    "costNote": "Relative planning tier; $ also represents free entry. Dwell is an editorial estimate, not an official required duration."
+  },
+  "tick-tock-diner": {
+    "weeklyHours": [
+      [[0, 1440]],
+      [[0, 1440]],
+      [[0, 1440]],
+      [[0, 1440]],
+      [[0, 1440]],
+      [[0, 1440]],
+      [[0, 1440]]
+    ],
+    "sourceUrls": ["https://www.ticktockdinerny.com/contact"],
+    "checkedAt": "2026-11-03",
+    "requiresDate": false,
+    "notes": "Open 24 hours; queues are not modeled.",
+    "coordinateNote": "Approximate pedestrian entrance or street address; curated for neighborhood planning, not surveyed navigation.",
+    "costNote": "Relative planning tier; $ also represents free entry. Dwell is an editorial estimate, not an official required duration."
+  },
+  "met": {
+    "weeklyHours": [
+      [[600, 1020]],
+      [[600, 1020]],
+      [[600, 1020]],
+      [],
+      [[600, 1020]],
+      [[600, 1260]],
+      [[600, 1260]]
+    ],
+    "sourceUrls": ["https://www.metmuseum.org/plan-your-visit"],
+    "checkedAt": "2026-11-03",
+    "requiresDate": false,
+    "notes": "Closed Wednesdays and selected holidays.",
+    "coordinateNote": "Approximate pedestrian entrance or street address; curated for neighborhood planning, not surveyed navigation.",
+    "costNote": "Relative planning tier; $ also represents free entry. Dwell is an editorial estimate, not an official required duration."
+  },
+  "moma": {
+    "weeklyHours": [
+      [[630, 1050]],
+      [[630, 1050]],
+      [[630, 1050]],
+      [[630, 1050]],
+      [[630, 1050]],
+      [[630, 1230]],
+      [[630, 1050]]
+    ],
+    "sourceUrls": ["https://www.moma.org/visit/tips"],
+    "checkedAt": "2026-11-03",
+    "requiresDate": false,
+    "notes": "Holiday closures; tickets required.",
+    "coordinateNote": "Approximate pedestrian entrance or street address; curated for neighborhood planning, not surveyed navigation.",
+    "costNote": "Relative planning tier; $ also represents free entry. Dwell is an editorial estimate, not an official required duration."
+  },
+  "whitney": {
+    "weeklyHours": [
+      [[630, 1080]],
+      [[630, 1080]],
+      [],
+      [[630, 1080]],
+      [[630, 1080]],
+      [[630, 1320]],
+      [[630, 1080]]
+    ],
+    "sourceUrls": ["https://whitney.org/visit"],
+    "checkedAt": "2026-11-03",
+    "requiresDate": false,
+    "notes": "Closed Tuesdays.",
+    "coordinateNote": "Approximate pedestrian entrance or street address; curated for neighborhood planning, not surveyed navigation.",
+    "costNote": "Relative planning tier; $ also represents free entry. Dwell is an editorial estimate, not an official required duration."
+  },
+  "guggenheim": {
+    "weeklyHours": [
+      [[630, 1050]],
+      [[630, 1050]],
+      [[630, 1050]],
+      [[630, 1050]],
+      [[630, 1050]],
+      [[630, 1050]],
+      [[630, 1050]]
+    ],
+    "sourceUrls": ["https://www.guggenheim.org/plan-your-visit"],
+    "checkedAt": "2026-11-03",
+    "requiresDate": false,
+    "notes": "Special closures and early closings are not modeled.",
+    "coordinateNote": "Approximate pedestrian entrance or street address; curated for neighborhood planning, not surveyed navigation.",
+    "costNote": "Relative planning tier; $ also represents free entry. Dwell is an editorial estimate, not an official required duration."
+  },
+  "frick": {
+    "weeklyHours": [
+      [[630, 1050]],
+      [[630, 1050]],
+      [],
+      [[630, 1050]],
+      [[630, 1050]],
+      [[630, 1050]],
+      [[630, 1050]]
+    ],
+    "sourceUrls": ["https://www.frick.org/visit"],
+    "checkedAt": "2026-11-03",
+    "requiresDate": false,
+    "notes": "Closed Tuesdays; ages 10 and up; last tickets one hour before closing.",
+    "coordinateNote": "Approximate pedestrian entrance or street address; curated for neighborhood planning, not surveyed navigation.",
+    "costNote": "Relative planning tier; $ also represents free entry. Dwell is an editorial estimate, not an official required duration."
+  },
+  "morgan": {
+    "weeklyHours": [
+      [[630, 1020]],
+      [],
+      [[630, 1020]],
+      [[630, 1020]],
+      [[630, 1020]],
+      [[630, 1200]],
+      [[630, 1020]]
+    ],
+    "sourceUrls": ["https://www.themorgan.org/visit"],
+    "checkedAt": "2026-11-03",
+    "requiresDate": false,
+    "notes": "Closed Mondays and selected holidays.",
+    "coordinateNote": "Approximate pedestrian entrance or street address; curated for neighborhood planning, not surveyed navigation.",
+    "costNote": "Relative planning tier; $ also represents free entry. Dwell is an editorial estimate, not an official required duration."
+  },
+  "neue-galerie": {
+    "weeklyHours": [
+      [[600, 1080]],
+      [[600, 1080]],
+      [],
+      [[600, 1080]],
+      [[600, 1080]],
+      [[600, 1080]],
+      [[600, 1080]]
+    ],
+    "sourceUrls": ["https://www.neuegalerie.org/visit"],
+    "checkedAt": "2026-11-03",
+    "requiresDate": true,
+    "notes": "Galleries reopening November 12, 2026; closed Tuesdays; age restrictions. Excluded while current closure is unresolved for undated trips.",
+    "manualClosure": "The catalog reports a temporary gallery closure with reopening listed for November 12, 2026. Confirm reopening before scheduling; undated visits remain blocked until this record is reviewed.",
+    "coordinateNote": "Approximate pedestrian entrance or street address; curated for neighborhood planning, not surveyed navigation.",
+    "costNote": "Relative planning tier; $ also represents free entry. Dwell is an editorial estimate, not an official required duration."
+  },
+  "cooper-hewitt": {
+    "weeklyHours": [
+      [[600, 1080]],
+      [[600, 1080]],
+      [[600, 1080]],
+      [[600, 1080]],
+      [[600, 1080]],
+      [[600, 1080]],
+      [[600, 1080]]
+    ],
+    "sourceUrls": ["https://www.cooperhewitt.org/visit/plan-your-visit/"],
+    "checkedAt": "2026-11-03",
+    "requiresDate": false,
+    "notes": "Thanksgiving and Christmas closures; garden closures can differ.",
+    "coordinateNote": "Approximate pedestrian entrance or street address; curated for neighborhood planning, not surveyed navigation.",
+    "costNote": "Relative planning tier; $ also represents free entry. Dwell is an editorial estimate, not an official required duration."
+  },
+  "9-11-memorial": {
+    "weeklyHours": [
+      [[540, 1140]],
+      [[540, 1140]],
+      [],
+      [[540, 1140]],
+      [[540, 1140]],
+      [[540, 1140]],
+      [[540, 1140]]
+    ],
+    "sourceUrls": ["https://911memorial.org/visit/visitor-information"],
+    "checkedAt": "2026-11-03",
+    "requiresDate": false,
+    "notes": "Museum hours modeled; memorial plaza has different hours. Closed most Tuesdays.",
+    "coordinateNote": "Approximate pedestrian entrance or street address; curated for neighborhood planning, not surveyed navigation.",
+    "costNote": "Relative planning tier; $ also represents free entry. Dwell is an editorial estimate, not an official required duration."
+  },
+  "mcny": {
+    "weeklyHours": [
+      [[600, 1080]],
+      [[600, 1020]],
+      [[600, 1020]],
+      [[600, 1260]],
+      [[600, 1020]],
+      [[600, 1020]],
+      [[600, 1080]]
+    ],
+    "sourceUrls": ["https://www.mcny.org/visit"],
+    "checkedAt": "2026-11-03",
+    "requiresDate": false,
+    "notes": "Selected holiday closures.",
+    "coordinateNote": "Approximate pedestrian entrance or street address; curated for neighborhood planning, not surveyed navigation.",
+    "costNote": "Relative planning tier; $ also represents free entry. Dwell is an editorial estimate, not an official required duration."
+  },
+  "tenement": {
+    "weeklyHours": [
+      [[600, 1080]],
+      [[600, 1080]],
+      [[600, 1080]],
+      [[600, 1080]],
+      [[600, 1080]],
+      [[600, 1080]],
+      [[600, 1080]]
+    ],
+    "sourceUrls": ["https://www.tenement.org/plan-a-visit/"],
+    "checkedAt": "2026-11-03",
+    "requiresDate": true,
+    "notes": "Published hours are visitor center hours; tours require timed tickets. Excluded from undated automatic scheduling.",
+    "coordinateNote": "Approximate pedestrian entrance or street address; curated for neighborhood planning, not surveyed navigation.",
+    "costNote": "Relative planning tier; $ also represents free entry. Dwell is an editorial estimate, not an official required duration."
+  },
+  "fraunces": {
+    "weeklyHours": [
+      [[720, 1020]],
+      [[720, 1020]],
+      [[720, 1020]],
+      [[720, 1020]],
+      [[720, 1020]],
+      [[720, 1020]],
+      [[720, 1020]]
+    ],
+    "sourceUrls": ["https://www.frauncestavernmuseum.org/events-calendar/"],
+    "checkedAt": "2026-11-03",
+    "requiresDate": false,
+    "notes": "Museum hours differ from the restaurant below.",
+    "coordinateNote": "Approximate pedestrian entrance or street address; curated for neighborhood planning, not surveyed navigation.",
+    "costNote": "Relative planning tier; $ also represents free entry. Dwell is an editorial estimate, not an official required duration."
+  },
+  "intrepid": {
+    "weeklyHours": [
+      [[600, 1020]],
+      [[600, 1020]],
+      [[600, 1020]],
+      [[600, 1020]],
+      [[600, 1020]],
+      [[600, 1020]],
+      [[600, 1020]]
+    ],
+    "sourceUrls": [
+      "https://intrepidmuseum.org/index.php/plan-your-visit/visitor-information"
+    ],
+    "checkedAt": "2026-11-03",
+    "requiresDate": false,
+    "notes": "Uses shortest seasonal hours; last entry one hour before closing.",
+    "coordinateNote": "Approximate pedestrian entrance or street address; curated for neighborhood planning, not surveyed navigation.",
+    "costNote": "Relative planning tier; $ also represents free entry. Dwell is an editorial estimate, not an official required duration."
+  },
+  "american-indian": {
+    "weeklyHours": [
+      [[600, 1020]],
+      [[600, 1020]],
+      [[600, 1020]],
+      [[600, 1020]],
+      [[600, 1020]],
+      [[600, 1020]],
+      [[600, 1020]]
+    ],
+    "sourceUrls": ["https://americanindian.si.edu/visit/ny"],
+    "checkedAt": "2026-11-03",
+    "requiresDate": false,
+    "notes": "Free admission; security screening; December 25 closure.",
+    "coordinateNote": "Approximate pedestrian entrance or street address; curated for neighborhood planning, not surveyed navigation.",
+    "costNote": "Relative planning tier; $ also represents free entry. Dwell is an editorial estimate, not an official required duration."
+  },
+  "federal-hall": {
+    "weeklyHours": [
+      [[600, 960]],
+      [],
+      [],
+      [[600, 960]],
+      [[600, 960]],
+      [[600, 960]],
+      [[600, 960]]
+    ],
+    "sourceUrls": ["https://www.nps.gov/feha/planyourvisit/basicinfo.htm"],
+    "checkedAt": "2026-11-03",
+    "requiresDate": true,
+    "notes": "Structured current hours say Wednesday–Sunday; stale prose says Monday–Friday. Excluded from undated generation.",
+    "coordinateNote": "Approximate pedestrian entrance or street address; curated for neighborhood planning, not surveyed navigation.",
+    "costNote": "Relative planning tier; $ also represents free entry. Dwell is an editorial estimate, not an official required duration."
+  },
+  "castle-clinton": {
+    "weeklyHours": [
+      [[465, 1020]],
+      [[465, 1020]],
+      [[465, 1020]],
+      [[465, 1020]],
+      [[465, 1020]],
+      [[465, 1020]],
+      [[465, 1020]]
+    ],
+    "sourceUrls": ["https://www.nps.gov/cacl/planyourvisit/index.htm"],
+    "checkedAt": "2026-11-03",
+    "requiresDate": false,
+    "notes": "Fort visit only; no ferry or island visit is included.",
+    "coordinateNote": "Approximate pedestrian entrance or street address; curated for neighborhood planning, not surveyed navigation.",
+    "costNote": "Relative planning tier; $ also represents free entry. Dwell is an editorial estimate, not an official required duration."
+  },
+  "central-park": {
+    "weeklyHours": [
+      [[360, 1500]],
+      [[360, 1500]],
+      [[360, 1500]],
+      [[360, 1500]],
+      [[360, 1500]],
+      [[360, 1500]],
+      [[360, 1500]]
+    ],
+    "sourceUrls": ["https://www.centralparknyc.org/visit"],
+    "checkedAt": "2026-11-03",
+    "requiresDate": false,
+    "notes": "Coordinate marks a southern pedestrian entrance, not the park centroid.",
+    "coordinateNote": "Approximate pedestrian entrance or street address; curated for neighborhood planning, not surveyed navigation.",
+    "costNote": "Relative planning tier; $ also represents free entry. Dwell is an editorial estimate, not an official required duration."
+  },
+  "high-line": {
+    "weeklyHours": [
+      [[420, 1140]],
+      [[420, 1140]],
+      [[420, 1140]],
+      [[420, 1140]],
+      [[420, 1140]],
+      [[420, 1140]],
+      [[420, 1140]]
+    ],
+    "sourceUrls": [
+      "https://files.thehighline.org.s3.amazonaws.com/pdf/High_Line_Pocket_Guide.pdf"
+    ],
+    "checkedAt": "2026-11-03",
+    "requiresDate": false,
+    "notes": "Uses shortest published seasonal hours; older official guide cross-checked against current district listing. Weather closures possible.",
+    "coordinateNote": "Approximate pedestrian entrance or street address; curated for neighborhood planning, not surveyed navigation.",
+    "costNote": "Relative planning tier; $ also represents free entry. Dwell is an editorial estimate, not an official required duration."
+  },
+  "bryant-park": {
+    "weeklyHours": [
+      [[420, 1320]],
+      [[420, 1320]],
+      [[420, 1320]],
+      [[420, 1320]],
+      [[420, 1320]],
+      [[420, 1320]],
+      [[420, 1320]]
+    ],
+    "sourceUrls": ["https://bryantpark.org/the-park/hours-and-directions"],
+    "checkedAt": "2026-11-03",
+    "requiresDate": false,
+    "notes": "Uses shortest monthly regular hours; weather and event closures possible.",
+    "coordinateNote": "Approximate pedestrian entrance or street address; curated for neighborhood planning, not surveyed navigation.",
+    "costNote": "Relative planning tier; $ also represents free entry. Dwell is an editorial estimate, not an official required duration."
+  },
+  "washington-square": {
+    "weeklyHours": [
+      [[360, 1440]],
+      [[360, 1440]],
+      [[360, 1440]],
+      [[360, 1440]],
+      [[360, 1440]],
+      [[360, 1440]],
+      [[360, 1440]]
+    ],
+    "sourceUrls": [
+      "https://www.nyc.gov/html/mancb2/downloads/pdf/fullboard_2016/04%20April%202016.pdf"
+    ],
+    "checkedAt": "2026-11-03",
+    "requiresDate": false,
+    "notes": "Midnight closure corroborated by 2026 local reporting; gates and enforcement may vary.",
+    "coordinateNote": "Approximate pedestrian entrance or street address; curated for neighborhood planning, not surveyed navigation.",
+    "costNote": "Relative planning tier; $ also represents free entry. Dwell is an editorial estimate, not an official required duration."
+  },
+  "madison-square": {
+    "weeklyHours": [
+      [[360, 1380]],
+      [[360, 1380]],
+      [[360, 1380]],
+      [[360, 1380]],
+      [[360, 1380]],
+      [[360, 1380]],
+      [[360, 1380]]
+    ],
+    "sourceUrls": ["https://madisonsquarepark.org/park/visit/"],
+    "checkedAt": "2026-11-03",
+    "requiresDate": false,
+    "notes": "Uses winter hours; lawns have shorter access hours than paths.",
+    "coordinateNote": "Approximate pedestrian entrance or street address; curated for neighborhood planning, not surveyed navigation.",
+    "costNote": "Relative planning tier; $ also represents free entry. Dwell is an editorial estimate, not an official required duration."
+  },
+  "battery": {
+    "weeklyHours": [
+      [[360, 1500]],
+      [[360, 1500]],
+      [[360, 1500]],
+      [[360, 1500]],
+      [[360, 1500]],
+      [[360, 1500]],
+      [[360, 1500]]
+    ],
+    "sourceUrls": [
+      "https://www.tourbytransit.com/newyorkcity/things-to-do/battery_park"
+    ],
+    "checkedAt": "2026-11-03",
+    "requiresDate": false,
+    "notes": "Hours from transit visitor guide, not an official hours page; construction can affect paths. Ferries excluded.",
+    "coordinateNote": "Approximate pedestrian entrance or street address; curated for neighborhood planning, not surveyed navigation.",
+    "costNote": "Relative planning tier; $ also represents free entry. Dwell is an editorial estimate, not an official required duration."
+  },
+  "grand-central": {
+    "weeklyHours": [
+      [[315, 1560]],
+      [[315, 1560]],
+      [[315, 1560]],
+      [[315, 1560]],
+      [[315, 1560]],
+      [[315, 1560]],
+      [[315, 1560]]
+    ],
+    "sourceUrls": ["https://grandcentralterminal.com/commercial/"],
+    "checkedAt": "2026-11-03",
+    "requiresDate": false,
+    "notes": "Public terminal access; dining and store hours differ.",
+    "coordinateNote": "Approximate pedestrian entrance or street address; curated for neighborhood planning, not surveyed navigation.",
+    "costNote": "Relative planning tier; $ also represents free entry. Dwell is an editorial estimate, not an official required duration."
+  },
+  "empire-state": {
+    "weeklyHours": null,
+    "sourceUrls": ["https://www.esbnyc.com/hours-directions"],
+    "checkedAt": "2026-11-03",
+    "requiresDate": true,
+    "notes": "Only today’s hours were available; seasonal calendar not verified. Excluded from undated scheduling. No verified recurring continuous interval is asserted; 0–0 in the Venue record means availability unconfirmed.",
+    "coordinateNote": "Approximate pedestrian entrance or street address; curated for neighborhood planning, not surveyed navigation.",
+    "costNote": "Relative planning tier; $ also represents free entry. Dwell is an editorial estimate, not an official required duration."
+  },
+  "brooklyn-bridge": {
+    "weeklyHours": [
+      [[0, 1440]],
+      [[0, 1440]],
+      [[0, 1440]],
+      [[0, 1440]],
+      [[0, 1440]],
+      [[0, 1440]],
+      [[0, 1440]]
+    ],
+    "sourceUrls": [
+      "https://www.nyc.gov/html/dot/html/infrastructure/brooklyn-bridge.shtml"
+    ],
+    "checkedAt": "2026-11-03",
+    "requiresDate": false,
+    "notes": "Coordinate marks Manhattan walkway entrance. Dwell covers an out-and-back walk; no Brooklyn endpoint is assumed.",
+    "coordinateNote": "Approximate pedestrian entrance or street address; curated for neighborhood planning, not surveyed navigation.",
+    "costNote": "Relative planning tier; $ also represents free entry. Dwell is an editorial estimate, not an official required duration."
+  },
+  "flatiron": {
+    "weeklyHours": [
+      [[0, 1440]],
+      [[0, 1440]],
+      [[0, 1440]],
+      [[0, 1440]],
+      [[0, 1440]],
+      [[0, 1440]],
+      [[0, 1440]]
+    ],
+    "sourceUrls": ["https://flatironnomad.nyc/history/the-flatiron-building/"],
+    "checkedAt": "2026-11-03",
+    "requiresDate": false,
+    "notes": "Exterior-only public-street stop; no building admission.",
+    "coordinateNote": "Approximate pedestrian entrance or street address; curated for neighborhood planning, not surveyed navigation.",
+    "costNote": "Relative planning tier; $ also represents free entry. Dwell is an editorial estimate, not an official required duration."
+  },
+  "st-patricks": {
+    "weeklyHours": [
+      [[405, 1245]],
+      [[405, 1245]],
+      [[405, 1245]],
+      [[405, 1245]],
+      [[405, 1245]],
+      [[405, 1245]],
+      [[405, 1245]]
+    ],
+    "sourceUrls": ["https://saintpatrickscathedral.org/faqs"],
+    "checkedAt": "2026-11-03",
+    "requiresDate": false,
+    "notes": "Worship takes priority; services can restrict sightseeing.",
+    "coordinateNote": "Approximate pedestrian entrance or street address; curated for neighborhood planning, not surveyed navigation.",
+    "costNote": "Relative planning tier; $ also represents free entry. Dwell is an editorial estimate, not an official required duration."
+  },
+  "times-square": {
+    "weeklyHours": [
+      [[0, 1440]],
+      [[0, 1440]],
+      [[0, 1440]],
+      [[0, 1440]],
+      [[0, 1440]],
+      [[0, 1440]],
+      [[0, 1440]]
+    ],
+    "sourceUrls": [
+      "https://www.timessquarenyc.org/explore/accessibility-resources-for-times-square"
+    ],
+    "checkedAt": "2026-11-03",
+    "requiresDate": false,
+    "notes": "Public-street access rather than a ticketed performance; major events can restrict entry.",
+    "coordinateNote": "Approximate pedestrian entrance or street address; curated for neighborhood planning, not surveyed navigation.",
+    "costNote": "Relative planning tier; $ also represents free entry. Dwell is an editorial estimate, not an official required duration."
+  },
+  "jazz-standard": {
+    "weeklyHours": null,
+    "sourceUrls": ["https://www.bluenotejazz.com/nyc/faqs/"],
+    "checkedAt": "2026-11-03",
+    "requiresDate": true,
+    "notes": "Historical ID retained. Doors at 6 PM for 8 PM sets; ticketed sets, not continuous access. Excluded from automatic scheduling. No verified recurring continuous interval is asserted; 0–0 in the Venue record means availability unconfirmed.",
+    "manualNotBeforeMinutes": 1080,
+    "coordinateNote": "Approximate pedestrian entrance or street address; curated for neighborhood planning, not surveyed navigation.",
+    "costNote": "Relative planning tier; $ also represents free entry. Dwell is an editorial estimate, not an official required duration."
+  },
+  "village-vanguard": {
+    "weeklyHours": null,
+    "sourceUrls": ["https://villagevanguard.com/faq"],
+    "checkedAt": "2026-11-03",
+    "requiresDate": true,
+    "notes": "Doors 7 PM; sets 8 and 10 PM. Closing time not verified; indicative evening envelope only. Ages 15+; excluded from automatic scheduling. No verified recurring continuous interval is asserted; 0–0 in the Venue record means availability unconfirmed.",
+    "manualNotBeforeMinutes": 1140,
+    "coordinateNote": "Approximate pedestrian entrance or street address; curated for neighborhood planning, not surveyed navigation.",
+    "costNote": "Relative planning tier; $ also represents free entry. Dwell is an editorial estimate, not an official required duration."
+  },
+  "birdland": {
+    "weeklyHours": null,
+    "sourceUrls": ["https://www.birdlandjazz.com/calendar/"],
+    "checkedAt": "2026-11-03",
+    "requiresDate": true,
+    "notes": "Shows and doors vary by date; indicative evening envelope, not verified continuous hours. Ages 10+; excluded from automatic scheduling. No verified recurring continuous interval is asserted; 0–0 in the Venue record means availability unconfirmed.",
+    "coordinateNote": "Approximate pedestrian entrance or street address; curated for neighborhood planning, not surveyed navigation.",
+    "costNote": "Relative planning tier; $ also represents free entry. Dwell is an editorial estimate, not an official required duration."
+  },
+  "dizzys": {
+    "weeklyHours": null,
+    "sourceUrls": ["https://jazz.org/dizzys/dizzys-faq/"],
+    "checkedAt": "2026-11-03",
+    "requiresDate": true,
+    "notes": "Ticketed sets; weekday doors 6 PM, Sunday 4 PM. Closing time not verified; indicative envelope only. Excluded from automatic scheduling. No verified recurring continuous interval is asserted; 0–0 in the Venue record means availability unconfirmed.",
+    "manualNotBeforeMinutes": 1080,
+    "coordinateNote": "Approximate pedestrian entrance or street address; curated for neighborhood planning, not surveyed navigation.",
+    "costNote": "Relative planning tier; $ also represents free entry. Dwell is an editorial estimate, not an official required duration."
+  }
+}

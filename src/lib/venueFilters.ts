@@ -1,4 +1,89 @@
 import type { Category, Venue } from '../types/trip';
+import { commonWeeklyHours, type VenueDetails } from '../data/nycVenues';
+import type { OpeningInterval } from '../engine/scheduleConstraints';
+
+export interface ManualVenueAvailability {
+  status: 'published' | 'provisional' | 'closed';
+  label: string;
+  message: string;
+  // Provisional intervals are planning bounds, never asserted opening hours.
+  intervals: OpeningInterval[];
+}
+
+export function getManualVenueAvailability(
+  venue: Venue,
+  detail?: VenueDetails,
+): ManualVenueAvailability {
+  const notBefore = detail?.manualNotBeforeMinutes ?? 0;
+  if (detail?.manualClosure)
+    return {
+      status: 'closed',
+      label: 'Known closure — cannot schedule',
+      message: detail.manualClosure,
+      intervals: [],
+    };
+  if (!detail?.weeklyHours)
+    return {
+      status: 'provisional',
+      label: 'Hours unverified — provisional visit',
+      message: `Arrival and departure are estimates, not confirmed availability. Confirm hours and any tickets before visiting.${notBefore ? ` Published access starts no earlier than ${formatVenueHour(notBefore / 60)}; the closing time remains unverified.` : ''}`,
+      intervals: [[notBefore, 1440]],
+    };
+  const openDays = detail.weeklyHours.filter((day) => day.length);
+  if (!openDays.length)
+    return {
+      status: 'closed',
+      label: 'Known closure — cannot schedule',
+      message: 'The catalog lists no open days.',
+      intervals: [],
+    };
+  const common = commonWeeklyHours(detail.weeklyHours);
+  const possible = commonWeeklyHours(openDays);
+  // Prefer conservative shared hours on open days. If those do not intersect,
+  // retain the separate published intervals and mark the visit date-dependent.
+  const bounds = possible.length ? possible : openDays.flat();
+  const intervals = bounds
+    .map(([start, end]): OpeningInterval => [Math.max(start, notBefore), end])
+    .filter(([start, end]) => start < end)
+    .sort((a, b) => a[0] - b[0]);
+  const provisional =
+    detail.requiresDate ||
+    !common.some(
+      ([start, end]) =>
+        end - Math.max(start, notBefore) >= venue.dwellTimeMinutes,
+    );
+  const closedDays = [
+    'Sundays',
+    'Mondays',
+    'Tuesdays',
+    'Wednesdays',
+    'Thursdays',
+    'Fridays',
+    'Saturdays',
+  ].filter((_, index) => !detail.weeklyHours![index].length);
+  return {
+    status: provisional ? 'provisional' : 'published',
+    label: provisional
+      ? 'Date/access unverified — provisional visit'
+      : 'Hours',
+    message: provisional
+      ? `Check the date, hours and any ticket requirements before visiting.${closedDays.length ? ` Closed ${closedDays.join(', ')}.` : ''}`
+      : '',
+    intervals,
+  };
+}
+
+export function buildManualAvailability(
+  venues: Venue[],
+  details: Record<string, VenueDetails>,
+): Record<string, ManualVenueAvailability> {
+  return Object.fromEntries(
+    venues.map((venue) => [
+      venue.id,
+      getManualVenueAvailability(venue, details[venue.id]),
+    ]),
+  );
+}
 
 /** An empty category selection includes the entire catalog; source order is kept. */
 export function filterVenuesByCategory(
@@ -29,8 +114,12 @@ export function hasValidOpeningHours(venue: Venue): boolean {
 export function isVenueOpen(
   venue: Venue,
   at: Date = new Date(),
+  intervals?: OpeningInterval[],
 ): boolean | null {
-  if (!hasValidOpeningHours(venue) || !Number.isFinite(at.getTime()))
+  if (
+    (!intervals && !hasValidOpeningHours(venue)) ||
+    !Number.isFinite(at.getTime())
+  )
     return null;
   const parts = new Intl.DateTimeFormat('en-US', {
     timeZone: 'America/New_York',
@@ -42,6 +131,12 @@ export function isVenueOpen(
   const value = (type: string) =>
     Number(parts.find((part) => part.type === type)?.value);
   const hour = value('hour') + value('minute') / 60 + value('second') / 3600;
+  if (intervals)
+    return intervals.some(
+      ([open, close]) =>
+        (hour * 60 >= open && hour * 60 < close) ||
+        (hour * 60 + 1440 >= open && hour * 60 + 1440 < close),
+    );
   return venue.openingHour < venue.closingHour
     ? hour >= venue.openingHour && hour < venue.closingHour
     : hour >= venue.openingHour || hour < venue.closingHour;

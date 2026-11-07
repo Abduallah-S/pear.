@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { nycVenues } from '../../data/nycVenues';
+import nycVenues from '../../../public/data/nyc_venues.json';
+import type { Venue } from '../../types/trip';
 import {
   filterVenuesByCategory,
   formatVenueHour,
@@ -7,16 +8,17 @@ import {
   isVenueOpen,
 } from '../../lib/venueFilters';
 
-const venue = { ...nycVenues[0], openingHour: 9, closingHour: 17 };
+const venues = nycVenues as Venue[];
+const venue = { ...venues[0], openingHour: 9, closingHour: 17 };
 
 describe('venue helpers', () => {
   it('filters multiple categories without changing the catalog', () => {
-    const result = filterVenuesByCategory(nycVenues, ['Art', 'Food']);
+    const result = filterVenuesByCategory(venues, ['Art', 'Food']);
     expect(result.length).toBeGreaterThan(0);
     expect(
       result.every((item) => ['Art', 'Food'].includes(item.category)),
     ).toBe(true);
-    expect(filterVenuesByCategory(nycVenues, [])).toEqual(nycVenues);
+    expect(filterVenuesByCategory(venues, [])).toEqual(venues);
     expect(filterVenuesByCategory([], ['Art'])).toEqual([]);
   });
 
