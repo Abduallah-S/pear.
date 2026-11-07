@@ -177,15 +177,20 @@ function App() {
     }
     try {
       const timestamp = new Date().toISOString();
+      const tripId =
+        typeof crypto.randomUUID === 'function'
+          ? crypto.randomUUID()
+          : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
       const nextTrip = generateTrip(
         catalog.venues,
         durationDays,
         pacing,
+
         selectedCategories,
         {
           hoursByVenue: catalog.planningHoursByVenue,
           policy: ACTIVE_PLANNING_POLICY,
-          tripId: `trip-${crypto.randomUUID()}`,
+          tripId: `trip-${tripId}`,
           timestamp,
         },
       );
