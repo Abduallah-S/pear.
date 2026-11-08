@@ -16,6 +16,7 @@ import './VenueCatalog.css';
 
 interface VenueCatalogProps {
   venues: Venue[];
+  selectedCategories: Category[];
   visitedIds: string[];
   dayNumber: number;
   onAdd: (venue: Venue) => boolean;
@@ -43,7 +44,14 @@ function closureMessage(message: string) {
 
 export const VenueCatalog = forwardRef<VenueCatalogHandle, VenueCatalogProps>(
   function VenueCatalog(
-    { venues, visitedIds, dayNumber, onAdd, availabilityByVenue },
+    {
+      venues,
+      selectedCategories,
+      visitedIds,
+      dayNumber,
+      onAdd,
+      availabilityByVenue,
+    },
     ref,
   ) {
     const dialog = useRef<HTMLDialogElement>(null);
@@ -105,7 +113,8 @@ export const VenueCatalog = forwardRef<VenueCatalogHandle, VenueCatalogProps>(
           </div>
           <p className="catalog-instructions">
             New stops are added to the end of the day. Meal times stay
-            protected.
+            protected. You can browse every category, but only add venues
+            matching your trip interests: {selectedCategories.join(', ')}.
           </p>
           <label className="block" htmlFor="venue-category">
             Category
@@ -224,6 +233,13 @@ export const VenueCatalog = forwardRef<VenueCatalogHandle, VenueCatalogProps>(
                     availabilityByVenue?.[venue.id]?.status === 'closed'
                   }
                   onClick={() => {
+                    if (!selectedCategories.includes(venue.category)) {
+                      setMessage({
+                        success: false,
+                        text: `Could not add ${venue.name}. ${venue.category} is outside your selected trip interests (${selectedCategories.join(', ')}). Choose a venue matching your interests.`,
+                      });
+                      return;
+                    }
                     const success = onAdd(venue);
                     setMessage({
                       success,
