@@ -62,6 +62,7 @@ export function TimelinePlanner({
           </p>
         </div>
         <VenueCatalog
+          selectedCategories={trip.selectedCategories}
           venues={venues}
           visitedIds={visitedIds}
           dayNumber={activeSchedule?.dayNumber ?? activeDay}

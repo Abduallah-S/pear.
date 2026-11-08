@@ -31,6 +31,12 @@ import './styles/responsive.css';
 
 const logoUrl = `${import.meta.env.BASE_URL}pear-logo.png`;
 
+function createIdSuffix(): string {
+  return typeof crypto.randomUUID === 'function'
+    ? crypto.randomUUID()
+    : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+}
+
 function planningMessage(action: 'generate' | 'edit') {
   return action === 'generate'
     ? 'We could not create a complete itinerary with those choices. Try a lighter pace, fewer days, or more interests.'
@@ -177,10 +183,6 @@ function App() {
     }
     try {
       const timestamp = new Date().toISOString();
-      const tripId =
-        typeof crypto.randomUUID === 'function'
-          ? crypto.randomUUID()
-          : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
       const nextTrip = generateTrip(
         catalog.venues,
         durationDays,
@@ -190,7 +192,7 @@ function App() {
         {
           hoursByVenue: catalog.planningHoursByVenue,
           policy: ACTIVE_PLANNING_POLICY,
-          tripId: `trip-${tripId}`,
+          tripId: `trip-${createIdSuffix()}`,
           timestamp,
         },
       );
@@ -267,6 +269,10 @@ function App() {
 
   const addVenue = (venue: Venue) => {
     if (!activeSchedule || !trip || !catalog) return false;
+    if (!trip.selectedCategories.includes(venue.category)) {
+      setPlanningError('Choose a venue matching your selected trip interests.');
+      return false;
+    }
     if (!catalog.venues.some((candidate) => candidate.id === venue.id)) {
       setPlanningError('Choose a venue from the loaded catalog.');
       return false;
@@ -284,7 +290,7 @@ function App() {
     return updateStops([
       ...activeSchedule.stops,
       {
-        id: `${venue.id}-day-${activeSchedule.dayNumber}-manual-${crypto.randomUUID()}`,
+        id: `${venue.id}-day-${activeSchedule.dayNumber}-manual-${createIdSuffix()}`,
         venueId: venue.id,
         venue,
         dayNumber: activeSchedule.dayNumber,
