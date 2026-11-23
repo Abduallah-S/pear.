@@ -14,7 +14,7 @@ export function AuthModal({ session }: AuthModalProps) {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const handleAuth = async (e: React.FormEvent) => {
-    e.preventEventDefault();
+    e.preventDefault();
     setLoading(true);
     setErrorMsg(null);
 
