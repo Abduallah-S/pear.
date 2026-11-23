@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { supabase } from '../lib/storage/supabase';
+import { supabase } from './supabase';
 import type { Session } from '@supabase/supabase-js';
 
 interface AuthModalProps {
@@ -14,7 +14,7 @@ export function AuthModal({ session }: AuthModalProps) {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const handleAuth = async (e: React.FormEvent) => {
-    e.preventDefault();
+    e.preventEventDefault();
     setLoading(true);
     setErrorMsg(null);
 
