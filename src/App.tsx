@@ -21,7 +21,15 @@ import {
 import { buildManualAvailability, formatVenueHour } from './lib/venueFilters';
 import { clearTrip, loadTrip, saveTrip } from './lib/storage/dexieStorage';
 import { restoreTripPreferences } from './lib/storage/tripPreferences';
+import { createSharedTrip, sharedTripUrl } from './lib/storage/sharedTrip';
+import { supabase } from './lib/storage/supabase';
+import { useSharedTrip } from './lib/storage/useSharedTrip';
 import { TripSetupForm } from './components/onboarding/TripSetupForm';
+import {
+  SharedTripEntry,
+  ShareTripButton,
+  ShareTripDialog,
+} from './components/sharing/TripSharing';
 import { TimelinePlanner } from './components/timeline/TimelinePlanner';
 import { VenueModal } from './components/venues/VenueModal';
 import type { VenueCatalogHandle } from './components/venues/VenueCatalog';
@@ -44,7 +52,7 @@ function planningMessage(action: 'generate' | 'edit') {
 }
 
 function App() {
-  const [trip, setTrip] = useState<TripState | null>(null);
+  const [localTrip, setLocalTrip] = useState<TripState | null>(null);
   const [isInitializing, setIsInitializing] = useState(true);
   const [storageError, setStorageError] = useState<string | null>(null);
   const [catalog, setCatalog] = useState<LoadedVenueCatalog | null>(null);
@@ -60,8 +68,19 @@ function App() {
   ]);
   const [activeDay, setActiveDay] = useState(1);
   const [offline, setOffline] = useState(!navigator.onLine);
-  const [selectedStop, setSelectedStop] = useState<ScheduledStop | null>(null);
-  const [swappingIndex, setSwappingIndex] = useState<number | null>(null);
+  const [selectedStopId, setSelectedStopId] = useState<string | null>(null);
+  const [swappingStopId, setSwappingStopId] = useState<string | null>(null);
+  const [shareDialogOpen, setShareDialogOpen] = useState(false);
+  const [creatingShare, setCreatingShare] = useState(false);
+  const [shareError, setShareError] = useState<string | null>(null);
+  const shared = useSharedTrip(offline);
+  const hasEditLink = shared.linkId !== null;
+  const trip = hasEditLink ? (shared.snapshot?.trip ?? null) : localTrip;
+  const selectedStop = selectedStopId
+    ? trip?.days
+        .flatMap((day) => day.stops)
+        .find((stop) => stop.id === selectedStopId)
+    : undefined;
   const manualAvailability = useMemo(
     () =>
       catalog ? buildManualAvailability(catalog.venues, catalog.details) : {},
@@ -82,7 +101,7 @@ function App() {
         if (!isMounted) return;
         if (savedTrip) {
           const preferences = restoreTripPreferences(savedTrip);
-          setTrip({ ...savedTrip, ...preferences });
+          setLocalTrip({ ...savedTrip, ...preferences });
           setDurationDays(preferences.durationDays);
           setPacing(preferences.pacing);
           setSelectedCategories(preferences.selectedCategories);
@@ -139,12 +158,12 @@ function App() {
   }, []);
 
   useEffect(() => {
-    if (isInitializing || !trip) return;
-    saveTrip(trip).catch((error) => {
+    if (isInitializing || !localTrip) return;
+    saveTrip(localTrip).catch((error) => {
       console.error('Pear could not save the current trip.', error);
       setStorageError('Failed to save trip updates to storage.');
     });
-  }, [trip, isInitializing]);
+  }, [localTrip, isInitializing]);
 
   useEffect(() => {
     if (!selectedStop) return;
@@ -153,7 +172,7 @@ function App() {
         if (document.activeElement instanceof HTMLElement) {
           document.activeElement.blur();
         }
-        setSelectedStop(null);
+        setSelectedStopId(null);
       }
     };
     window.addEventListener('keydown', handleKeyDown);
@@ -176,6 +195,52 @@ function App() {
     [activeDay, trip],
   );
 
+  const swapIndex =
+    activeSchedule?.stops.findIndex((stop) => stop.id === swappingStopId) ?? -1;
+
+  function openShareDialog() {
+    setShareError(null);
+    setShareDialogOpen(true);
+  }
+
+  async function shareLocalTrip() {
+    if (
+      !supabase ||
+      !shared.session ||
+      !localTrip ||
+      offline ||
+      creatingShare ||
+      hasEditLink
+    )
+      return;
+    setCreatingShare(true);
+    setShareError(null);
+    try {
+      const snapshot = await createSharedTrip(supabase, localTrip);
+      shared.openCreatedTrip(snapshot);
+      setSelectedStopId(null);
+      setSwappingStopId(null);
+      setPlanningError(null);
+      setPlanningNotice('');
+    } catch {
+      setShareError(
+        'Pear could not create the edit link. Try again in a moment.',
+      );
+    } finally {
+      setCreatingShare(false);
+    }
+  }
+
+  function leaveSharedTrip() {
+    shared.leave();
+    setShareDialogOpen(false);
+    setSelectedStopId(null);
+    setSwappingStopId(null);
+    setPlanningError(null);
+    setPlanningNotice('');
+    setActiveDay(1);
+  }
+
   const generate = () => {
     if (!catalog) {
       setPlanningError('The venue catalog must load before generation.');
@@ -196,11 +261,11 @@ function App() {
           timestamp,
         },
       );
-      setTrip(nextTrip);
+      setLocalTrip(nextTrip);
       setPlanningError(null);
       setPlanningNotice('');
       setActiveDay(1);
-      setSwappingIndex(null);
+      setSwappingStopId(null);
       window.scrollTo(0, 0);
     } catch (error) {
       console.error('Pear could not generate the itinerary.', error);
@@ -215,15 +280,19 @@ function App() {
       console.error('Pear could not clear saved trip.', error);
       setStorageError('Failed to clear saved trip from storage.');
     }
-    setTrip(null);
-    setSelectedStop(null);
-    setSwappingIndex(null);
+    setLocalTrip(null);
+    setSelectedStopId(null);
+    setSwappingStopId(null);
     setPlanningError(null);
     setPlanningNotice('');
   };
 
   const updateStops = (nextStops: ScheduledStop[]) => {
     if (!trip || !activeSchedule) return false;
+    if (hasEditLink && offline) {
+      setPlanningError('Reconnect to the internet to edit this shared trip.');
+      return false;
+    }
     if (!catalog) {
       setPlanningError('Load the venue catalog before editing.');
       return false;
@@ -238,10 +307,20 @@ function App() {
       const days = trip.days.map((day) =>
         day.dayNumber === activeSchedule.dayNumber ? recalculatedDay : day,
       );
-      setTrip({ ...trip, days, lastUpdated: new Date().toISOString() });
+      const nextTrip = { ...trip, days, lastUpdated: new Date().toISOString() };
+      if (hasEditLink) {
+        if (!shared.commit(nextTrip)) {
+          setPlanningError(
+            'Wait for the current shared edit to finish saving.',
+          );
+          return false;
+        }
+      } else {
+        setLocalTrip(nextTrip);
+        setPlanningNotice('Your itinerary has been updated.');
+      }
       setPlanningError(null);
-      setPlanningNotice('Your itinerary has been updated.');
-      setSelectedStop(null);
+      setSelectedStopId(null);
       return true;
     } catch (error) {
       console.error('Pear could not apply the schedule change.', error);
@@ -309,10 +388,7 @@ function App() {
     );
   };
 
-  const activeSwapStop =
-    swappingIndex !== null && activeSchedule
-      ? activeSchedule.stops[swappingIndex]
-      : null;
+  const activeSwapStop = activeSchedule?.stops[swapIndex];
   const existingStopIds = new Set(
     trip?.days.flatMap((day) => day.stops.map((stop) => stop.venueId)) ?? [],
   );
@@ -328,19 +404,18 @@ function App() {
 
   const handleSelectAlternative = (newVenue: Venue) => {
     if (
-      swappingIndex === null ||
+      !activeSwapStop ||
       !activeSchedule ||
       !alternativeVenues.some((venue) => venue.id === newVenue.id)
     )
       return;
-    const currentStop = activeSchedule.stops[swappingIndex];
     const nextStops = [...activeSchedule.stops];
-    nextStops[swappingIndex] = {
-      ...currentStop,
+    nextStops[swapIndex] = {
+      ...activeSwapStop,
       venueId: newVenue.id,
       venue: newVenue,
     };
-    if (updateStops(nextStops)) setSwappingIndex(null);
+    if (updateStops(nextStops)) setSwappingStopId(null);
   };
 
   if (isInitializing) {
@@ -377,7 +452,7 @@ function App() {
           </button>
         </div>
       )}
-      {planningError && swappingIndex === null && (
+      {planningError && !activeSwapStop && (
         <div className="error-banner" role="alert">
           {planningError}
         </div>
@@ -423,6 +498,12 @@ function App() {
           </button>
         </div>
       )}
+      {trip && hasEditLink && (shared.error || shared.saveError) && (
+        <div className="error-banner" role="alert">
+          {shared.error || shared.saveError}
+          {shared.error && <button onClick={shared.retry}>Try again</button>}
+        </div>
+      )}
       <header
         className={trip ? 'topbar planner-topbar' : 'topbar setup-topbar'}
       >
@@ -430,13 +511,46 @@ function App() {
           <img className="brand-logo" src={logoUrl} alt="Pear" />
         </div>
         {trip && (
-          <button className="ghost-button" onClick={reset}>
-            <RotateCcw size={16} /> New trip
+          <button
+            className="ghost-button"
+            onClick={hasEditLink ? leaveSharedTrip : reset}
+          >
+            {hasEditLink ? (
+              'Leave trip'
+            ) : (
+              <>
+                <RotateCcw size={16} /> New trip
+              </>
+            )}
           </button>
         )}
       </header>
 
-      {!trip ? (
+      {trip && (
+        <div className="mx-auto mt-4 flex w-[calc(100%-2rem)] max-w-[1080px] flex-wrap items-center justify-end gap-x-3 gap-y-2">
+          {hasEditLink && (
+            <p role="status" className="mr-auto text-sm text-slate-700">
+              {offline
+                ? 'Shared trip · Reconnect to edit'
+                : shared.saving
+                  ? 'Saving shared changes…'
+                  : shared.notice || 'Shared trip · Live edits'}
+            </p>
+          )}
+          <ShareTripButton onClick={openShareDialog} />
+        </div>
+      )}
+      {hasEditLink && !trip ? (
+        <SharedTripEntry
+          client={supabase}
+          session={shared.session}
+          authReady={shared.authReady}
+          offline={offline}
+          error={shared.error}
+          onRetry={shared.retry}
+          onClose={leaveSharedTrip}
+        />
+      ) : !trip ? (
         <main className="setup-layout">
           <section className="hero-copy">
             <h1>Make time for the moments that matter.</h1>
@@ -466,19 +580,20 @@ function App() {
         </main>
       ) : (
         <TimelinePlanner
+          key={shared.snapshot?.id ?? trip.id}
           trip={trip}
-          activeDay={activeDay}
+          activeDay={activeSchedule?.dayNumber ?? activeDay}
           activeSchedule={activeSchedule}
           onDayChange={(day) => {
             setActiveDay(day);
-            setSwappingIndex(null);
+            setSwappingStopId(null);
           }}
-          onSelectStop={setSelectedStop}
+          onSelectStop={(stop) => setSelectedStopId(stop.id)}
           onMoveStop={moveStop}
           onRemoveStop={removeStop}
           onSwapStop={(index) => {
             setPlanningError(null);
-            setSwappingIndex(index);
+            setSwappingStopId(activeSchedule?.stops[index]?.id ?? null);
           }}
           venues={catalog?.venues ?? []}
           visitedIds={trip.days.flatMap((day) =>
@@ -489,23 +604,38 @@ function App() {
           availabilityByVenue={manualAvailability}
         />
       )}
+      {shareDialogOpen && trip && (
+        <ShareTripDialog
+          client={supabase}
+          session={shared.session}
+          authReady={shared.authReady}
+          offline={offline}
+          busy={creatingShare}
+          error={shareError}
+          link={shared.snapshot ? sharedTripUrl(shared.snapshot.id) : null}
+          onCreate={() => void shareLocalTrip()}
+          onClose={() => {
+            if (!creatingShare) setShareDialogOpen(false);
+          }}
+        />
+      )}
       {selectedStop && (
         <VenueModal
           stop={selectedStop}
-          onClose={() => setSelectedStop(null)}
+          onClose={() => setSelectedStopId(null)}
           availability={manualAvailability[selectedStop.venueId]}
         />
       )}
 
-      {swappingIndex !== null && activeSwapStop && (
-        <div className="modal-backdrop" onClick={() => setSwappingIndex(null)}>
+      {activeSwapStop && (
+        <div className="modal-backdrop" onClick={() => setSwappingStopId(null)}>
           <div
             className="venue-modal swap-modal"
             onClick={(e) => e.stopPropagation()}
           >
             <button
               className="modal-close"
-              onClick={() => setSwappingIndex(null)}
+              onClick={() => setSwappingStopId(null)}
             >
               <X size={18} />
             </button>

@@ -1,96 +1,160 @@
-import { useState } from 'react';
-import { supabase } from './supabase';
-import type { Session } from '@supabase/supabase-js';
+import { useId, useState } from 'react';
+import type { FormEvent } from 'react';
+import type { Session, SupabaseClient } from '@supabase/supabase-js';
 
 interface AuthModalProps {
+  client: SupabaseClient;
   session: Session | null;
 }
 
-export function AuthModal({ session }: AuthModalProps) {
+export function AuthModal({ client, session }: AuthModalProps) {
+  const emailId = useId();
+  const passwordId = useId();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [isSignUp, setIsSignUp] = useState(false);
-  const [loading, setLoading] = useState(false);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const actionLabel = isSignUp ? 'Create account' : 'Sign in';
 
-  const handleAuth = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setLoading(true);
-    setErrorMsg(null);
-
-    if (isSignUp) {
-      const { error } = await supabase.auth.signUp({ email, password });
-      if (error) {
-        setErrorMsg(error.message);
+  async function handleAuth(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setBusy(true);
+    setError('');
+    setNotice('');
+    try {
+      if (isSignUp) {
+        const { data, error } = await client.auth.signUp({
+          email: email.trim(),
+          password,
+        });
+        if (error) throw error;
+        if (!data.session) {
+          setNotice(
+            'Check your email to confirm your account, then return here to sign in.',
+          );
+          setIsSignUp(false);
+        }
       } else {
-        alert('Account created successfully! You can now log in.');
-        setIsSignUp(false);
+        const { error } = await client.auth.signInWithPassword({
+          email: email.trim(),
+          password,
+        });
+        if (error) throw error;
       }
-    } else {
-      const { error } = await supabase.auth.signInWithPassword({ email, password });
-      if (error) {
-        setErrorMsg(error.message);
-      }
+      setPassword('');
+    } catch (error) {
+      setError(
+        error instanceof Error
+          ? error.message
+          : 'Could not connect. Try again.',
+      );
+    } finally {
+      setBusy(false);
     }
-    setLoading(false);
-  };
+  }
 
+  async function signOut() {
+    setBusy(true);
+    setError('');
+    try {
+      const { error } = await client.auth.signOut({ scope: 'local' });
+      if (error) throw error;
+    } catch (error) {
+      setError(
+        error instanceof Error
+          ? error.message
+          : 'Could not sign out. Try again.',
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
 
   if (session) {
     return (
-      <div className="auth-user-bar" style={{ display: 'flex', gap: '12px', alignItems: 'center' }}>
-        <span style={{ fontSize: '0.9rem' }}>👤 {session.user.email}</span>
-        <button 
-          onClick={() => supabase.auth.signOut()} 
-          className="secondary-button compact"
-          style={{ padding: '6px 12px', cursor: 'pointer' }}
-        >
-          Log Out
-        </button>
+      <div className="grid gap-2 text-sm">
+        {error && (
+          <p role="alert" className="text-red-800">
+            {error}
+          </p>
+        )}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="min-w-0 break-all">{session.user.email}</p>
+          <button
+            type="button"
+            className="ghost-button"
+            disabled={busy}
+            onClick={() => void signOut()}
+          >
+            {busy ? 'Signing out…' : 'Sign out'}
+          </button>
+        </div>
       </div>
     );
   }
 
-
   return (
-    <div className="auth-card" style={{ padding: '16px', border: '1px solid #ccc', borderRadius: '8px', maxWidth: '300px' }}>
-      <h3 style={{ marginTop: 0, marginBottom: '12px' }}>{isSignUp ? 'Create Account' : 'Log In'}</h3>
-      
-      {errorMsg && <p style={{ color: 'red', fontSize: '0.85rem' }}>{errorMsg}</p>}
-      
-      <form onSubmit={handleAuth} style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-        <input
-          type="email"
-          placeholder="Email address"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          required
-          style={{ padding: '8px', borderRadius: '4px', border: '1px solid #ddd' }}
-        />
-        <input
-          type="password"
-          placeholder="Password"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          required
-          style={{ padding: '8px', borderRadius: '4px', border: '1px solid #ddd' }}
-        />
-        <button 
-          type="submit" 
-          disabled={loading} 
-          className="primary-button"
-          style={{ padding: '8px', cursor: 'pointer', background: '#000', color: '#fff', border: 'none', borderRadius: '4px' }}
-        >
-          {loading ? 'Loading...' : isSignUp ? 'Sign Up' : 'Log In'}
-        </button>
+    <div className="grid gap-3">
+      {error && (
+        <p role="alert" className="text-sm text-red-800">
+          {error}
+        </p>
+      )}
+      {notice && (
+        <p role="status" className="text-sm text-green-900">
+          {notice}
+        </p>
+      )}
+      <form onSubmit={handleAuth}>
+        <fieldset disabled={busy} className="grid gap-3">
+          <label htmlFor={emailId} className="grid gap-1 text-sm font-semibold">
+            Email address
+            <input
+              id={emailId}
+              className="min-h-11 min-w-0 rounded-lg border border-slate-300 bg-white px-3 text-base font-normal text-slate-900"
+              type="email"
+              autoComplete="email"
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
+              required
+            />
+          </label>
+          <label
+            htmlFor={passwordId}
+            className="grid gap-1 text-sm font-semibold"
+          >
+            Password
+            <input
+              id={passwordId}
+              className="min-h-11 min-w-0 rounded-lg border border-slate-300 bg-white px-3 text-base font-normal text-slate-900"
+              type="password"
+              autoComplete={isSignUp ? 'new-password' : 'current-password'}
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+              required
+            />
+          </label>
+          <button
+            type="submit"
+            className="primary-button compact justify-self-stretch"
+          >
+            {busy ? 'Please wait…' : actionLabel}
+          </button>
+        </fieldset>
       </form>
-
-      <button 
-        type="button" 
-        onClick={() => setIsSignUp(!isSignUp)}
-        style={{ background: 'none', border: 'none', color: '#0066cc', cursor: 'pointer', marginTop: '10px', fontSize: '0.85rem', padding: 0 }}
+      <button
+        type="button"
+        className="ghost-button justify-self-start"
+        disabled={busy}
+        onClick={() => {
+          setError('');
+          setNotice('');
+          setIsSignUp(!isSignUp);
+        }}
       >
-        {isSignUp ? 'Already have an account? Log in' : "Don't have an account? Sign up"}
+        {isSignUp ? 'Already have an account? Sign in' : 'Create an account'}
       </button>
     </div>
   );
