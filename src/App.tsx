@@ -22,6 +22,7 @@ import { buildManualAvailability, formatVenueHour } from './lib/venueFilters';
 import { clearTrip, loadTrip, saveTrip } from './lib/storage/dexieStorage';
 import { restoreTripPreferences } from './lib/storage/tripPreferences';
 import { createSharedTrip, sharedTripUrl } from './lib/storage/sharedTrip';
+import { AuthModal } from './lib/storage/AuthModal';
 import { supabase } from './lib/storage/supabase';
 import { useSharedTrip } from './lib/storage/useSharedTrip';
 import { TripSetupForm } from './components/onboarding/TripSetupForm';
@@ -36,7 +37,6 @@ import type { VenueCatalogHandle } from './components/venues/VenueCatalog';
 import './styles/layout.css';
 import './styles/shared.css';
 import './styles/responsive.css';
-
 const logoUrl = `${import.meta.env.BASE_URL}pear-logo.png`;
 
 function createIdSuffix(): string {
@@ -71,6 +71,7 @@ function App() {
   const [selectedStopId, setSelectedStopId] = useState<string | null>(null);
   const [swappingStopId, setSwappingStopId] = useState<string | null>(null);
   const [shareDialogOpen, setShareDialogOpen] = useState(false);
+  const [accountOpen, setAccountOpen] = useState(false);
   const [creatingShare, setCreatingShare] = useState(false);
   const [shareError, setShareError] = useState<string | null>(null);
   const shared = useSharedTrip(offline);
@@ -155,6 +156,20 @@ function App() {
       window.removeEventListener('online', handleOnline);
       window.removeEventListener('offline', handleOffline);
     };
+  }, []);
+
+  useEffect(() => {
+    if (!supabase) return;
+
+    const { data } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event !== 'SIGNED_IN' || !session) return;
+
+      const userLabel = session.user.email?.split('@')[0] ?? 'traveler';
+      setAccountOpen(false);
+      setPlanningNotice(`Welcome, ${userLabel}!`);
+    });
+
+    return () => data.subscription.unsubscribe();
   }, []);
 
   useEffect(() => {
@@ -510,23 +525,39 @@ function App() {
         <div className="brand">
           <img className="brand-logo" src={logoUrl} alt="Pear" />
         </div>
-        {trip && (
+        <div className="absolute right-6 flex items-center gap-2">
           <button
+            type="button"
             className="ghost-button"
-            onClick={hasEditLink ? leaveSharedTrip : reset}
+            style={{ position: 'static' }}
+            aria-current={accountOpen ? 'page' : undefined}
+            onClick={() => setAccountOpen((open) => !open)}
           >
-            {hasEditLink ? (
-              'Leave trip'
-            ) : (
-              <>
-                <RotateCcw size={16} /> New trip
-              </>
-            )}
+            {accountOpen
+              ? 'Back'
+              : shared.session
+                ? `Welcome, ${shared.session.user.email?.split('@')[0] ?? 'traveler'}`
+                : 'Sign up / Sign in'}
           </button>
-        )}
+          {trip && (
+            <button
+              className="ghost-button"
+              style={{ position: 'static' }}
+              onClick={hasEditLink ? leaveSharedTrip : reset}
+            >
+              {hasEditLink ? (
+                'Leave trip'
+              ) : (
+                <>
+                  <RotateCcw size={16} /> New trip
+                </>
+              )}
+            </button>
+          )}
+        </div>
       </header>
 
-      {trip && (
+      {trip && !accountOpen && (
         <div className="mx-auto mt-4 flex w-[calc(100%-2rem)] max-w-[1080px] flex-wrap items-center justify-end gap-x-3 gap-y-2">
           {hasEditLink && (
             <p role="status" className="mr-auto text-sm text-slate-700">
@@ -540,7 +571,26 @@ function App() {
           <ShareTripButton onClick={openShareDialog} />
         </div>
       )}
-      {hasEditLink && !trip ? (
+      {accountOpen ? (
+        <main className="mx-auto mt-8 grid w-[calc(100%-2rem)] max-w-[480px] gap-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+          <div>
+            <h1 className="text-2xl font-bold text-slate-900">
+              Your Pear account
+            </h1>
+            <p className="mt-2 text-slate-700">
+              Create an account or sign in with Supabase.
+            </p>
+          </div>
+          {supabase ? (
+            <AuthModal client={supabase} session={shared.session} />
+          ) : (
+            <p role="alert" className="text-red-800">
+              Account access is unavailable. Check the Supabase URL and
+              publishable key in .env.local, then restart the app.
+            </p>
+          )}
+        </main>
+      ) : hasEditLink && !trip ? (
         <SharedTripEntry
           client={supabase}
           session={shared.session}
