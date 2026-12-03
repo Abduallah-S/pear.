@@ -11,7 +11,7 @@
 
 Planning a vacation or spontaneous weekend trip often involves hours of manual research—scanning countless review sites, calculating transit distances, and stitching together schedules.
 
-**Pear** is a mobile-responsive web assistant that generates balanced, personalized multi-day vacation plans in seconds. Users specify their destination (NYC MVP), pacing style (Relaxed, Moderate, Packed), and categories of interest. Pear's deterministic synthesis engine groups attractions geographically, inserts realistic meal and transit windows, and allows users to swap, reorder, or customize stops on an interactive timeline—all fully functional offline.
+**Pear** is a mobile-responsive web assistant that generates balanced, personalized multi-day vacation plans in seconds. Users specify their destination (NYC MVP), pacing style (Relaxed, Moderate, Packed), and categories of interest. Pear's deterministic synthesis engine groups attractions geographically, inserts realistic meal and transit windows, and allows users to swap, reorder, or customize stops on an interactive timeline—all available offline for local trips. Optional Geoapify discovery and live generation require a connection.
 
 ---
 
@@ -27,9 +27,9 @@ Planning a vacation or spontaneous weekend trip often involves hours of manual r
 
 ### Architectural Highlights
 
-- **100% Client-Side SPA:** Zero remote servers, zero microservices, and zero CORS errors.
+- **Client-side SPA:** Pear runs the scheduler in the browser. Optional live discovery uses Geoapify, and optional sharing uses Supabase.
 - **100% Offline Durability:** Generated itineraries persist directly to IndexedDB. The app can be refreshed in airplane mode without losing state.
-- **Pre-Seeded Regional Dataset:** Point-of-interest data is loaded from `public/data/nyc_venues.json`, eliminating external API rate limits, billing traps, and classroom Wi-Fi dropouts during presentations.
+- **Curated NYC catalog:** Pear bundles 40 venues and their companion availability records for offline planning.
 
 ---
 
@@ -43,13 +43,58 @@ git clone https://github.com/elginator/pear.git
 cd pear
 
 # 2. Install dependencies
-npm install
+npm ci
 
 # 3. Start the local development server
 npm run dev
 ```
 
 Open your browser to `http://localhost:5173`.
+
+## Set up optional live discovery
+
+1. Create a free project in [Geoapify MyProjects](https://myprojects.geoapify.com/).
+2. Set `VITE_GEOAPIFY_API_KEY` in the ignored `.env.local` file. See [.env.example](.env.example) for the variable name.
+3. In MyProjects, restrict the key to the development and deployed browser origins or HTTP referrers you use. Use separate keys for local development and deployment. Restart Vite after changing the key. [Geoapify key restrictions](https://myprojects.geoapify.com/help/api-keys/)
+4. For a deployment, supply `VITE_GEOAPIFY_API_KEY` at build time. Vite embeds this value in the client bundle, so browser users can see it. Keep it out of Git, test fixtures, screenshots, and request logs. A CORS setting alone does not restrict use of the key.
+
+The curated planner works without configuration. Supabase sharing has separate optional build variables, `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`.
+
+### Discover and schedule live places
+
+- **Find places nearby** searches all five NYC boroughs by address, landmark, neighborhood, or map location. Search within a radius or move the map and choose **Search This Area**. Each **Load more** click requests one additional page. **Add a stop** and **Swap** also offer discovery.
+- **Generate with live venues** searches Manhattan around the selected anchor or the default Flatiron anchor. Pear admits only venues with a usable provider-reported window common to all seven days. If the live pool fails or offers no improvement, Pear can generate from the curated catalog and identifies that fallback.
+- Provider hours can be stale or incomplete. Pear excludes unsupported dates and schedules from live automatic generation. Places with unverified hours can still be added manually. Live prices are unknown, and visit durations and walking times are estimates.
+- A generation attempt uses up to six Places pages and 12 default Details calls, about 18 credits at current rates. Autocomplete, explicit nearby searches, and map tiles also count against the Geoapify project allowance. The application spaces requests within each tab, so monitor shared project usage in MyProjects. [Geoapify pricing details](https://www.geoapify.com/pricing-details/)
+- After the production app has been cached, the curated planner and saved local itineraries work offline. Saved live stops retain their venue snapshot and attribution. Offline reload and editing use local data. New live searches, map tiles, and shared-trip synchronization require a connection. Pear's service worker precaches the app and catalog and does not cache Geoapify responses or tiles.
+- Geoapify and OpenStreetMap credits appear with provider results, maps, and saved live venues. The bundled NYC and Manhattan boundary assets record their OpenStreetMap source and license. Routing integration (G6) is deferred.
+
+### Run regression checks
+
+Run `npm test`, `npm run build`, `npm run typecheck`, and `npm run lint`. The unit and integration suites use fixtures by default. Live API smoke tests require explicit opt-in and consume project credits.
+
+To run the mocked Chromium flows, install the browser and start a preview with a fixture key.
+
+```bash
+npx playwright install chromium
+VITE_GEOAPIFY_API_KEY=pear-browser-fixture npm run build
+npm run preview -- --host 127.0.0.1 --port 4180 --strictPort
+```
+
+In another terminal, run:
+
+```bash
+PEAR_PREVIEW_URL=http://127.0.0.1:4180 npm run test:browser:discovery
+PEAR_PREVIEW_URL=http://127.0.0.1:4180 node tests/browser/live-generation.mjs
+```
+
+For the missing-key check, build with `VITE_GEOAPIFY_API_KEY=`, restart the preview, and run the discovery command with `PEAR_DISCOVERY_MISSING_KEY=1` as well.
+
+### Known issues
+
+- The three-day Packed stress case can reach the scheduler's existing search limit with either venue pool. Pear shows a generation error when it cannot complete a trip. Choose fewer days or a lighter pace.
+- The baseline TransitDivider omits the high-transit warning required above 45 minutes. Its unit test catches the omission at 46 minutes.
+- Three legacy browser scripts fail on the committed baseline. Manual customization uses an outdated default itinerary fixture. Acceptance equates the entire gap between stops with transit even when a meal window adds a wait. The venues script uses obsolete accessible button names. The current discovery and live-generation regression scripts cover the supported flows.
 
 ---
 

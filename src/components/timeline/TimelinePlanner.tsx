@@ -1,5 +1,5 @@
 import { ArrowDown, ArrowUp, MapPin, RefreshCw, X } from 'lucide-react';
-import type { RefObject } from 'react';
+import type { ReactNode, RefObject } from 'react';
 import type {
   DaySchedule,
   ScheduledStop,
@@ -10,6 +10,9 @@ import { TransitDivider } from './TransitDivider';
 import { VenueCatalog } from '../venues/VenueCatalog';
 import type { VenueCatalogHandle } from '../venues/VenueCatalog';
 import type { ManualVenueAvailability } from '../../lib/venueFilters';
+import { hasReportedHours, isLiveVenue } from '../../lib/discovery/liveVenue';
+import { LiveVenueAttribution } from '../venues/discovery/LiveVenueAttribution';
+import { PlanningAdjustments } from '../summary/PlanningAdjustments';
 import './TimelinePlanner.css';
 
 interface TimelinePlannerProps {
@@ -23,6 +26,7 @@ interface TimelinePlannerProps {
   onSwapStop: (index: number) => void;
   venues: Venue[];
   visitedIds: string[];
+  nearbyDiscovery?: ReactNode;
   onAddVenue: (venue: Venue) => boolean;
   venueCatalogRef: RefObject<VenueCatalogHandle | null>;
   availabilityByVenue?: Record<string, ManualVenueAvailability>;
@@ -40,6 +44,7 @@ export function TimelinePlanner({
   venues,
   visitedIds,
   onAddVenue,
+  nearbyDiscovery,
   venueCatalogRef,
   availabilityByVenue,
 }: TimelinePlannerProps) {
@@ -62,7 +67,7 @@ export function TimelinePlanner({
           </p>
         </div>
         <VenueCatalog
-          selectedCategories={trip.selectedCategories}
+          nearbyDiscovery={nearbyDiscovery}
           venues={venues}
           visitedIds={visitedIds}
           dayNumber={activeSchedule?.dayNumber ?? activeDay}
@@ -105,6 +110,16 @@ export function TimelinePlanner({
           </div>
         </section>
       )}
+      {activeSchedule?.stops.some((stop) => isLiveVenue(stop.venue)) && (
+        <p className="hero-text">
+          Check cross-borough walking estimates against bridge access, waterways
+          and ferry routes. <LiveVenueAttribution />
+        </p>
+      )}
+      <PlanningAdjustments
+        trip={trip}
+        availabilityByVenue={availabilityByVenue}
+      />
       <section className="timeline">
         {activeSchedule?.stops.map((stop, index) => (
           <div key={stop.id}>
@@ -125,7 +140,11 @@ export function TimelinePlanner({
                         {stop.venue.category}
                       </span>
                     )}
-                    <span className="cost">{stop.venue.costTier}</span>
+                    <span className="cost">
+                      {isLiveVenue(stop.venue)
+                        ? 'Price unknown'
+                        : stop.venue.costTier}
+                    </span>
                   </div>
                 </div>
                 <h2>{stop.venue.name}</h2>
@@ -133,6 +152,14 @@ export function TimelinePlanner({
                   <MapPin size={15} aria-hidden="true" />
                   <span>{stop.venue.address}</span>
                 </p>
+                {isLiveVenue(stop.venue) && (
+                  <p>
+                    {hasReportedHours(stop.venue)
+                      ? 'Provider-reported hours'
+                      : 'Hours unverified'}{' '}
+                    · Estimated visit {stop.venue.dwellTimeMinutes} min
+                  </p>
+                )}
                 <div className="stop-actions">
                   <button onClick={() => onSelectStop(stop)}>Details</button>
                   <button

@@ -10,6 +10,11 @@ interface TripSetupFormProps {
   onPacingChange: (pacing: PacingStyle) => void;
   onCategoriesChange: (categories: Category[]) => void;
   onGenerate: () => void;
+  onGenerateLive: () => void;
+  onCancelLive: () => void;
+  liveLoading: boolean;
+  liveAnchorLabel: string;
+  liveDisabledReason?: string;
 }
 
 const categories: Category[] = [
@@ -30,6 +35,11 @@ export function TripSetupForm({
   onPacingChange,
   onCategoriesChange,
   onGenerate,
+  onGenerateLive,
+  onCancelLive,
+  liveLoading,
+  liveAnchorLabel,
+  liveDisabledReason,
 }: TripSetupFormProps) {
   const toggleCategory = (category: Category) => {
     onCategoriesChange(
@@ -98,11 +108,40 @@ export function TripSetupForm({
       </div>
       <button
         className="primary-button"
-        disabled={!selectedCategories.length}
+        disabled={!selectedCategories.length || liveLoading}
         onClick={onGenerate}
       >
         Generate my itinerary <Sparkles size={18} />
       </button>
+      <p className="hero-text" id="live-generation-hint">
+        Live generation uses reported opening hours in Manhattan.
+        {!liveDisabledReason && (
+          <span className="block">Search anchor: {liveAnchorLabel}</span>
+        )}
+        {liveDisabledReason && (
+          <span className="block">{liveDisabledReason}</span>
+        )}
+      </p>
+      {liveLoading ? (
+        <div>
+          <p role="status">
+            Finding Manhattan venues and checking reported hours…
+          </p>
+          <button type="button" className="ghost-button" onClick={onCancelLive}>
+            Cancel live search
+          </button>
+        </div>
+      ) : (
+        <button
+          type="button"
+          className="ghost-button"
+          aria-describedby="live-generation-hint"
+          disabled={!selectedCategories.length || Boolean(liveDisabledReason)}
+          onClick={onGenerateLive}
+        >
+          Generate with live venues
+        </button>
+      )}
     </section>
   );
 }

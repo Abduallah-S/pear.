@@ -1,9 +1,10 @@
+import { hasReportedHours } from './discovery/liveVenue';
 import type { Category, Venue } from '../types/trip';
 import { commonWeeklyHours, type VenueDetails } from '../data/nycVenues';
 import type { OpeningInterval } from '../engine/scheduleConstraints';
 
 export interface ManualVenueAvailability {
-  status: 'published' | 'provisional' | 'closed';
+  status: 'published' | 'reported' | 'provisional' | 'closed';
   label: string;
   message: string;
   // Provisional intervals are planning bounds, never asserted opening hours.
@@ -21,6 +22,14 @@ export function getManualVenueAvailability(
       label: 'Known closure — cannot schedule',
       message: detail.manualClosure,
       intervals: [],
+    };
+  if (hasReportedHours(venue))
+    return {
+      status: 'reported',
+      label: 'Provider-reported hours',
+      message:
+        'This planning window is common to all seven days in the provider data. Confirm hours and any exceptions before visiting.',
+      intervals: [[venue.openingHour * 60, venue.closingHour * 60]],
     };
   if (!detail?.weeklyHours)
     return {
@@ -63,9 +72,7 @@ export function getManualVenueAvailability(
   ].filter((_, index) => !detail.weeklyHours![index].length);
   return {
     status: provisional ? 'provisional' : 'published',
-    label: provisional
-      ? 'Date/access unverified — provisional visit'
-      : 'Hours',
+    label: provisional ? 'Date/access unverified — provisional visit' : 'Hours',
     message: provisional
       ? `Check the date, hours and any ticket requirements before visiting.${closedDays.length ? ` Closed ${closedDays.join(', ')}.` : ''}`
       : '',

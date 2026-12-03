@@ -1,3 +1,11 @@
+import { geoapifyDiscovery } from './lib/discovery/geoapify';
+import { isInManhattan } from './lib/discovery/nycBoundary';
+import {
+  DEFAULT_GENERATION_ANCHOR,
+  generateFromLivePool,
+  prepareLiveCandidates,
+} from './lib/discovery/prepareGeneration';
+import type { LocationSuggestion } from './lib/discovery/types';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AlertCircle, RotateCcw, WifiOff, X } from 'lucide-react';
 import type {
@@ -33,6 +41,13 @@ import {
 } from './components/sharing/TripSharing';
 import { TimelinePlanner } from './components/timeline/TimelinePlanner';
 import { VenueModal } from './components/venues/VenueModal';
+import {
+  isLiveVenue,
+  normalizeDiscoveredVenue,
+  sameVenue,
+} from './lib/discovery/liveVenue';
+import { getManualVenueAvailability } from './lib/venueFilters';
+import { NearbyDiscovery } from './components/venues/discovery/NearbyDiscovery';
 import type { VenueCatalogHandle } from './components/venues/VenueCatalog';
 import './styles/layout.css';
 import './styles/shared.css';
@@ -61,6 +76,11 @@ function App() {
   const [planningError, setPlanningError] = useState<string | null>(null);
   const [planningNotice, setPlanningNotice] = useState('');
   const [durationDays, setDurationDays] = useState<1 | 2 | 3>(2);
+  const [discoveryAnchor, setDiscoveryAnchor] =
+    useState<LocationSuggestion | null>(null);
+  const [liveLoading, setLiveLoading] = useState(false);
+  const [liveGenerationNotice, setLiveGenerationNotice] = useState('');
+  const liveRequest = useRef<AbortController | null>(null);
   const [pacing, setPacing] = useState<PacingStyle>('Moderate');
   const [selectedCategories, setSelectedCategories] = useState<Category[]>([
     'History',
@@ -84,8 +104,16 @@ function App() {
     : undefined;
   const manualAvailability = useMemo(
     () =>
-      catalog ? buildManualAvailability(catalog.venues, catalog.details) : {},
-    [catalog],
+      buildManualAvailability(
+        [
+          ...(catalog?.venues ?? []),
+          ...(trip?.days
+            .flatMap((day) => day.stops.map((stop) => stop.venue))
+            .filter(isLiveVenue) ?? []),
+        ],
+        catalog?.details ?? {},
+      ),
+    [catalog, trip],
   );
   const manualOptions: ScheduleOptions = {
     validationMode: 'manual',
@@ -149,7 +177,12 @@ function App() {
 
   useEffect(() => {
     const handleOnline = () => setOffline(false);
-    const handleOffline = () => setOffline(true);
+    const handleOffline = () => {
+      setOffline(true);
+      liveRequest.current?.abort();
+      liveRequest.current = null;
+      setLiveLoading(false);
+    };
     window.addEventListener('online', handleOnline);
     window.addEventListener('offline', handleOffline);
     return () => {
@@ -256,37 +289,119 @@ function App() {
     setActiveDay(1);
   }
 
-  const generate = () => {
-    if (!catalog) {
-      setPlanningError('The venue catalog must load before generation.');
-      return;
-    }
-    try {
-      const timestamp = new Date().toISOString();
-      const nextTrip = generateTrip(
-        catalog.venues,
-        durationDays,
-        pacing,
+  useEffect(() => () => liveRequest.current?.abort(), []);
 
-        selectedCategories,
-        {
-          hoursByVenue: catalog.planningHoursByVenue,
-          policy: ACTIVE_PLANNING_POLICY,
-          tripId: `trip-${createIdSuffix()}`,
-          timestamp,
-        },
+  function cancelLiveGeneration() {
+    liveRequest.current?.abort();
+    liveRequest.current = null;
+    setLiveLoading(false);
+  }
+
+  function showGeneratedTrip(nextTrip: TripState, notice = '') {
+    setLocalTrip(nextTrip);
+    setPlanningError(null);
+    setPlanningNotice('');
+    setLiveGenerationNotice(notice);
+    setActiveDay(1);
+    setSwappingStopId(null);
+    window.scrollTo(0, 0);
+  }
+
+  const generationContext = () => ({
+    hoursByVenue: catalog?.planningHoursByVenue,
+    policy: ACTIVE_PLANNING_POLICY,
+    tripId: `trip-${createIdSuffix()}`,
+    timestamp: new Date().toISOString(),
+  });
+
+  const generate = () => {
+    if (!catalog || liveRequest.current) return;
+    try {
+      showGeneratedTrip(
+        generateTrip(
+          catalog.venues,
+          durationDays,
+          pacing,
+          selectedCategories,
+          generationContext(),
+        ),
       );
-      setLocalTrip(nextTrip);
-      setPlanningError(null);
-      setPlanningNotice('');
-      setActiveDay(1);
-      setSwappingStopId(null);
-      window.scrollTo(0, 0);
     } catch (error) {
       console.error('Pear could not generate the itinerary.', error);
       setPlanningError(planningMessage('generate'));
     }
   };
+
+  const liveDisabledReason = offline
+    ? 'Live generation requires an internet connection. You can generate from the curated catalog.'
+    : discoveryAnchor && !isInManhattan(discoveryAnchor)
+      ? 'Choose a Manhattan anchor or generate from the curated catalog.'
+      : undefined;
+
+  async function generateLive() {
+    if (
+      !catalog ||
+      liveRequest.current ||
+      liveDisabledReason ||
+      !selectedCategories.length
+    )
+      return;
+    const controller = new AbortController();
+    liveRequest.current = controller;
+    setLiveLoading(true);
+    setPlanningError(null);
+    const context = generationContext();
+    try {
+      const pool = await prepareLiveCandidates(
+        geoapifyDiscovery,
+        discoveryAnchor ?? DEFAULT_GENERATION_ANCHOR,
+        selectedCategories,
+        catalog.venues,
+        controller.signal,
+      );
+      if (controller.signal.aborted || pool.kind === 'aborted') return;
+      const result = generateFromLivePool(
+        catalog.venues,
+        pool.kind === 'ready' ? pool.venues : [],
+        durationDays,
+        pacing,
+        selectedCategories,
+        context,
+      );
+      if (!result.trip) {
+        setPlanningError(
+          'A complete itinerary could not be generated from the live or curated candidates. Try fewer days or more interests.',
+        );
+        return;
+      }
+      const reason =
+        pool.kind === 'missing-key'
+          ? 'Live search is not configured.'
+          : pool.kind === 'rate-limited'
+            ? 'Geoapify’s request limit was reached.'
+            : pool.kind === 'timed-out'
+              ? 'Live search timed out.'
+              : pool.kind !== 'ready'
+                ? 'Live venue data was unavailable.'
+                : pool.venues.length === 0
+                  ? 'No live venues had usable reported hours.'
+                  : 'Live candidates did not improve the feasible itinerary.';
+      showGeneratedTrip(
+        result.trip,
+        result.usedLive
+          ? 'Generated with live Manhattan venues. Check provider-reported hours before visiting.'
+          : `Generated from the curated catalog. ${reason}`,
+      );
+    } catch {
+      if (!controller.signal.aborted)
+        setPlanningError(planningMessage('generate'));
+    } finally {
+      if (liveRequest.current === controller) {
+        liveRequest.current = null;
+        setLiveLoading(false);
+      }
+    }
+  }
 
   const reset = async () => {
     try {
@@ -317,7 +432,20 @@ function App() {
         trip,
         activeSchedule.dayNumber,
         nextStops,
-        manualOptions,
+        {
+          ...manualOptions,
+          manualAvailability: {
+            ...manualAvailability,
+            ...Object.fromEntries(
+              nextStops
+                .filter((stop) => isLiveVenue(stop.venue))
+                .map((stop) => [
+                  stop.venueId,
+                  getManualVenueAvailability(stop.venue),
+                ]),
+            ),
+          },
+        },
       );
       const days = trip.days.map((day) =>
         day.dayNumber === activeSchedule.dayNumber ? recalculatedDay : day,
@@ -363,17 +491,9 @@ function App() {
 
   const addVenue = (venue: Venue) => {
     if (!activeSchedule || !trip || !catalog) return false;
-    if (!trip.selectedCategories.includes(venue.category)) {
-      setPlanningError('Choose a venue matching your selected trip interests.');
-      return false;
-    }
-    if (!catalog.venues.some((candidate) => candidate.id === venue.id)) {
-      setPlanningError('Choose a venue from the loaded catalog.');
-      return false;
-    }
     if (
       trip.days.some((day) =>
-        day.stops.some((stop) => stop.venueId === venue.id),
+        day.stops.some((stop) => sameVenue(stop.venue, venue)),
       )
     ) {
       setPlanningError(
@@ -421,17 +541,50 @@ function App() {
     if (
       !activeSwapStop ||
       !activeSchedule ||
-      !alternativeVenues.some((venue) => venue.id === newVenue.id)
+      (activeSwapStop.isMealSlot && newVenue.category !== 'Food') ||
+      trip?.days.some((day) =>
+        day.stops.some((stop) => sameVenue(stop.venue, newVenue)),
+      )
     )
-      return;
+      return false;
     const nextStops = [...activeSchedule.stops];
     nextStops[swapIndex] = {
       ...activeSwapStop,
       venueId: newVenue.id,
-      venue: newVenue,
+      venue: activeSwapStop.isMealSlot
+        ? {
+            ...newVenue,
+            dwellTimeMinutes: activeSwapStop.venue.dwellTimeMinutes,
+          }
+        : newVenue,
     };
-    if (updateStops(nextStops)) setSwappingStopId(null);
+    if (!updateStops(nextStops)) return false;
+    setSwappingStopId(null);
+    return true;
   };
+
+  function liveDiscovery(
+    contextId: string | number,
+    stop: ScheduledStop | undefined,
+    label: string,
+    select: (venue: Venue) => boolean,
+  ) {
+    return (
+      <NearbyDiscovery
+        key={contextId}
+        offline={offline}
+        initialAnchor={stop && { ...stop.venue, label: stop.venue.name }}
+        foodOnly={label === 'Swap in' && stop?.isMealSlot}
+        action={{
+          label,
+          resolve: (place, category) =>
+            normalizeDiscoveredVenue(place, category, catalog?.venues ?? []),
+          availability: (venue) => manualAvailability[venue.id],
+          select,
+        }}
+      />
+    );
+  }
 
   if (isInitializing) {
     return (
@@ -471,6 +624,11 @@ function App() {
         <div className="error-banner" role="alert">
           {planningError}
         </div>
+      )}
+      {trip && liveGenerationNotice && (
+        <p className="planning-notice" role="status">
+          {liveGenerationNotice}
+        </p>
       )}
       {planningNotice && (
         <div className="planning-toast" role="status" aria-live="polite">
@@ -615,10 +773,26 @@ function App() {
               durationDays={durationDays}
               pacing={pacing}
               selectedCategories={selectedCategories}
-              onDurationChange={setDurationDays}
-              onPacingChange={setPacing}
-              onCategoriesChange={setSelectedCategories}
+              onDurationChange={(value) => {
+                cancelLiveGeneration();
+                setDurationDays(value);
+              }}
+              onPacingChange={(value) => {
+                cancelLiveGeneration();
+                setPacing(value);
+              }}
+              onCategoriesChange={(value) => {
+                cancelLiveGeneration();
+                setSelectedCategories(value);
+              }}
               onGenerate={generate}
+              onGenerateLive={() => void generateLive()}
+              onCancelLive={cancelLiveGeneration}
+              liveLoading={liveLoading}
+              liveAnchorLabel={
+                discoveryAnchor?.label ?? 'the Flatiron District'
+              }
+              liveDisabledReason={liveDisabledReason}
             />
           ) : (
             <p role="status">
@@ -627,6 +801,14 @@ function App() {
                 : 'Loading the local venue catalog…'}
             </p>
           )}
+          <NearbyDiscovery
+            offline={offline}
+            initialAnchor={discoveryAnchor ?? undefined}
+            onAnchorChange={(value) => {
+              cancelLiveGeneration();
+              setDiscoveryAnchor(value);
+            }}
+          />
         </main>
       ) : (
         <TimelinePlanner
@@ -650,6 +832,12 @@ function App() {
             day.stops.map((stop) => stop.venueId),
           )}
           onAddVenue={addVenue}
+          nearbyDiscovery={liveDiscovery(
+            activeDay,
+            activeSchedule?.stops.at(-1),
+            'Add',
+            addVenue,
+          )}
           venueCatalogRef={venueCatalogRef}
           availabilityByVenue={manualAvailability}
         />
@@ -706,6 +894,15 @@ function App() {
               </div>
             )}
 
+            <details>
+              <summary>Find places nearby</summary>
+              {liveDiscovery(
+                activeSwapStop.id,
+                activeSwapStop,
+                'Swap in',
+                handleSelectAlternative,
+              )}
+            </details>
             <div
               className="alternatives-list"
               style={{
