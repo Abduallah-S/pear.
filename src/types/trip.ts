@@ -5,6 +5,13 @@ export type Category =
   'History' | 'Art' | 'Food' | 'Nature' | 'Architecture' | 'Nightlife';
 export type TimeBlock = 'Morning' | 'Afternoon' | 'Evening';
 
+export const TRIP_DURATIONS = [1, 2, 3, 4, 5, 6, 7] as const;
+export type TripDuration = (typeof TRIP_DURATIONS)[number];
+
+export function isTripDuration(value: unknown): value is TripDuration {
+  return TRIP_DURATIONS.some((duration) => duration === value);
+}
+
 export interface Venue {
   id: string;
   name: string;
@@ -30,7 +37,7 @@ export interface ScheduledStop {
   id: string; // unique stop instance ID
   venueId: string;
   venue: Venue;
-  dayNumber: number; // 1, 2, or 3
+  dayNumber: number; // Day 1 through the trip duration
   timeBlock: TimeBlock;
   arrivalTime: string; // "09:30 AM"
   departureTime: string; // "11:00 AM"
@@ -49,7 +56,8 @@ export interface DaySchedule {
 export interface TripState {
   id: string;
   city: 'New York City';
-  durationDays: 1 | 2 | 3;
+  durationDays: TripDuration;
+  startDate?: string; // YYYY-MM-DD in the trip's local calendar
   pacing: PacingStyle;
   selectedCategories: Category[];
   days: DaySchedule[];

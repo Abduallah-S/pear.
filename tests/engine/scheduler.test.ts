@@ -9,7 +9,7 @@ import { calculateDistanceMiles } from '../../src/engine/haversine';
 import { calculateDayMetrics } from '../../src/engine/metrics';
 import { recalculateEditedDay } from '../../src/engine/recalculate';
 import { firstVenue, thirdVenue } from './fixtures';
-import type { Venue } from '../../src/types/trip';
+import type { TripDuration, Venue } from '../../src/types/trip';
 
 const activity = (id: string, lat = 40.7484): Venue => ({
   ...firstVenue,
@@ -88,6 +88,46 @@ describe('trip scheduler', () => {
       });
     },
   );
+  it('keeps venues unique on a longer trip when the catalog can fill it', () => {
+    const trip = generateTrip(catalog, 4, 'Moderate', ['History']);
+    const stops = trip.days.flatMap((day) => day.stops);
+
+    expect(trip.days).toHaveLength(4);
+    expect(stops).toHaveLength(20);
+    expect(new Set(stops.map((stop) => stop.venueId)).size).toBe(stops.length);
+  });
+
+  it('can revisit venues on separate days while favoring fresh activities', () => {
+    const limited = [
+      ...['a', 'b', 'c', 'd'].map((id) => activity(id)),
+      ...meals.slice(0, 2),
+    ];
+    const trip = generateTrip(limited, 7, 'Relaxed', ['History']);
+
+    expect(trip.days).toHaveLength(7);
+    expect(
+      new Set(
+        trip.days
+          .slice(0, 2)
+          .flatMap((day) => day.stops.map((stop) => stop.venueId)),
+      ).size,
+    ).toBe(6);
+    for (const day of trip.days) {
+      expect(day.stops).toHaveLength(4);
+      expect(new Set(day.stops.map((stop) => stop.venueId)).size).toBe(4);
+      expect(validateSavedDay(day.stops)).toBe(true);
+    }
+    expect(
+      generateTrip([...limited].reverse(), 7, 'Relaxed', ['History']),
+    ).toEqual(trip);
+  });
+
+  it('rejects a trip above the seven-day limit', () => {
+    expect(() =>
+      generateTrip(catalog, 8 as TripDuration, 'Relaxed', ['History']),
+    ).toThrow('Choose valid trip preferences');
+  });
+
   it('is repeatable, input-order independent, and does not mutate its catalog', () => {
     const snapshot = JSON.stringify(catalog);
     const context = { tripId: 'fixed', timestamp: '2026-11-03T12:00:00.000Z' };

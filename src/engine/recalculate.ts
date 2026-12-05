@@ -39,16 +39,19 @@ export type TripWithTransportation = TripState & {
   transportation?: Transportation;
 };
 
-export function transportLegKey(from: Venue, to: Venue): string {
-  return JSON.stringify([from.id, to.id]);
-}
-
-export function transportChoiceFor(
-  transportation: Transportation | undefined,
+export function transportLegKey(
   from: Venue,
   to: Venue,
+  dayNumber?: number,
+): string {
+  return JSON.stringify(
+    dayNumber === undefined ? [from.id, to.id] : [dayNumber, from.id, to.id],
+  );
+}
+
+function validTransportChoice(
+  choice?: TransportChoice,
 ): TransportChoice | undefined {
-  const choice = transportation?.[transportLegKey(from, to)];
   if (
     !choice ||
     !Object.hasOwn(transportProfiles, choice.mode) ||
@@ -59,6 +62,20 @@ export function transportChoiceFor(
   )
     return undefined;
   return choice;
+}
+
+export function transportChoiceFor(
+  transportation: Transportation | undefined,
+  from: Venue,
+  to: Venue,
+  dayNumber?: number,
+): TransportChoice | undefined {
+  const choice = validTransportChoice(
+    transportation?.[transportLegKey(from, to, dayNumber)],
+  );
+  if (choice || dayNumber === undefined) return choice;
+  // Saved trips from before calendar support used unscoped leg keys.
+  return validTransportChoice(transportation?.[transportLegKey(from, to)]);
 }
 
 function estimateModeMinutes(
@@ -84,6 +101,7 @@ export function estimateTransportMinutes(
 export function transportScheduleOptions(
   options: ScheduleOptions,
   transportation: Transportation | undefined,
+  dayNumber?: number,
 ): ScheduleOptions {
   if (!transportation) return options;
   const estimateTravel = options.estimateTravel ?? estimateWalkingTravel;
@@ -91,7 +109,7 @@ export function transportScheduleOptions(
     ...options,
     estimateTravel(from, to) {
       const walking = estimateTravel(from, to);
-      const choice = transportChoiceFor(transportation, from, to);
+      const choice = transportChoiceFor(transportation, from, to, dayNumber);
       if (!choice) return walking;
       // The shared estimate stores schedule minutes and walking distance.
       // The selected mode is stored with the itinerary's transport choices.
@@ -114,8 +132,14 @@ export function retainTransportation(
   for (const day of days) {
     for (const [index, stop] of day.stops.slice(1).entries()) {
       const from = day.stops[index].venue;
-      const choice = transportChoiceFor(transportation, from, stop.venue);
-      if (choice) retained[transportLegKey(from, stop.venue)] = choice;
+      const keys = [
+        transportLegKey(from, stop.venue),
+        transportLegKey(from, stop.venue, day.dayNumber),
+      ];
+      for (const key of keys) {
+        const choice = validTransportChoice(transportation[key]);
+        if (choice) retained[key] = choice;
+      }
     }
   }
   return Object.keys(retained).length ? retained : undefined;
@@ -229,6 +253,7 @@ export function recalculateTransportationDay(
     transportScheduleOptions(
       { ...options, hoursByVenue, manualAvailability },
       transportation,
+      day.dayNumber,
     ),
   );
   return withDayMetrics(day, stops);
@@ -282,14 +307,22 @@ export function recalculateEditedDay(
     throw new SchedulingError(
       'Lunch and dinner are protected. Remove an activity instead.',
     );
-  const allStops = [
-    ...trip.days
-      .filter((candidate) => candidate !== day)
-      .flatMap((day) => day.stops),
-    ...nextStops,
-  ];
-  if (new Set(allStops.map((stop) => stop.venueId)).size !== allStops.length)
-    throw new SchedulingError('A venue cannot appear twice in one trip.');
+  const permitsRevisits = trip.durationDays > 3;
+  const stopsToCheck = permitsRevisits
+    ? nextStops
+    : [
+        ...trip.days
+          .filter((candidate) => candidate !== day)
+          .flatMap((day) => day.stops),
+        ...nextStops,
+      ];
+  if (
+    new Set(stopsToCheck.map((stop) => stop.venueId)).size !==
+    stopsToCheck.length
+  )
+    throw new SchedulingError(
+      `A venue cannot appear twice in one ${permitsRevisits ? 'day' : 'trip'}.`,
+    );
   return recalculateDaySchedule(
     { ...day, stops: nextStops },
     undefined,

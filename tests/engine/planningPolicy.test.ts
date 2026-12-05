@@ -59,6 +59,31 @@ const localVenues: Venue[] = [
 ];
 
 describe('configurable Manhattan MVP fallback', () => {
+  it('fills seven days from the offline catalog with the default preferences', () => {
+    const offlineOptions = {
+      ...options,
+      hoursByVenue: catalog.planningHoursByVenue,
+    };
+    const trip = generateTrip(
+      catalog.venues,
+      7,
+      'Moderate',
+      ['History', 'Food'],
+      offlineOptions,
+    );
+
+    expect(trip.days.map((day) => day.dayNumber)).toEqual([
+      1, 2, 3, 4, 5, 6, 7,
+    ]);
+    for (const day of trip.days) {
+      expect(day.stops.filter((stop) => stop.isMealSlot)).toHaveLength(2);
+      expect(new Set(day.stops.map((stop) => stop.venueId)).size).toBe(
+        day.stops.length,
+      );
+      expect(validateSavedSchedule(day, offlineOptions)).toBe(true);
+    }
+  });
+
   it('generates the unchanged two-day default with all hard constraints and consistent metrics', () => {
     const trip = defaultTrip();
     expect(trip).toMatchObject({
