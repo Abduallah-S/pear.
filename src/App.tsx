@@ -30,7 +30,7 @@ import {
   type TransportChoice,
   type TripWithTransportation,
 } from './engine/recalculate';
-import { generateTrip } from './engine/scheduler';
+import { generateTrip, permitsVenueRevisits } from './engine/scheduler';
 import { ACTIVE_PLANNING_POLICY } from './engine/planningPolicy';
 import {
   validateSavedSchedule,
@@ -277,8 +277,10 @@ function App() {
     [activeDay, trip],
   );
 
+  const permitsRevisits =
+    trip && permitsVenueRevisits(trip.pacing, trip.durationDays);
   const existingStops =
-    trip && trip.durationDays <= 3
+    trip && !permitsRevisits
       ? trip.days.flatMap((day) => day.stops)
       : (activeSchedule?.stops ?? []);
 
@@ -592,7 +594,7 @@ function App() {
   const addVenue = (venue: Venue) => {
     if (!activeSchedule || !trip || !catalog) return false;
     if (existingStops.some((stop) => sameVenue(stop.venue, venue))) {
-      const scope = trip.durationDays > 3 ? 'day' : 'trip';
+      const scope = permitsRevisits ? 'day' : 'trip';
       setPlanningError(
         `${venue.name} is already in this ${scope}. Choose another venue.`,
       );

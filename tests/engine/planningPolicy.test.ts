@@ -16,7 +16,11 @@ import {
   validateSavedSchedule,
 } from '../../src/engine/scheduleConstraints';
 import { generateTrip } from '../../src/engine/scheduler';
-import type { Venue } from '../../src/types/trip';
+import {
+  TRIP_DURATIONS,
+  type Category,
+  type Venue,
+} from '../../src/types/trip';
 import { createStop, firstVenue } from './fixtures';
 
 const read = (name: string) =>
@@ -59,6 +63,76 @@ const localVenues: Venue[] = [
 ];
 
 describe('configurable Manhattan MVP fallback', () => {
+  it.each(TRIP_DURATIONS)(
+    'fills a %i-day Packed trip from the offline catalog',
+    (durationDays) => {
+      const interests: Category[] = [
+        'History',
+        'Art',
+        'Food',
+        'Nature',
+        'Architecture',
+        'Nightlife',
+      ];
+      const offlineOptions = {
+        ...options,
+        hoursByVenue: catalog.planningHoursByVenue,
+      };
+      const trip = generateTrip(
+        catalog.venues,
+        durationDays,
+        'Packed',
+        interests,
+        offlineOptions,
+      );
+
+      expect(trip.days).toHaveLength(durationDays);
+      if (durationDays <= 3) {
+        const ids = trip.days.flatMap((day) =>
+          day.stops.map((stop) => stop.venueId),
+        );
+        expect(new Set(ids).size).toBe(ids.length);
+      }
+      for (const day of trip.days) {
+        const activities = day.stops.filter((stop) => !stop.isMealSlot);
+        expect(activities).toHaveLength(4);
+        expect(
+          activities.every((stop) => interests.includes(stop.venue.category)),
+        ).toBe(true);
+        expect(day.stops.filter((stop) => stop.isMealSlot)).toHaveLength(2);
+        expect(new Set(day.stops.map((stop) => stop.venueId)).size).toBe(
+          day.stops.length,
+        );
+        expect(validateSavedSchedule(day, offlineOptions)).toBe(true);
+      }
+    },
+  );
+
+  it('keeps a seven-day Packed trip varied with only History and Food selected', () => {
+    const offlineOptions = {
+      ...options,
+      hoursByVenue: catalog.planningHoursByVenue,
+    };
+    const trip = generateTrip(
+      catalog.venues,
+      7,
+      'Packed',
+      ['History', 'Food'],
+      offlineOptions,
+    );
+    const ids = trip.days.flatMap((day) =>
+      day.stops.map((stop) => stop.venueId),
+    );
+
+    expect(trip.days).toHaveLength(7);
+    expect(new Set(ids).size).toBeGreaterThan(6);
+    for (const day of trip.days) {
+      expect(day.stops.filter((stop) => !stop.isMealSlot)).toHaveLength(4);
+      expect(day.stops.filter((stop) => stop.isMealSlot)).toHaveLength(2);
+      expect(validateSavedSchedule(day, offlineOptions)).toBe(true);
+    }
+  });
+
   it('fills seven days from the offline catalog with the default preferences', () => {
     const offlineOptions = {
       ...options,

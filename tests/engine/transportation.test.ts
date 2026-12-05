@@ -166,32 +166,40 @@ describe('transportation edits', () => {
     });
   });
 
-  it('allows separate-day revisits on longer trips and rejects repeats on the same day', () => {
-    const days = Array.from({ length: 7 }, (_, index) => createDay(index + 1));
-    const trip: TripWithTransportation = {
-      id: 'calendar-trip',
-      city: 'New York City',
-      durationDays: 7,
-      pacing: 'Relaxed',
-      selectedCategories: ['History'],
-      days,
-      createdAt: '2026-12-05T00:00:00Z',
-      lastUpdated: '2026-12-05T00:00:00Z',
-    };
-    const lastDay = days[6];
+  it.each([
+    [7, 'Relaxed'],
+    [2, 'Packed'],
+  ] as const)(
+    'allows separate-day revisits on %i-day %s trips',
+    (durationDays, pacing) => {
+      const days = Array.from({ length: durationDays }, (_, index) =>
+        createDay(index + 1),
+      );
+      const trip: TripWithTransportation = {
+        id: 'calendar-trip',
+        city: 'New York City',
+        durationDays,
+        pacing,
+        selectedCategories: ['History'],
+        days,
+        createdAt: '2026-12-05T00:00:00Z',
+        lastUpdated: '2026-12-05T00:00:00Z',
+      };
+      const lastDay = days[durationDays - 1];
 
-    expect(recalculateEditedDay(trip, 7, lastDay.stops, options)).toEqual(
-      lastDay,
-    );
-    expect(() =>
-      recalculateEditedDay(
-        trip,
-        7,
-        [...lastDay.stops, lastDay.stops[0]],
-        options,
-      ),
-    ).toThrow('one day');
-  });
+      expect(
+        recalculateEditedDay(trip, durationDays, lastDay.stops, options),
+      ).toEqual(lastDay);
+      expect(() =>
+        recalculateEditedDay(
+          trip,
+          durationDays,
+          [...lastDay.stops, lastDay.stops[0]],
+          options,
+        ),
+      ).toThrow('one day');
+    },
+  );
 
   it('preserves saved waiting time before the edited leg', () => {
     const day = createDay();

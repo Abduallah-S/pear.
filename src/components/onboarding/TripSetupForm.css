@@ -27,13 +27,39 @@ label {
   font-weight: 700;
 }
 
-input {
+input,
+.trip-date-trigger {
   width: 100%;
   padding: 12px 14px;
   border: 1px solid #dbe3da;
   border-radius: 10px;
   color: #53635a;
   background: #f5f7f3;
+}
+
+.trip-date-trigger {
+  display: flex;
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 44px;
+  font-size: 1rem;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-weight: 600;
+  text-align: left;
+}
+
+.trip-date-trigger:enabled {
+  cursor: pointer;
+}
+
+.trip-calendar-year {
+  min-width: 0;
+  padding: 4px 8px;
+  border-radius: 4px;
+  background: #fff;
 }
 
 .choice-row {

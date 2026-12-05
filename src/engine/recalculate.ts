@@ -9,6 +9,7 @@ import { calculateDayMetrics } from './metrics';
 import { validateGeography } from './geography';
 import { mealWalkingAttempts, STRICT_PLANNING_POLICY } from './planningPolicy';
 import { estimateWalkingTravel } from './travelTime';
+import { permitsVenueRevisits } from './scheduler';
 import {
   parseTime,
   scheduleOrderedStops,
@@ -307,7 +308,7 @@ export function recalculateEditedDay(
     throw new SchedulingError(
       'Lunch and dinner are protected. Remove an activity instead.',
     );
-  const permitsRevisits = trip.durationDays > 3;
+  const permitsRevisits = permitsVenueRevisits(trip.pacing, trip.durationDays);
   const stopsToCheck = permitsRevisits
     ? nextStops
     : [

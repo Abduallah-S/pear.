@@ -5,7 +5,12 @@ import {
   type PacingStyle,
   type TripDuration,
 } from '../../types/trip';
-import { tripDateAt, type TripDateRange } from '../../lib/storage/tripDates';
+import {
+  tripDateAt,
+  tripDateDuration,
+  type TripDateRange,
+} from '../../lib/storage/tripDates';
+import { TripDatePicker } from './TripDatePicker';
 import './TripSetupForm.css';
 
 interface TripSetupFormProps {
@@ -54,7 +59,10 @@ export function TripSetupForm({
   liveDisabledReason,
 }: TripSetupFormProps) {
   const hasDates = Boolean(tripDates.start || tripDates.end);
-  const maxEndDate = tripDateAt(tripDates.start, TRIP_DURATIONS.length - 1);
+  const changeStartDate = (start: string) => {
+    const end = tripDateDuration(start, tripDates.end) ? tripDates.end : '';
+    onDatesChange({ start, end });
+  };
   const toggleCategory = (category: Category) => {
     onCategoriesChange(
       selectedCategories.includes(category)
@@ -79,31 +87,23 @@ export function TripSetupForm({
           Trip dates (optional)
         </legend>
         <div className="grid min-w-0 gap-x-3 sm:grid-cols-2">
-          <label className="mt-2 min-w-0">
-            Start date
-            <input
-              className="mt-1 min-w-0"
-              type="date"
-              max="9999-12-31"
-              value={tripDates.start}
-              onChange={(event) =>
-                onDatesChange({ ...tripDates, start: event.target.value })
-              }
-            />
-          </label>
-          <label className="mt-2 min-w-0">
-            End date
-            <input
-              className="mt-1 min-w-0"
-              type="date"
-              min={tripDates.start || undefined}
-              max={maxEndDate || '9999-12-31'}
-              value={tripDates.end}
-              onChange={(event) =>
-                onDatesChange({ ...tripDates, end: event.target.value })
-              }
-            />
-          </label>
+          <TripDatePicker
+            label="Start date"
+            value={tripDates.start}
+            onChange={changeStartDate}
+          />
+          <TripDatePicker
+            key={tripDates.start}
+            label="End date"
+            value={tripDates.end}
+            range={{
+              start: tripDates.start,
+              end:
+                tripDateAt(tripDates.start, TRIP_DURATIONS.length - 1) ||
+                '9999-12-31',
+            }}
+            onChange={(end) => onDatesChange({ ...tripDates, end })}
+          />
         </div>
         {hasDates && (
           <button
@@ -120,7 +120,7 @@ export function TripSetupForm({
           <AlertCircle size={16} aria-hidden="true" />
           {tripDates.start && tripDates.end
             ? 'Choose an end date on or after the start date, with up to 7 days total.'
-            : 'Choose both a start date and an end date.'}
+            : 'Choose an end date to complete your trip dates.'}
         </p>
       )}
       {hasDates && !invalidDateRange && (
