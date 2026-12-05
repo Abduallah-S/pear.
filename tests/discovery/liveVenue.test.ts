@@ -74,6 +74,24 @@ it('prefers a matching curated record and keeps nearby distinct businesses separ
   }
 });
 
+it('keeps places with distinct Japanese names at the same address separate', () => {
+  const first = normalizeDiscoveredVenue(
+    {
+      ...place,
+      name: '桜カフェ',
+      address: '東京都中央区銀座1丁目',
+      lat: 35.67,
+      lng: 139.77,
+    },
+    'Food',
+    [],
+  );
+  if (!first) throw new Error('Missing venue fixture');
+  const second = { ...first, id: 'geoapify:other-cafe', name: '富士カフェ' };
+
+  expect(sameVenue(first, second)).toBe(false);
+});
+
 it('reconstructs unknown availability from a serialized shared venue snapshot', async () => {
   const venue = normalizeDiscoveredVenue(
     { ...place, address: undefined },

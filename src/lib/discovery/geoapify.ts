@@ -1,11 +1,12 @@
 import { calculateDistanceMiles } from '../../engine/haversine';
 import { GEOAPIFY_CATEGORIES, mapGeoapifyCategories } from './categories';
+import { DISCOVERY_LANGUAGE } from './language';
 import {
+  areaCenter,
+  geoapifyAreaFilter,
   isCoordinate,
-  isInNewYorkCity,
   isValidNearbyArea,
-  NYC_BOUNDARY_ATTRIBUTION,
-} from './nycBoundary';
+} from './nearbyArea';
 import type {
   DiscoveryPlace,
   NearbyArea,
@@ -14,16 +15,21 @@ import type {
   PlaceDiscovery,
   PlaceHoursResult,
   LocationResult,
+  LocationMetadata,
   LocationSuggestion,
 } from './types';
 
 const PAGE_SIZE = 20;
 const REQUEST_SPACING_MS = 334;
 const TIMEOUT_MS = 8_000;
+const PLACES_TIMEOUT_MS = 12_000;
 const COOLDOWN_MS = 60_000;
 export const DISCOVERY_ATTRIBUTION = [
   { label: 'Powered by Geoapify', url: 'https://www.geoapify.com/' },
-  NYC_BOUNDARY_ATTRIBUTION,
+  {
+    label: '© OpenStreetMap contributors',
+    url: 'https://www.openstreetmap.org/copyright',
+  },
 ];
 const aborted: NearbyResult = { kind: 'aborted' };
 
@@ -42,10 +48,53 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-function areaFilter(area: NearbyArea): string {
-  return area.kind === 'radius'
-    ? `circle:${area.center.lng},${area.center.lat},${area.radiusMeters}`
-    : `rect:${area.west},${area.south},${area.east},${area.north}`;
+function nonempty(value: unknown): string | undefined {
+  return typeof value === 'string' ? value.trim() || undefined : undefined;
+}
+
+function rawProperties(entry: Record<string, unknown>) {
+  const datasource = isRecord(entry.datasource) ? entry.datasource : undefined;
+  return datasource && isRecord(datasource.raw) ? datasource.raw : undefined;
+}
+
+function originalName(
+  entry: Record<string, unknown>,
+  englishName: string,
+): string | undefined {
+  const raw = rawProperties(entry);
+  const original =
+    nonempty(entry['name:local']) ??
+    nonempty(raw?.['name:local']) ??
+    nonempty(raw?.name) ??
+    nonempty(entry.name);
+  return original && original !== englishName ? original : undefined;
+}
+
+function locationMetadata(entry: Record<string, unknown>): LocationMetadata {
+  const city = nonempty(entry.city);
+  const region = nonempty(entry.state);
+  const country = nonempty(entry.country);
+  const countryCode = nonempty(entry.country_code)?.toUpperCase();
+  const reportedTimeZone = isRecord(entry.timezone)
+    ? nonempty(entry.timezone.name)
+    : undefined;
+  let timeZone: string | undefined;
+  if (reportedTimeZone && /^[A-Za-z]/.test(reportedTimeZone)) {
+    try {
+      timeZone = new Intl.DateTimeFormat('en', {
+        timeZone: reportedTimeZone,
+      }).resolvedOptions().timeZone;
+    } catch {
+      // The rest of the location is usable without a valid time zone.
+    }
+  }
+  return {
+    ...(city && { city }),
+    ...(region && { region }),
+    ...(country && { country }),
+    ...(countryCode && /^[A-Z]{2}$/.test(countryCode) && { countryCode }),
+    ...(timeZone && { timeZone }),
+  };
 }
 
 function areaContains(area: NearbyArea, lat: number, lng: number): boolean {
@@ -74,7 +123,7 @@ function parsePlaces(
     return { kind: 'invalid-response' };
 
   const places = new Map<string, DiscoveryPlace>();
-  for (const feature of payload.features) {
+  for (const feature of payload.features.slice(0, PAGE_SIZE)) {
     if (!isRecord(feature) || feature.type !== 'Feature') continue;
     const { geometry, properties } = feature;
     if (
@@ -88,12 +137,17 @@ function parsePlaces(
     if (
       typeof lat !== 'number' ||
       typeof lng !== 'number' ||
-      !isInNewYorkCity({ lat, lng }) ||
+      !isCoordinate(lat, lng) ||
       !areaContains(area, lat, lng)
     )
       continue;
 
-    const { place_id: placeId, name, formatted, categories: tags } = properties;
+    const {
+      place_id: placeId,
+      name,
+      formatted,
+      categories: tags,
+    } = properties;
     if (
       typeof placeId !== 'string' ||
       !placeId.trim() ||
@@ -107,9 +161,19 @@ function parsePlaces(
     );
     if (!categories.includes(category)) continue;
 
+    const raw = rawProperties(properties);
+    const englishName =
+      nonempty(properties['name:en']) ??
+      nonempty(raw?.['name:en']) ??
+      nonempty(name);
+    if (!englishName) continue;
+    const localName = originalName(properties, englishName);
+
     const id = `geoapify:${placeId.trim()}`;
     const existing = places.get(id);
+    const metadata = locationMetadata(properties);
     if (existing) {
+      Object.assign(existing, metadata);
       existing.categories = Array.from(
         new Set([...existing.categories, ...categories]),
       );
@@ -117,12 +181,14 @@ function parsePlaces(
     }
     places.set(id, {
       id,
-      name: name.trim(),
+      name: englishName,
+      ...(localName && { originalName: localName }),
       ...(typeof formatted === 'string' && formatted.trim()
         ? { address: formatted.trim() }
         : {}),
       lat,
       lng,
+      ...metadata,
       categories,
       source: { provider: 'geoapify', placeId: placeId.trim() },
     });
@@ -138,28 +204,43 @@ function parsePlaces(
 }
 
 function parseLocations(payload: unknown): LocationResult {
-  if (!isRecord(payload) || !Array.isArray(payload.results)) {
-    if (!Array.isArray(payload)) return { kind: 'unavailable' };
-  }
-  const entries: unknown[] = Array.isArray(payload)
+  const entries = Array.isArray(payload)
     ? payload
-    : (payload as { results: unknown[] }).results;
+    : isRecord(payload) && Array.isArray(payload.results)
+      ? payload.results
+      : undefined;
+  if (!entries) return { kind: 'unavailable' };
   const suggestions = new Map<string, LocationSuggestion>();
   for (const entry of entries) {
     if (!isRecord(entry)) continue;
-    const { place_id: id, formatted: label, lat, lon } = entry;
+    const { place_id, formatted, lat, lon } = entry;
+    const id = nonempty(place_id);
+    const label =
+      nonempty(entry['formatted:en']) ??
+      nonempty(rawProperties(entry)?.['formatted:en']) ??
+      nonempty(formatted);
     if (
-      typeof id !== 'string' ||
-      !id.trim() ||
-      typeof label !== 'string' ||
-      !label.trim() ||
+      !id ||
+      !label ||
       typeof lat !== 'number' ||
       typeof lon !== 'number' ||
-      !isCoordinate(lat, lon) ||
-      !isInNewYorkCity({ lat, lng: lon })
+      !isCoordinate(lat, lon)
     )
       continue;
-    suggestions.set(id, { id, label, lat, lng: lon });
+    const raw = rawProperties(entry);
+    const originalLabel =
+      nonempty(entry['formatted:local']) ??
+      nonempty(raw?.['formatted:local']) ??
+      nonempty(raw?.name) ??
+      nonempty(entry.name);
+    suggestions.set(id, {
+      id,
+      label,
+      ...(originalLabel && originalLabel !== label && { originalLabel }),
+      lat,
+      lng: lon,
+      ...locationMetadata(entry),
+    });
   }
   return { kind: 'results', suggestions: [...suggestions.values()] };
 }
@@ -234,6 +315,7 @@ export function createGeoapifyDiscovery({
     params: URLSearchParams,
     parse: (json: unknown) => T,
     signal: AbortSignal,
+    timeoutMs = TIMEOUT_MS,
   ): Promise<T | Exclude<LocationResult, { kind: 'results' }>> {
     const turn = queue.then(async () => {
       if (signal.aborted || retryAt > Date.now()) return;
@@ -248,7 +330,7 @@ export function createGeoapifyDiscovery({
     if (retryAt > Date.now()) return { kind: 'rate-limited', retryAt };
 
     const timeout = new AbortController();
-    const timer = setTimeout(() => timeout.abort(), TIMEOUT_MS);
+    const timer = setTimeout(() => timeout.abort(), timeoutMs);
     const cancelRequest = () => timeout.abort();
     signal.addEventListener('abort', cancelRequest, { once: true });
     const url = new URL(path, 'https://api.geoapify.com');
@@ -317,7 +399,7 @@ export function createGeoapifyDiscovery({
       if (!key) return Promise.resolve({ kind: 'missing-key' });
       return request(
         '/v2/place-details',
-        new URLSearchParams({ id }),
+        new URLSearchParams({ id, lang: DISCOVERY_LANGUAGE }),
         parsePlaceHours,
         signal ?? new AbortController().signal,
       );
@@ -328,12 +410,38 @@ export function createGeoapifyDiscovery({
         '/v1/geocode/autocomplete',
         new URLSearchParams({
           text,
-          filter: 'countrycode:us',
-          bias: 'proximity:-73.95,40.71',
           limit: '8',
           format: 'json',
+          lang: DISCOVERY_LANGUAGE,
         }),
         parseLocations,
+        signal ?? new AbortController().signal,
+      );
+    },
+    reverseLocation(point, signal) {
+      if (!key) return Promise.resolve({ kind: 'missing-key' });
+      if (!isCoordinate(point.lat, point.lng))
+        return Promise.resolve({ kind: 'unavailable' });
+      return request(
+        '/v1/geocode/reverse',
+        new URLSearchParams({
+          lat: String(point.lat),
+          lon: String(point.lng),
+          limit: '1',
+          format: 'json',
+          lang: DISCOVERY_LANGUAGE,
+        }),
+        (json) => {
+          const result = parseLocations(json);
+          if (result.kind !== 'results') return result;
+          return {
+            ...result,
+            suggestions: result.suggestions.filter(
+              (suggestion) =>
+                calculateDistanceMiles(point, suggestion) * 1609.344 <= 2000,
+            ),
+          };
+        },
         signal ?? new AbortController().signal,
       );
     },
@@ -351,24 +459,17 @@ export function createGeoapifyDiscovery({
         return { kind: 'invalid-query' };
       if (retryAt > Date.now()) return { kind: 'rate-limited', retryAt };
 
-      // Geoapify returned points for disjoint NYC and local shapes. Check the
-      // NYC boundary locally on every page and send only the search shape.
       const params = new URLSearchParams({
         categories:
           query.restaurantsOnly && category === 'Food'
             ? 'catering.restaurant'
             : GEOAPIFY_CATEGORIES[category].join(','),
-        filter: areaFilter(area),
+        filter: geoapifyAreaFilter(area),
         limit: String(PAGE_SIZE),
         offset: String(offset),
+        lang: DISCOVERY_LANGUAGE,
       });
-      const center =
-        area.kind === 'radius'
-          ? area.center
-          : {
-              lng: (area.west + area.east) / 2,
-              lat: (area.south + area.north) / 2,
-            };
+      const center = areaCenter(area);
       params.set('bias', `proximity:${center.lng},${center.lat}`);
 
       const queryKey = params.toString();
@@ -380,6 +481,7 @@ export function createGeoapifyDiscovery({
           params,
           (json) => parsePlaces(json, query),
           controller.signal,
+          PLACES_TIMEOUT_MS,
         ).finally(() => {
           if (pending.get(queryKey)?.controller === controller)
             pending.delete(queryKey);

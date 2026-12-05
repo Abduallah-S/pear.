@@ -21,6 +21,7 @@ export interface ScheduleOptions {
   estimateTravel?: TravelEstimator;
   policy?: PlanningPolicy;
   validationMode?: 'automatic' | 'manual';
+  optionalMeals?: boolean;
   manualAvailability?: Record<string, ManualVenueAvailability>;
 }
 export function formatTime(totalMinutes: number) {
@@ -125,7 +126,11 @@ export function scheduleOrderedStops(
             ? `${stop.venue.name}: protected lunch and dinner replacements must be Food venues.`
             : 'Invalid meal anchors.',
         );
-      const window = mealIndex++ === 0 ? [720, 840] : [1110, 1260];
+      const dinner = options.optionalMeals
+        ? stop.id.endsWith('-dinner')
+        : mealIndex === 1;
+      mealIndex++;
+      const window = dinner ? [1110, 1260] : [720, 840];
       earliest = Math.max(earliest, window[0]);
       latest = Math.min(latest, window[1]);
     }

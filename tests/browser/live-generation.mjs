@@ -14,14 +14,23 @@ try {
     const errors = [];
     page.on('pageerror', (error) => errors.push(error.name));
     let calls = 0;
+    let generationCalls = 0;
     let mode = 'quota';
     let release;
     const held = new Promise((resolve) => {
       release = resolve;
     });
+    await context.route('https://maps.geoapify.com/**', (route) =>
+      route.abort(),
+    );
     await context.route('https://api.geoapify.com/**', async (route) => {
       calls++;
       const url = new URL(route.request().url());
+      if (
+        url.pathname.endsWith('/place-details') ||
+        url.searchParams.get('filter')?.endsWith(',1800')
+      )
+        generationCalls++;
       if (mode === 'held') {
         await held;
         await route.fulfill({ status: 429 }).catch(() => {});
@@ -135,10 +144,10 @@ try {
       await page.getByRole('button', { name: '3 days', exact: true }).click();
       for (const name of ['History', 'Food', 'Nightlife', 'Relaxed'])
         await page.getByRole('button', { name, exact: true }).click();
-      const beforeGeneration = calls;
+      const beforeGeneration = generationCalls;
       await liveButton.click();
       await page.getByText(/Generated with live Manhattan venues/).waitFor();
-      assert.equal(calls - beforeGeneration, 14);
+      assert.equal(generationCalls - beforeGeneration, 14);
       const expanded = await save();
       const liveStops = expanded.days
         .flatMap((day) => day.stops)
@@ -161,6 +170,7 @@ try {
         () => navigator.serviceWorker.controller !== null,
       );
       await context.setOffline(true);
+      const beforeOfflineReload = calls;
       await page.reload();
       await page
         .getByRole('button', { name: new RegExp(`Day ${dayIndex + 1}`) })
@@ -188,7 +198,7 @@ try {
         .click();
       await card.getByRole('button', { name: 'Remove stop' }).click();
       await card.waitFor({ state: 'hidden' });
-      assert.equal(calls, beforeGeneration + 14);
+      assert.equal(calls, beforeOfflineReload);
       assert.equal(
         await page.evaluate(
           () => document.documentElement.scrollWidth <= innerWidth,

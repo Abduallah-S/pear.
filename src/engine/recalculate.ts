@@ -26,10 +26,21 @@ export function recalculateStops(
       validateGeography(result, context.policy);
     return result;
   }
-  if (meals.length !== 2)
+  if (!options.optionalMeals && meals.length !== 2)
     throw new SchedulingError('Both meal anchors are required.');
-  const lunch = meals.find((stop) => stop.id.endsWith('-lunch')) ?? meals[0];
-  const dinner = meals.find((stop) => stop.id.endsWith('-dinner')) ?? meals[1];
+  const lunch =
+    meals.find((stop) => stop.id.endsWith('-lunch')) ??
+    (options.optionalMeals ? undefined : meals[0]);
+  const dinner =
+    meals.find((stop) => stop.id.endsWith('-dinner')) ??
+    (options.optionalMeals ? undefined : meals[1]);
+  if (
+    options.optionalMeals &&
+    Number(Boolean(lunch)) + Number(Boolean(dinner)) !== meals.length
+  )
+    throw new SchedulingError(
+      'Assign at most one lunch and one dinner per day.',
+    );
   const activities = stops.filter((stop) => !stop.isMealSlot);
   const failures = new Set<string>();
   // Keep meals chronological and retain the requested primary activity order.
@@ -50,9 +61,9 @@ export function recalculateStops(
       ) {
         const ordered = [
           ...activities.slice(0, lunchIndex),
-          lunch,
+          ...(lunch ? [lunch] : []),
           ...activities.slice(lunchIndex, dinnerIndex),
-          dinner,
+          ...(dinner ? [dinner] : []),
           ...activities.slice(dinnerIndex),
         ];
         try {
@@ -96,7 +107,7 @@ export function recalculateDaySchedule(
 
 /** Validate a proposed edit completely before the caller commits any trip state. */
 export function recalculateEditedDay(
-  trip: TripState,
+  trip: Pick<TripState, 'days'>,
   dayNumber: number,
   nextStops: ScheduledStop[],
   options: ScheduleOptions = {},
@@ -111,7 +122,11 @@ export function recalculateEditedDay(
       'Regenerate this saved itinerary before editing so meals, opening hours and geography can be protected.',
     );
   const meals = day.stops.filter((stop) => stop.isMealSlot);
-  if (options.validationMode === 'manual' && meals.length !== 2)
+  if (
+    options.validationMode === 'manual' &&
+    !options.optionalMeals &&
+    meals.length !== 2
+  )
     throw new SchedulingError(
       'Regenerate this itinerary to restore its protected lunch and dinner before editing.',
     );

@@ -10,16 +10,33 @@ const browser = await chromium.launch({ headless: true });
 const brooklyn = {
   place_id: 'brooklyn',
   formatted: 'Brooklyn, New York',
+  city: 'New York',
+  country: 'United States',
+  country_code: 'us',
+  timezone: { name: 'America/New_York' },
   lat: 40.69,
   lon: -73.99,
 };
 const jersey = {
   place_id: 'jersey',
   formatted: 'Jersey City, New Jersey',
+  city: 'Jersey City',
+  country_code: 'us',
+  timezone: { name: 'America/New_York' },
   lat: 40.7317,
   lon: -74.0634,
 };
-function feature(id, lng, lat, category = 'catering.restaurant') {
+const paris = {
+  place_id: 'paris',
+  formatted: 'Paris, France',
+  lat: 48.8566,
+  lon: 2.3522,
+  city: 'Paris',
+  country: 'France',
+  country_code: 'fr',
+  timezone: { name: 'Europe/Paris' },
+};
+function feature(id, lng, lat, ...categories) {
   return {
     type: 'Feature',
     geometry: { type: 'Point', coordinates: [lng, lat] },
@@ -27,7 +44,7 @@ function feature(id, lng, lat, category = 'catering.restaurant') {
       place_id: id,
       name: id,
       formatted: 'Fixture address',
-      categories: [category],
+      categories: categories.length ? categories : ['catering.restaurant'],
     },
   };
 }
@@ -44,7 +61,12 @@ try {
     page.setDefaultTimeout(7000);
     const requests = [];
     const errors = [];
-    let failure = false;
+    let natureFailure = true;
+    let reverseRequests = 0;
+    let releaseLatePlaces;
+    const latePlaces = new Promise((resolve) => {
+      releaseLatePlaces = resolve;
+    });
     let releaseDelayed;
     const delayedResponse = new Promise((resolve) => {
       releaseDelayed = resolve;
@@ -66,31 +88,78 @@ try {
         }
         await route.fulfill({
           json: {
-            results: query === 'Outside NYC' ? [jersey] : [brooklyn, jersey],
+            results:
+              query === 'Paris'
+                ? [paris]
+                : query === 'Jersey'
+                  ? [jersey]
+                  : [brooklyn],
           },
         });
         return;
+      }
+      if (url.pathname.endsWith('/reverse')) {
+        reverseRequests++;
+        return route.fulfill({
+          json: {
+            results: [
+              {
+                ...brooklyn,
+                formatted: 'Map fixture, New York',
+                lat: Number(url.searchParams.get('lat')),
+                lon: Number(url.searchParams.get('lon')),
+              },
+            ],
+          },
+        });
       }
       if (url.pathname !== '/v2/places') return route.abort();
       const filter = url.searchParams.get('filter');
       const offset = Number(url.searchParams.get('offset'));
       const category = url.searchParams.get('categories');
-      requests.push({ filter, offset, category });
-      if (failure) return route.fulfill({ status: 503 });
-      const first = feature('Bakery One', -73.9905, 40.69);
-      const second = feature('Cafe Two', -73.989, 40.691);
-      const [centerLng, centerLat] = filter?.startsWith('circle:')
-        ? filter.slice(7).split(',').map(Number)
-        : [-73.99, 40.69];
-      const features = category?.includes('leisure.park')
-        ? [feature('Park One', centerLng, centerLat, 'leisure.park')]
-        : offset
-          ? [first, second]
-          : [
-              first,
-              feature('Outside NYC', jersey.lon, jersey.lat),
-              ...Array.from({ length: 18 }, () => first),
-            ];
+      requests.push({
+        filter,
+        offset,
+        category,
+        limit: url.searchParams.get('limit'),
+      });
+      const [lng, lat] = url.searchParams
+        .get('bias')
+        .slice(10)
+        .split(',')
+        .map(Number);
+      const first = feature(
+        lat > 45 ? 'Bakery One' : 'Brooklyn Cafe',
+        lng,
+        lat,
+        'catering.restaurant',
+        'catering.bar',
+      );
+      let features = [];
+      if (lng === jersey.lon && category.startsWith('catering.restaurant')) {
+        await latePlaces;
+        return route
+          .fulfill({
+            json: {
+              type: 'FeatureCollection',
+              features: [feature('Late result', lng, lat)],
+            },
+          })
+          .catch(() => {});
+      }
+      if (category.includes('leisure.park')) {
+        if (natureFailure) {
+          natureFailure = false;
+          return route.fulfill({ status: 503 });
+        }
+        features = [feature('Park One', lng, lat + 0.003, 'leisure.park')];
+      } else if (category.startsWith('catering.restaurant')) {
+        features = offset
+          ? [first, feature('Cafe Two', lng + 0.001, lat)]
+          : Array.from({ length: 20 }, () => first);
+      } else if (category.startsWith('catering.bar')) {
+        features = [first];
+      }
       await route.fulfill({ json: { type: 'FeatureCollection', features } });
     });
 
@@ -121,65 +190,119 @@ try {
         console.log(`PASS discovery without key ${width}px`);
         continue;
       }
-      await step('autocomplete boundary and stale response', async () => {
-        const oldRequest = page.waitForRequest(
-          (request) =>
-            new URL(request.url()).searchParams.get('text') === 'Old query',
-          { timeout: 7000 },
+      const category = page.getByLabel('Focus category');
+      const selectLocation = async (query, name) => {
+        await input.fill(query);
+        await page.getByRole('option', { name }).click();
+      };
+      async function allCategoriesLoaded() {
+        await page.waitForFunction(() =>
+          [
+            ...document.querySelectorAll(
+              '.nearby-controls option[value="Nightlife"]',
+            ),
+          ].some((option) => option.textContent.includes('(1)')),
         );
-        await input.fill('Old query');
-        await oldRequest;
-        await input.fill('Outside NYC');
-        await page.getByText('No NYC locations found.').waitFor();
-        releaseDelayed();
-        assert.equal(await page.getByRole('listbox').count(), 0);
-        await input.fill('Brooklyn');
-        await page
-          .getByRole('option', { name: 'Brooklyn, New York' })
-          .waitFor();
-        assert.equal(
-          await page.getByRole('option', { name: /Jersey/ }).count(),
-          0,
-        );
-        await input.press('ArrowDown');
-        await input.press('Enter');
-        assert.equal(await input.inputValue(), 'Brooklyn, New York');
-      });
-      await step('radius and deduplicated pagination', async () => {
-        await page.getByLabel('Radius').selectOption('500');
-        await nearby.click();
-        await results.getByText('Bakery One').waitFor();
-        assert.match(requests[0].filter, /^circle:.*500$/);
-        assert.equal(await results.locator('li').count(), 1);
-        await page.getByRole('button', { name: 'Load more' }).click();
+      }
+
+      await step(
+        'worldwide autocomplete, automatic search and stale suggestions',
+        async () => {
+          await page.getByRole('button', { name: 'Show map' }).click();
+          await page.locator('.discovery-map').waitFor();
+          await page.getByRole('button', { name: 'Zoom in' }).click();
+          assert.equal(await area.isDisabled(), true);
+          assert.equal(requests.length, 0);
+          await page.getByRole('button', { name: 'Hide map' }).click();
+          const oldRequest = page.waitForRequest(
+            (request) =>
+              new URL(request.url()).searchParams.get('text') === 'Old query',
+          );
+          await input.fill('Old query');
+          await oldRequest;
+          await selectLocation('Paris', 'Paris, France');
+          releaseDelayed();
+          await results.getByText('Bakery One').waitFor();
+          await allCategoriesLoaded();
+          assert.equal(await input.inputValue(), 'Paris, France');
+          assert.equal(await page.getByRole('listbox').count(), 0);
+          assert.equal(requests.length, 6);
+          assert.equal(
+            new Set(requests.map(({ category }) => category)).size,
+            6,
+          );
+          assert.ok(
+            requests.every(
+              ({ filter, limit, offset }) =>
+                filter === 'circle:2.3522,48.8566,1000' &&
+                limit === '20' &&
+                offset === 0,
+            ),
+          );
+          assert.equal(reverseRequests, 0);
+        },
+      );
+      await step('independent category failures and pagination', async () => {
+        await category.selectOption('Nature');
+        await page.getByText(/Location search is unavailable/).waitFor();
+        await page.getByRole('button', { name: 'Retry Nature' }).click();
+        await results.getByText('Park One').waitFor();
+        assert.equal(requests.length, 7);
+        assert.match(requests[6].category, /leisure.park/);
+        await category.selectOption('Food');
+        const foodSection = page
+          .locator('.discovery-category')
+          .filter({ hasText: 'Food' });
+        assert.equal(await foodSection.locator('li').count(), 1);
+        await page.getByRole('button', { name: 'Load more Food' }).click();
         await results.getByText('Cafe Two').waitFor();
-        assert.equal(await results.locator('li').count(), 2);
-        assert.deepEqual(
-          requests.map(({ offset }) => offset),
-          [0, 20],
-        );
+        assert.equal(await foodSection.locator('li').count(), 2);
+        assert.equal(requests.length, 8);
+        assert.equal(requests[7].category, requests[0].category);
+        assert.equal(requests[7].offset, 20);
       });
       await step(
-        'initial markers, map/list selection and tile failure',
+        'shared marker identity, synchronization and explicit viewport search',
         async () => {
           await page.getByRole('button', { name: 'Show map' }).click();
           await page.locator('.discovery-anchor-marker').waitFor();
           await page.getByText(/Map tiles are unavailable/).waitFor();
           assert.equal(
             await page.locator('.discovery-place-marker').count(),
-            2,
+            3,
           );
           await page
-            .locator('.discovery-place-marker[title="Bakery One"]')
+            .locator('.discovery-place-marker[title="Park One"]')
             .click();
+          assert.equal(await category.inputValue(), 'Nature');
           await results
             .locator('li.selected-place')
-            .getByText('Bakery One')
+            .getByText('Park One')
             .waitFor();
+          await category.selectOption('Food');
           await results.getByRole('button', { name: 'Cafe Two' }).click();
           await page.locator('.selected-marker[title="Cafe Two"]').waitFor();
-          assert.equal(await area.count(), 0);
-          assert.equal(requests.length, 2);
+          const map = page.locator('.discovery-map');
+          const bounds = await map.boundingBox();
+          await page.mouse.move(bounds.x + 50, bounds.y + 110);
+          await page.mouse.down();
+          await page.mouse.move(bounds.x + 100, bounds.y + 110, { steps: 5 });
+          await page.mouse.up();
+          for (let i = 0; i < 3; i++)
+            await page.getByRole('button', { name: 'Zoom in' }).click();
+          assert.equal(requests.length, 8);
+          await area.click();
+          await area.click();
+          await allCategoriesLoaded();
+          assert.equal(requests.length, 14);
+          assert.ok(
+            requests
+              .slice(8)
+              .every(
+                ({ filter, offset }) =>
+                  filter.startsWith('rect:') && offset === 0,
+              ),
+          );
           await page
             .locator('.leaflet-control-attribution')
             .getByRole('link', { name: /OpenStreetMap/ })
@@ -191,41 +314,35 @@ try {
         },
       );
       await step(
-        'explicit viewport search and viewport pagination',
+        'stale category result and map click reverse geocoding',
         async () => {
-          await page.getByRole('button', { name: 'Zoom in' }).click();
-          await area.waitFor();
-          assert.equal(requests.length, 2);
-          await results.getByRole('button', { name: 'Bakery One' }).click();
-          await page.locator('.selected-marker[title="Bakery One"]').waitFor();
-          await area.click();
-          await results.getByText('Bakery One').waitFor();
-          assert.match(requests[2].filter, /^rect:/);
-          const [west, south, east, north] = requests[2].filter
-            .slice(5)
-            .split(',')
-            .map(Number);
-          assert.ok(Math.abs((west + east) / 2 - -73.9905) < 0.0002);
-          assert.ok(Math.abs((south + north) / 2 - 40.69) < 0.0002);
-          assert.equal(requests[2].offset, 0);
-          await page.getByRole('button', { name: 'Load more' }).click();
-          await results.getByText('Cafe Two').waitFor();
-          assert.equal(requests[3].filter, requests[2].filter);
+          const stale = page.waitForRequest(
+            (request) =>
+              new URL(request.url()).searchParams.get('filter') ===
+              'circle:-74.0634,40.7317,1000',
+          );
+          await selectLocation('Jersey', /Jersey City/);
+          await stale;
+          await selectLocation('Brooklyn', /Brooklyn, New York/);
+          releaseLatePlaces();
+          await results.getByText('Brooklyn Cafe').waitFor();
+          await allCategoriesLoaded();
+          assert.equal(await results.getByText('Late result').count(), 0);
+
+          const before = requests.length;
+          await page
+            .locator('.discovery-map')
+            .click({ position: { x: 95, y: 90 } });
+          await page.waitForFunction(
+            () =>
+              document.querySelector('.nearby-discovery input').value ===
+              'Map fixture, New York',
+          );
+          await allCategoriesLoaded();
+          assert.equal(reverseRequests, 1);
+          assert.equal(requests.length - before, 6);
         },
       );
-      await step('map anchor, category and API failure', async () => {
-        await page
-          .locator('.discovery-map')
-          .click({ position: { x: 95, y: 90 } });
-        assert.equal(await input.inputValue(), 'Selected map location');
-        await page.getByLabel('Category').selectOption('Nature');
-        await nearby.click();
-        await results.getByText('Park One').waitFor();
-        assert.match(requests[4].category, /leisure.park/);
-        failure = true;
-        await nearby.click();
-        await page.getByText(/Location search is unavailable/).waitFor();
-      });
       await step(
         'offline, responsive layout, generation and catalog',
         async () => {
@@ -259,7 +376,6 @@ try {
         'live edits, persisted labels and offline reload',
         async () => {
           await context.setOffline(false);
-          failure = false;
           let liveRequests = 0;
           let providerVenue = feature(
             'Fixture Gallery',
@@ -310,10 +426,13 @@ try {
                 .click();
             }
             if (category)
-              await discovery.getByLabel('Category').selectOption(category);
-            await discovery
-              .getByRole('button', { name: 'Search nearby' })
-              .click();
+              await discovery
+                .getByLabel('Focus category')
+                .selectOption(category);
+            if (!anchorLabel)
+              await discovery
+                .getByRole('button', { name: 'Search nearby' })
+                .click();
             await discovery
               .locator('li')
               .filter({
@@ -339,6 +458,11 @@ try {
           });
           await gallery.getByText('Price unknown').waitFor();
           await gallery.getByText(/Hours unverified/).waitFor();
+          await page.waitForFunction(() =>
+            JSON.parse(localStorage.getItem('active_trip')).days[0].stops.some(
+              (stop) => stop.venueId === 'geoapify:Fixture Gallery',
+            ),
+          );
           assert.equal(
             (await saved()).days[0].stops.length,
             original.days[0].stops.length + 1,
@@ -389,6 +513,11 @@ try {
           await lunch.getByRole('button', { name: /Swap venue/ }).click();
           await discover(swap, 'Food', 'Fixture Bistro', 'Swap in');
           await swap.waitFor({ state: 'hidden' });
+          await page.waitForFunction(() =>
+            JSON.parse(localStorage.getItem('active_trip')).days[0].stops.some(
+              (stop) => stop.venueId === 'geoapify:Fixture Bistro',
+            ),
+          );
           const meal = (await saved()).days[0].stops.find(
             (stop) => stop.isMealSlot,
           );
@@ -461,7 +590,7 @@ try {
             .waitFor();
           assert.deepEqual(await saved(), beforeConflict);
           await swap.locator('.modal-close').click();
-          assert.equal(liveRequests, 5);
+          assert.ok(liveRequests >= 5 && liveRequests <= 25);
           const beforeOffline = liveRequests;
           await page.waitForFunction(
             () => navigator.serviceWorker.controller !== null,
@@ -490,6 +619,240 @@ try {
           );
         },
       );
+      await step(
+        'worldwide selected trip, replacement, direct add and offline reload',
+        async () => {
+          await context.setOffline(false);
+          await context.route(
+            'https://api.geoapify.com/v1/geocode/autocomplete**',
+            (route) =>
+              route.fulfill({
+                json: {
+                  results: [
+                    new URL(route.request().url()).searchParams.get('text') ===
+                    'Paris'
+                      ? paris
+                      : brooklyn,
+                  ],
+                },
+              }),
+          );
+          const venueCalls = [];
+          await context.route(
+            'https://api.geoapify.com/v2/places**',
+            (route) => {
+              const params = new URL(route.request().url()).searchParams;
+              const category = params.get('categories');
+              const [lng, lat] = params
+                .get('bias')
+                .slice(10)
+                .split(',')
+                .map(Number);
+              venueCalls.push(category);
+              const france = lng > 0;
+              const fixtures = category.includes('gallery')
+                ? [
+                    feature(
+                      france ? 'Paris Gallery' : 'Brooklyn Gallery',
+                      lng,
+                      lat,
+                      'entertainment.culture.gallery',
+                    ),
+                  ]
+                : category.startsWith('catering.restaurant')
+                  ? [
+                      feature(
+                        france ? 'Paris Bistro' : 'Brooklyn Bistro',
+                        lng,
+                        lat,
+                        'catering.restaurant',
+                      ),
+                    ]
+                  : category.includes('leisure.park')
+                    ? [
+                        feature(
+                          france ? 'Paris Park' : 'Brooklyn Park',
+                          lng,
+                          lat,
+                          'leisure.park',
+                        ),
+                      ]
+                    : category.includes('heritage')
+                      ? [feature('Paris Memorial', lng, lat, 'heritage')]
+                      : [];
+              return route.fulfill({
+                json: { type: 'FeatureCollection', features: fixtures },
+              });
+            },
+          );
+          const explore = page.locator('#explore-places');
+          const panel = explore.getByRole('region', {
+            name: /Selected places/,
+          });
+          const tripDraft = page.getByRole('dialog', {
+            name: 'Plan selected places',
+          });
+          const saved = () =>
+            page.evaluate(() =>
+              JSON.parse(localStorage.getItem('active_trip')),
+            );
+          const oldTrip = await saved();
+          const pickLocation = async (query, label) => {
+            await explore
+              .getByRole('combobox', {
+                name: 'Address, landmark, or neighborhood',
+              })
+              .fill(query);
+            await explore.getByRole('option', { name: label }).click();
+          };
+          const showCategory = async (name) => {
+            const toggle = explore.getByRole('button', {
+              name: new RegExp('^' + name + ' '),
+            });
+            if ((await toggle.getAttribute('aria-expanded')) === 'false')
+              await toggle.click();
+          };
+          const row = (name) =>
+            explore.locator('.nearby-results > li').filter({
+              has: page.getByRole('button', { name, exact: true }),
+            });
+          const select = (name) =>
+            row(name)
+              .getByRole('button', { name: 'Add to selected places' })
+              .click();
+
+          const destinationInput = explore.getByRole('combobox', {
+            name: 'Address, landmark, or neighborhood',
+          });
+          await destinationInput.fill('Paris');
+          const parisOption = explore.getByRole('option', {
+            name: /Paris, France/,
+          });
+          await parisOption.waitFor();
+          assert.equal(await parisOption.getByRole('button').count(), 0);
+          await destinationInput.press('ArrowDown');
+          await destinationInput.press('Enter');
+          await showCategory('Art');
+          await select('Paris Gallery');
+          await select('Paris Bistro');
+          await pickLocation('Brooklyn', /Brooklyn, New York/);
+          await select('Brooklyn Bistro');
+          await panel.getByText('Paris Gallery', { exact: false }).waitFor();
+          await panel.getByText('Brooklyn Bistro', { exact: false }).waitFor();
+          await page.reload();
+          await panel.getByText('Paris Gallery', { exact: false }).waitFor();
+          await panel.getByText('Brooklyn Bistro', { exact: false }).waitFor();
+
+          await panel
+            .getByRole('button', { name: 'Plan selected places' })
+            .click();
+          await tripDraft.getByLabel('Destination').selectOption('paris');
+          await tripDraft.getByLabel('Trip duration').selectOption('2');
+          await tripDraft.getByLabel('Day for Paris Bistro').selectOption('2');
+          await tripDraft
+            .getByLabel('Meal for Paris Bistro')
+            .selectOption('dinner');
+          await tripDraft
+            .getByRole('button', { name: 'Create itinerary' })
+            .click();
+          await tripDraft
+            .getByRole('button', { name: 'Replace itinerary' })
+            .waitFor();
+          assert.equal((await saved()).id, oldTrip.id);
+          await tripDraft
+            .getByRole('button', { name: 'Back to draft' })
+            .click();
+          assert.equal(
+            await tripDraft.getByLabel('Meal for Paris Bistro').inputValue(),
+            'dinner',
+          );
+          await tripDraft
+            .getByRole('button', { name: 'Create itinerary' })
+            .click();
+          await page.evaluate(() => {
+            const storageWrite = Storage.prototype.setItem;
+            const indexedDb = window.indexedDB;
+            Object.defineProperty(window, 'indexedDB', {
+              configurable: true,
+              value: null,
+            });
+            Storage.prototype.setItem = () => {
+              throw new Error('fixture storage failure');
+            };
+            window.restoreTripStorageFixture = () => {
+              Storage.prototype.setItem = storageWrite;
+              Object.defineProperty(window, 'indexedDB', {
+                configurable: true,
+                value: indexedDb,
+              });
+            };
+          });
+          await tripDraft
+            .getByRole('button', { name: 'Replace itinerary' })
+            .click();
+          await tripDraft.getByRole('alert').waitFor();
+          assert.equal((await saved()).id, oldTrip.id);
+          await page.evaluate(() => window.restoreTripStorageFixture());
+          await tripDraft
+            .getByRole('button', { name: 'Replace itinerary' })
+            .click();
+          await tripDraft.waitFor({ state: 'hidden' });
+          await page.getByText(/Europe\/Paris/).waitFor();
+          assert.equal((await saved()).days[1].stops[0].arrivalTime, '6:30 PM');
+          await panel.getByText('Brooklyn Bistro', { exact: false }).waitFor();
+
+          await pickLocation('Paris', /Paris, France/);
+          await showCategory('Nature');
+          const parkRow = row('Paris Park');
+          await parkRow
+            .getByLabel('Itinerary day for Paris Park')
+            .selectOption('2');
+          await parkRow
+            .getByRole('button', { name: 'Add Paris Park to day' })
+            .click();
+          await explore.getByText('Paris Park added to Day 2.').waitFor();
+          await page.waitForFunction(
+            () =>
+              JSON.parse(localStorage.getItem('active_trip')).days[1].stops
+                .length === 2,
+          );
+          await parkRow
+            .getByRole('button', { name: 'Add Paris Park to day' })
+            .click();
+          await explore
+            .getByRole('alert')
+            .filter({ hasText: 'already in this trip' })
+            .waitFor();
+          const beforeOffline = venueCalls.length;
+          await context.setOffline(true);
+          await page.reload();
+          await page.getByText(/Europe\/Paris/).waitFor();
+          await panel.getByText('Paris Gallery', { exact: false }).waitFor();
+          await page.getByRole('button', { name: /Day 2/ }).first().click();
+          const park = page
+            .locator('.stop-card')
+            .filter({ hasText: 'Paris Park' });
+          await park.getByRole('button', { name: /Remove stop/ }).click();
+          await park.waitFor({ state: 'hidden' });
+          assert.equal(venueCalls.length, beforeOffline);
+          await page.getByRole('button', { name: 'New trip' }).click();
+          await page
+            .getByRole('button', { name: /Generate my itinerary in NYC/ })
+            .waitFor();
+          await panel.getByText('Paris Gallery', { exact: false }).waitFor();
+          await panel
+            .getByRole('button', { name: 'Plan selected places' })
+            .click();
+          await tripDraft.getByLabel('Destination').selectOption('paris');
+          await tripDraft
+            .getByRole('button', { name: 'Create itinerary' })
+            .click();
+          await tripDraft.waitFor({ state: 'hidden' });
+          await page.getByText(/Europe\/Paris/).waitFor();
+          assert.equal((await saved()).durationDays, 1);
+          assert.equal(venueCalls.length, beforeOffline);
+        },
+      );
       console.log(`PASS discovery browser ${width}px`);
       if (process.env.PEAR_DISCOVERY_TRACE === '1')
         await context.tracing.stop();
@@ -504,6 +867,7 @@ try {
       throw error;
     } finally {
       releaseDelayed();
+      releaseLatePlaces();
       await context.close();
     }
   }

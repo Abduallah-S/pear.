@@ -1,8 +1,9 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { TripState } from '../../src/types/trip';
 import {
   ACTIVE_TRIP_KEY,
   clearTrip,
+  db,
   isIndexedDBSupported,
   LEGACY_STORAGE_KEY,
   loadTrip,
@@ -50,6 +51,11 @@ class MockLocalStorage {
 describe('dexieStorage adapter', () => {
   let mockStorage: MockLocalStorage;
 
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
   beforeEach(() => {
     mockStorage = new MockLocalStorage();
     vi.stubGlobal('window', {
@@ -69,8 +75,9 @@ describe('dexieStorage adapter', () => {
 
     expect(savedActive).not.toBeNull();
     expect(savedLegacy).not.toBeNull();
-    expect(JSON.parse(savedActive!)).toEqual(mockTrip);
+    expect(JSON.parse(savedActive!)).toMatchObject(mockTrip);
     expect(JSON.parse(savedLegacy!)).toEqual(mockTrip);
+    expect(await loadTrip()).toEqual(mockTrip);
   });
 
   it('loads a trip from fallback storage', async () => {
@@ -85,6 +92,43 @@ describe('dexieStorage adapter', () => {
 
     const loaded = await loadTrip();
     expect(loaded).toEqual(mockTrip);
+  });
+
+  it('loads the last successful save even when the trip timestamp ties and IndexedDB rejects the replacement', async () => {
+    vi.stubGlobal('window', {
+      localStorage: mockStorage,
+      indexedDB: { open() {} },
+    });
+    vi.spyOn(db.trips, 'get').mockResolvedValue({
+      id: ACTIVE_TRIP_KEY,
+      trip: mockTrip,
+      updatedAt: mockTrip.lastUpdated,
+    });
+    vi.spyOn(db.trips, 'put').mockRejectedValueOnce(new Error('Unavailable'));
+    const replacement = { ...mockTrip, id: 'replacement' };
+
+    await saveTrip(replacement);
+
+    expect(await loadTrip()).toEqual(replacement);
+  });
+
+  it('can save and load through IndexedDB when accessing localStorage throws', async () => {
+    vi.stubGlobal('window', {
+      get localStorage() {
+        throw new DOMException('Storage blocked', 'SecurityError');
+      },
+      indexedDB: { open() {} },
+    });
+    vi.spyOn(db.trips, 'put').mockResolvedValue(ACTIVE_TRIP_KEY);
+    vi.spyOn(db.trips, 'get').mockResolvedValue({
+      id: ACTIVE_TRIP_KEY,
+      trip: mockTrip,
+      updatedAt: mockTrip.lastUpdated,
+    });
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    await expect(saveTrip(mockTrip)).resolves.toBeUndefined();
+    await expect(loadTrip()).resolves.toEqual(mockTrip);
   });
 
   it('returns null when no saved trip exists', async () => {

@@ -111,7 +111,7 @@ export function TripSetupForm({
         disabled={!selectedCategories.length || liveLoading}
         onClick={onGenerate}
       >
-        Generate my itinerary <Sparkles size={18} />
+        Generate my itinerary in NYC <Sparkles size={18} />
       </button>
       <p className="hero-text" id="live-generation-hint">
         Live generation uses reported opening hours in Manhattan.

@@ -7,7 +7,7 @@ import { manualGeographyWarnings } from '../../engine/geography';
 import type { ManualVenueAvailability } from '../../lib/venueFilters';
 
 interface PlanningAdjustmentsProps {
-  trip: TripState;
+  trip: Pick<TripState, 'days' | 'pacing'>;
   availabilityByVenue?: Record<string, ManualVenueAvailability>;
 }
 

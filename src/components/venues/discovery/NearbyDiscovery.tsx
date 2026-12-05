@@ -5,7 +5,13 @@ import {
   DISCOVERY_ATTRIBUTION,
   geoapifyDiscovery,
 } from '../../../lib/discovery/geoapify';
-import { isInNewYorkCity } from '../../../lib/discovery/nycBoundary';
+import {
+  areaCenter,
+  geoapifyAreaFilter,
+  SEARCH_RADII,
+  viewportSearchArea,
+} from '../../../lib/discovery/nearbyArea';
+import { DISCOVERY_CATEGORIES, useNearbySearch } from './useNearbySearch';
 
 import type {
   Coordinates,
@@ -16,23 +22,32 @@ import type {
 } from '../../../lib/discovery/types';
 import type { ManualVenueAvailability } from '../../../lib/venueFilters';
 import { isLiveVenue } from '../../../lib/discovery/liveVenue';
+import { fitsDestination } from '../../../lib/discovery/selectedItinerary';
+import type { SelectedPlace } from '../../../lib/storage/selectedPlaces';
 import './NearbyDiscovery.css';
 
-const categories: Category[] = [
-  'Food',
-  'Art',
-  'History',
-  'Nature',
-  'Architecture',
-  'Nightlife',
-];
-const radii = [500, 1000, 2000] as const;
 const DiscoveryMap = lazy(() => import('./DiscoveryMap'));
 const discovery = geoapifyDiscovery;
 
 function distanceLabel(place: DiscoveryPlace, anchor: Coordinates) {
   const miles = calculateDistanceMiles(anchor, place);
   return miles < 0.1 ? 'less than 0.1 mi' : `about ${miles.toFixed(1)} mi`;
+}
+
+function suggestionLabel({
+  label,
+  city,
+  country,
+  countryCode,
+}: LocationSuggestion) {
+  const labelParts = label
+    .toLocaleLowerCase()
+    .split(',')
+    .map((part) => part.trim());
+  const additions = [city, country ?? countryCode].filter(
+    (part) => part && !labelParts.includes(part.toLocaleLowerCase()),
+  );
+  return [label, ...new Set(additions)].join(' · ');
 }
 
 function failureMessage(result: Exclude<NearbyResult, { kind: 'results' }>) {
@@ -57,11 +72,22 @@ interface NearbyDiscoveryProps {
   initialAnchor?: LocationSuggestion;
   onAnchorChange?: (anchor: LocationSuggestion | null) => void;
   foodOnly?: boolean;
+  selectedPlaces: readonly SelectedPlace[];
+  onTogglePlace: (
+    place: DiscoveryPlace,
+    destination: LocationSuggestion,
+  ) => void;
+  onRemovePlace: (id: string) => void;
+  onClearDestination: (destinationId: string) => void;
+  onPlanSelected?: () => void;
   action?: {
     label: string;
     resolve: (place: DiscoveryPlace, category: Category) => Venue | undefined;
     availability: (venue: Venue) => ManualVenueAvailability | undefined;
-    select: (venue: Venue) => boolean;
+    error?: string | null;
+    dayNumbers?: number[];
+    activeDay?: number;
+    select: (venue: Venue, day?: number) => boolean;
   };
 }
 
@@ -71,6 +97,11 @@ export function NearbyDiscovery({
   onAnchorChange,
   foodOnly,
   action,
+  selectedPlaces,
+  onTogglePlace,
+  onPlanSelected,
+  onRemovePlace,
+  onClearDestination,
 }: NearbyDiscoveryProps) {
   const id = useId();
   const titleId = `${id}-title`;
@@ -83,24 +114,29 @@ export function NearbyDiscovery({
   );
   const [activeSuggestion, setActiveSuggestion] = useState(0);
   const [category, setCategory] = useState<Category>('Food');
-  const [radius, setRadius] = useState<(typeof radii)[number]>(1000);
-  const [places, setPlaces] = useState<DiscoveryPlace[]>([]);
-  const [nextOffset, setNextOffset] = useState<number | null>(null);
-  const [searching, setSearching] = useState(false);
+  const [expandedCategories, setExpandedCategories] = useState<Set<Category>>(
+    new Set(['Food']),
+  );
+  const [radius, setRadius] = useState<number>(1000);
   const [message, setMessage] = useState('');
-  const [attribution, setAttribution] = useState<
-    { label: string; url: string }[]
-  >([]);
+  const [hasLocationAttribution, setHasLocationAttribution] = useState(false);
   const [showMap, setShowMap] = useState(false);
   const [visibleBounds, setVisibleBounds] = useState<Extract<
     NearbyArea,
     { kind: 'viewport' }
   > | null>(null);
-  const [searchedArea, setSearchedArea] = useState<NearbyArea | null>(null);
   const [selectedPlaceId, setSelectedPlaceId] = useState<string | null>(null);
+  const { results, clear, search, loadPage } = useNearbySearch(foodOnly);
+  const page = results?.pages[category];
+  const selectedIds = new Set(selectedPlaces.map(({ place }) => place.id));
+  const searchedArea = results?.area;
+  const viewportArea =
+    visibleBounds && viewportSearchArea(visibleBounds, radius);
+  const attribution =
+    hasLocationAttribution || results?.hasResults ? DISCOVERY_ATTRIBUTION : [];
 
   const autocompleteController = useRef<AbortController | null>(null);
-  const searchController = useRef<AbortController | null>(null);
+  const reverseController = useRef<AbortController | null>(null);
 
   useEffect(() => {
     if (offline || text.trim().length < 3 || anchor?.label === text) {
@@ -117,12 +153,12 @@ export function NearbyDiscovery({
       if (controller.signal.aborted) return;
       setSuggestions(result.kind === 'results' ? result.suggestions : []);
       if (result.kind === 'results' && result.suggestions.length)
-        setAttribution([...DISCOVERY_ATTRIBUTION]);
+        setHasLocationAttribution(true);
       setMessage(
         result.kind === 'results'
           ? result.suggestions.length
             ? ''
-            : 'No NYC locations found.'
+            : 'No locations found.'
           : result.kind === 'missing-key'
             ? 'Location search is not configured. The curated catalog is still available.'
             : result.kind === 'rate-limited'
@@ -138,94 +174,85 @@ export function NearbyDiscovery({
   }, [text, anchor, offline]);
 
   useEffect(() => {
-    function cancelWhenOffline() {
-      searchController.current?.abort();
-      setSearching(false);
-      setSuggestions([]);
-    }
-    window.addEventListener('offline', cancelWhenOffline);
+    const cancelReverse = () => reverseController.current?.abort();
+    window.addEventListener('offline', cancelReverse);
     return () => {
-      searchController.current?.abort();
-      window.removeEventListener('offline', cancelWhenOffline);
+      window.removeEventListener('offline', cancelReverse);
+      cancelReverse();
     };
   }, []);
 
-  function resetResults() {
-    searchController.current?.abort();
-    setSearching(false);
-    setPlaces([]);
-    setNextOffset(null);
-    setSelectedPlaceId(null);
-    setSearchedArea(null);
-    setMessage('');
-  }
-
-  async function search(area: NearbyArea, offset = 0) {
+  function startSearch(area: NearbyArea) {
     if (offline) return;
-    searchController.current?.abort();
-    const controller = new AbortController();
-    searchController.current = controller;
-    setSearching(true);
     setMessage('');
-    if (!offset) {
-      setPlaces([]);
-      setNextOffset(null);
-      setSelectedPlaceId(null);
-      setSearchedArea(area);
-    }
-    const result = await discovery.searchNearby(
-      { category, offset, area },
-      controller.signal,
-    );
-    if (controller.signal.aborted) return;
-    setSearching(false);
-    if (result.kind !== 'results') {
-      setMessage(failureMessage(result));
-      return;
-    }
-    setPlaces((current) => {
-      const byId = new Map(
-        (offset ? current : []).map((place) => [place.id, place]),
-      );
-      for (const place of result.places) {
-        const existing = byId.get(place.id);
-        byId.set(
-          place.id,
-          existing
-            ? {
-                ...existing,
-                categories: [
-                  ...new Set([...existing.categories, ...place.categories]),
-                ],
-              }
-            : place,
-        );
-      }
-      return [...byId.values()];
-    });
-    setNextOffset(result.nextOffset);
-    setAttribution([...result.attribution]);
-    if (!result.places.length && !offset)
-      setMessage(
-        'No places found here. Try another category or a larger radius.',
-      );
+    setSelectedPlaceId(null);
+    search(area);
   }
 
-  function choose(suggestion: LocationSuggestion) {
+  function searchAround(center: Coordinates, radiusMeters = radius) {
+    startSearch({ kind: 'radius', center, radiusMeters });
+  }
+
+  function choose(suggestion: LocationSuggestion, fromMap = false) {
     autocompleteController.current?.abort();
+    reverseController.current?.abort();
     setAnchor(suggestion);
     onAnchorChange?.(suggestion);
     setText(suggestion.label);
     setSuggestions([]);
-    resetResults();
     setVisibleBounds(null);
+    searchAround(suggestion);
+    if (
+      offline ||
+      (!fromMap &&
+        suggestion.city &&
+        suggestion.countryCode &&
+        suggestion.timeZone)
+    )
+      return;
+
+    const controller = new AbortController();
+    reverseController.current = controller;
+    void discovery
+      .reverseLocation(suggestion, controller.signal)
+      .then((result) => {
+        if (controller.signal.aborted || result.kind !== 'results') return;
+        const match = result.suggestions[0];
+        if (!match) return;
+        const updated = {
+          ...suggestion,
+          label: fromMap ? match.label : suggestion.label,
+          city: suggestion.city ?? match.city,
+          region: suggestion.region ?? match.region,
+          country: suggestion.country ?? match.country,
+          countryCode: suggestion.countryCode ?? match.countryCode,
+          timeZone: suggestion.timeZone ?? match.timeZone,
+        };
+        setAnchor(updated);
+        setText(updated.label);
+        setHasLocationAttribution(true);
+        onAnchorChange?.(updated);
+      });
+  }
+
+  function focusPlace(placeId: string) {
+    if (!page?.ids.includes(placeId)) {
+      const match = DISCOVERY_CATEGORIES.find((item) =>
+        results?.pages[item]?.ids.includes(placeId),
+      );
+      if (match) {
+        setCategory(match);
+        setExpandedCategories((current) => new Set(current).add(match));
+      }
+    }
+    setSelectedPlaceId(placeId);
   }
 
   return (
     <section className="nearby-discovery" aria-labelledby={titleId}>
       <div className="nearby-heading">
         <div>
-          <p className="eyebrow">EXPLORE NEW YORK CITY</p>
+          <p className="eyebrow">EXPLORE PLACES</p>
           <h2 id={titleId}>Find places nearby</h2>
         </div>
       </div>
@@ -246,11 +273,15 @@ export function NearbyDiscovery({
           }
           value={text}
           onChange={(event) => {
+            autocompleteController.current?.abort();
+            reverseController.current?.abort();
             setText(event.target.value);
             setAnchor(null);
             onAnchorChange?.(null);
             setSuggestions([]);
-            resetResults();
+            setMessage('');
+            setSelectedPlaceId(null);
+            clear();
           }}
           onKeyDown={(event) => {
             if (event.key === 'ArrowDown' && suggestions.length) {
@@ -273,7 +304,7 @@ export function NearbyDiscovery({
               setSuggestions([]);
             }
           }}
-          placeholder="Try Central Park or Brooklyn Heights"
+          placeholder="Try Paris or Sydney Opera House"
         />
         {suggestions.length > 0 && (
           <ul
@@ -282,18 +313,22 @@ export function NearbyDiscovery({
             role="listbox"
           >
             {suggestions.map((suggestion, index) => (
-              <li
-                key={suggestion.id}
-                id={`${suggestionsId}-${index}`}
-                role="option"
-                aria-selected={index === activeSuggestion}
-              >
+              <li key={suggestion.id} role="presentation">
                 <button
                   type="button"
+                  id={`${suggestionsId}-${index}`}
+                  role="option"
+                  aria-selected={index === activeSuggestion}
+                  tabIndex={-1}
                   onMouseDown={(event) => event.preventDefault()}
                   onClick={() => choose(suggestion)}
                 >
-                  {suggestion.label}
+                  <span>{suggestionLabel(suggestion)}</span>
+                  {suggestion.originalLabel && (
+                    <small className="place-original-name">
+                      {suggestion.originalLabel}
+                    </small>
+                  )}
                 </button>
               </li>
             ))}
@@ -302,17 +337,29 @@ export function NearbyDiscovery({
       </div>
       <div className="nearby-controls">
         <label>
-          Category
+          Focus category
           <select
+            aria-label="Focus category"
             value={category}
             onChange={(event) => {
-              setCategory(event.target.value as Category);
-              resetResults();
+              const next = event.target.value as Category;
+              setCategory(next);
+              setExpandedCategories((current) => new Set(current).add(next));
+              setSelectedPlaceId(null);
             }}
           >
-            {(foodOnly ? ['Food'] : categories).map((item) => (
-              <option key={item}>{item}</option>
-            ))}
+            {(foodOnly ? ['Food' as const] : DISCOVERY_CATEGORIES).map(
+              (item) => {
+                const state = results?.pages[item];
+                return (
+                  <option key={item} value={item}>
+                    {item}
+                    {state &&
+                      ` (${state.loading ? 'loading' : state.failure ? 'failed' : state.ids.length})`}
+                  </option>
+                );
+              },
+            )}
           </select>
         </label>
         <label>
@@ -320,11 +367,12 @@ export function NearbyDiscovery({
           <select
             value={radius}
             onChange={(event) => {
-              setRadius(Number(event.target.value) as (typeof radii)[number]);
-              resetResults();
+              const meters = Number(event.target.value);
+              setRadius(meters);
+              if (anchor) searchAround(anchor, meters);
             }}
           >
-            {radii.map((item) => (
+            {SEARCH_RADII.map((item) => (
               <option value={item} key={item}>
                 {item >= 1000 ? `${item / 1000} km` : `${item} m`}
               </option>
@@ -334,17 +382,10 @@ export function NearbyDiscovery({
         <button
           type="button"
           className="primary-button compact"
-          disabled={!anchor || searching || offline}
-          onClick={() =>
-            anchor &&
-            void search({
-              kind: 'radius',
-              center: anchor,
-              radiusMeters: radius,
-            })
-          }
+          disabled={!anchor || page?.loading || offline}
+          onClick={() => anchor && searchAround(anchor)}
         >
-          {searching ? 'Searching…' : 'Search nearby'}
+          Search nearby
         </button>
         <button
           type="button"
@@ -362,16 +403,10 @@ export function NearbyDiscovery({
           <Suspense fallback={<p role="status">Loading map…</p>}>
             <DiscoveryMap
               anchor={anchor}
-              places={places}
+              places={results ? [...results.places.values()] : []}
               selectedId={selectedPlaceId}
-              onSelectPlace={setSelectedPlaceId}
-              onSelectAnchor={(point) => {
-                if (!isInNewYorkCity(point)) {
-                  setMessage('Choose a location inside New York City.');
-                  return;
-                }
-                choose(point);
-              }}
+              onSelectPlace={focusPlace}
+              onSelectAnchor={(point) => choose(point, true)}
               onBoundsChange={(bounds, movedByUser) =>
                 setVisibleBounds((previous) =>
                   movedByUser || previous ? bounds : null,
@@ -382,14 +417,21 @@ export function NearbyDiscovery({
         </div>
       )}
       {showMap && visibleBounds && (
-        <button
-          type="button"
-          className="primary-button compact search-area"
-          disabled={searching || offline}
-          onClick={() => void search(visibleBounds)}
-        >
-          Search This Area
-        </button>
+        <>
+          <button
+            type="button"
+            className="primary-button compact search-area"
+            disabled={!viewportArea || offline}
+            onClick={() => viewportArea && startSearch(viewportArea)}
+          >
+            {viewportArea?.kind === 'radius'
+              ? 'Search near map center'
+              : 'Search This Area'}
+          </button>
+          {!viewportArea && (
+            <p className="nearby-message">Zoom in to search this area.</p>
+          )}
+        </>
       )}
       {offline && (
         <p role="status">
@@ -397,110 +439,349 @@ export function NearbyDiscovery({
           available.
         </p>
       )}
+      {action?.dayNumbers && action.error && (
+        <p className="nearby-message" role="alert">
+          {action.error}
+        </p>
+      )}
       {message && !offline && (
         <p className="nearby-message" role="status">
           {message}
         </p>
       )}
-      {searching && (
-        <p role="status" className="nearby-message">
-          Searching{' '}
-          {searchedArea?.kind === 'viewport'
-            ? 'this area'
-            : `around ${anchor?.label}`}
-          …
-        </p>
-      )}
-      {places.length > 0 && (
-        <ul className="nearby-results">
-          {places.map((place) => {
-            const venue = action?.resolve(place, category);
-            const availability = venue && action?.availability(venue);
-            return (
-              <li
-                key={place.id}
-                className={selectedPlaceId === place.id ? 'selected-place' : ''}
-                id={`place-${encodeURIComponent(place.id)}`}
-              >
-                <h3>
-                  {showMap ? (
-                    <button
-                      type="button"
-                      className="place-map-focus"
-                      aria-pressed={selectedPlaceId === place.id}
-                      onClick={() => setSelectedPlaceId(place.id)}
-                    >
-                      {place.name}
-                    </button>
-                  ) : (
-                    place.name
-                  )}
-                </h3>
-                {place.address && <p>{place.address}</p>}
-                <div className="nearby-meta">
-                  <span>{place.categories.join(' · ')}</span>
-                  <span>
-                    Approx.{' '}
-                    {distanceLabel(
-                      place,
-                      searchedArea?.kind === 'viewport'
-                        ? {
-                            lat: (searchedArea.south + searchedArea.north) / 2,
-                            lng: (searchedArea.west + searchedArea.east) / 2,
-                          }
-                        : (anchor ?? place),
-                    )}
-                  </span>
-                </div>
-                {action && venue && (
-                  <details>
-                    <summary>Visit information</summary>
-                    <p>
-                      {isLiveVenue(venue)
-                        ? `Hours unverified · Price unknown · Estimated visit ${venue.dwellTimeMinutes} min`
-                        : `Curated catalog match · ${venue.dwellTimeMinutes} min visit`}
-                    </p>
-                    {availability && !isLiveVenue(venue) && (
-                      <p>
-                        {availability.label}
-                        {availability.message && ` · ${availability.message}`}
-                      </p>
-                    )}
-                    <button
-                      type="button"
-                      disabled={
-                        availability?.status === 'closed' ||
-                        (foodOnly && venue.category !== 'Food')
-                      }
-                      className="ghost-button"
-                      onClick={() => {
-                        const applied = action.select(venue);
-                        setMessage(
-                          applied
-                            ? 'Venue added to your itinerary.'
-                            : 'This venue could not be scheduled. Your itinerary is unchanged.',
-                        );
-                      }}
-                    >
-                      {action.label} {place.name}
-                    </button>
-                  </details>
-                )}
-              </li>
+      <div
+        className="discovery-categories"
+        aria-label="Nearby places by category"
+      >
+        {(foodOnly ? ['Food' as const] : DISCOVERY_CATEGORIES).map(
+          (sectionCategory) => {
+            const section = results?.pages[sectionCategory];
+            const sectionPlaces = (section?.ids ?? []).flatMap(
+              (placeId) => results?.places.get(placeId) ?? [],
             );
-          })}
-        </ul>
-      )}
-      {nextOffset !== null && searchedArea && (
+            return (
+              <section className="discovery-category" key={sectionCategory}>
+                <h3>
+                  <button
+                    type="button"
+                    className="category-toggle"
+                    aria-expanded={expandedCategories.has(sectionCategory)}
+                    onClick={() =>
+                      setExpandedCategories((current) => {
+                        const next = new Set(current);
+                        if (next.has(sectionCategory))
+                          next.delete(sectionCategory);
+                        else next.add(sectionCategory);
+                        return next;
+                      })
+                    }
+                  >
+                    <span>{sectionCategory}</span>
+                    <span>
+                      {section?.loading
+                        ? 'Loading…'
+                        : section?.failure
+                          ? 'Retry needed'
+                          : sectionPlaces.length}
+                    </span>
+                  </button>
+                </h3>
+                {expandedCategories.has(sectionCategory) &&
+                  (section?.failure ? (
+                    <p role="status" className="nearby-message">
+                      {failureMessage(section.failure.result)}
+                      <button
+                        type="button"
+                        className="ghost-button"
+                        onClick={() =>
+                          loadPage(sectionCategory, section.failure!.offset)
+                        }
+                      >
+                        Retry {sectionCategory}
+                      </button>
+                    </p>
+                  ) : section?.loading ? (
+                    <p role="status" className="nearby-message">
+                      Searching for {sectionCategory.toLowerCase()} places…
+                    </p>
+                  ) : section && !sectionPlaces.length ? (
+                    <p role="status" className="nearby-message">
+                      No {sectionCategory.toLowerCase()} places found here.
+                    </p>
+                  ) : sectionPlaces.length > 0 ? (
+                    <>
+                      <ul className="nearby-results">
+                        {sectionPlaces.map((place) => {
+                          const selected = selectedIds.has(place.id);
+                          const venue = action?.resolve(place, sectionCategory);
+                          const availability =
+                            venue && action?.availability(venue);
+                          return (
+                            <li
+                              key={place.id}
+                              className={
+                                selectedPlaceId === place.id
+                                  ? 'selected-place'
+                                  : selected
+                                    ? 'is-saved-place'
+                                    : ''
+                              }
+                              id={`${id}-${sectionCategory}-${encodeURIComponent(place.id)}`}
+                            >
+                              <h4>
+                                <button
+                                  type="button"
+                                  className="place-map-focus"
+                                  aria-pressed={selectedPlaceId === place.id}
+                                  onClick={() => {
+                                    setCategory(sectionCategory);
+                                    setSelectedPlaceId(place.id);
+                                  }}
+                                >
+                                  {place.name}
+                                  {place.originalName && (
+                                    <small className="place-original-name">
+                                      {place.originalName}
+                                    </small>
+                                  )}
+                                </button>
+                              </h4>
+                              {place.address && <p>{place.address}</p>}
+                              <div className="nearby-meta">
+                                <span>{place.categories.join(' · ')}</span>
+                                <span>
+                                  Approx.{' '}
+                                  {distanceLabel(
+                                    place,
+                                    searchedArea
+                                      ? areaCenter(searchedArea)
+                                      : (anchor ?? place),
+                                  )}
+                                </span>
+                              </div>
+                              {searchedArea && (
+                                <button
+                                  type="button"
+                                  className={
+                                    selected
+                                      ? 'ghost-button selected-place-control'
+                                      : 'ghost-button'
+                                  }
+                                  aria-pressed={selected}
+                                  onClick={() => {
+                                    if (!searchedArea) return;
+                                    const center = areaCenter(searchedArea);
+                                    const localAnchor =
+                                      anchor &&
+                                      fitsDestination(anchor, place) &&
+                                      calculateDistanceMiles(anchor, center) <=
+                                        6
+                                        ? anchor
+                                        : null;
+                                    const label = [
+                                      place.city,
+                                      place.country ?? place.countryCode,
+                                    ]
+                                      .filter(Boolean)
+                                      .join(', ');
+                                    onTogglePlace(
+                                      place,
+                                      localAnchor ?? {
+                                        ...center,
+                                        id: label
+                                          ? `area:${label}:${place.region ?? ''}`
+                                          : geoapifyAreaFilter(searchedArea),
+                                        label:
+                                          label ||
+                                          `${center.lat.toFixed(4)}, ${center.lng.toFixed(4)}`,
+                                        city: place.city,
+                                        region: place.region,
+                                        country: place.country,
+                                        countryCode: place.countryCode,
+                                        timeZone: place.timeZone,
+                                      },
+                                    );
+                                  }}
+                                >
+                                  {selected
+                                    ? 'Remove from selected places'
+                                    : 'Add to selected places'}
+                                </button>
+                              )}
+                              {action?.dayNumbers && !venue && (
+                                <p>
+                                  This place is outside the active trip’s
+                                  destination area.
+                                </p>
+                              )}
+                              {action?.dayNumbers && venue && (
+                                <form
+                                  className="mt-2 flex flex-wrap gap-2"
+                                  onSubmit={(event) => {
+                                    event.preventDefault();
+                                    const day = Number(
+                                      new FormData(event.currentTarget).get(
+                                        'day',
+                                      ),
+                                    );
+                                    setMessage(
+                                      action.select(venue, day)
+                                        ? `${venue.name} added to Day ${day}.`
+                                        : '',
+                                    );
+                                  }}
+                                >
+                                  <select
+                                    key={action.activeDay}
+                                    name="day"
+                                    defaultValue={action.activeDay}
+                                    aria-label={`Itinerary day for ${place.name}`}
+                                  >
+                                    {action.dayNumbers.map((day) => (
+                                      <option value={day} key={day}>
+                                        Day {day}
+                                      </option>
+                                    ))}
+                                  </select>
+                                  <button
+                                    type="submit"
+                                    className="ghost-button"
+                                    aria-label={`Add ${place.name} to day`}
+                                    disabled={availability?.status === 'closed'}
+                                  >
+                                    Add to day
+                                  </button>
+                                </form>
+                              )}
+                              {action && !action.dayNumbers && venue && (
+                                <details>
+                                  <summary>Visit information</summary>
+                                  <p>
+                                    {isLiveVenue(venue)
+                                      ? `Hours unverified · Price unknown · Estimated visit ${venue.dwellTimeMinutes} min`
+                                      : `Curated catalog match · ${venue.dwellTimeMinutes} min visit`}
+                                  </p>
+                                  {availability && !isLiveVenue(venue) && (
+                                    <p>
+                                      {availability.label}
+                                      {availability.message &&
+                                        ` · ${availability.message}`}
+                                    </p>
+                                  )}
+                                  <button
+                                    type="button"
+                                    disabled={
+                                      availability?.status === 'closed' ||
+                                      (foodOnly && venue.category !== 'Food')
+                                    }
+                                    className="ghost-button"
+                                    onClick={() =>
+                                      setMessage(
+                                        action.select(venue)
+                                          ? 'Venue added to your itinerary.'
+                                          : 'This venue could not be scheduled. Your itinerary is unchanged.',
+                                      )
+                                    }
+                                  >
+                                    {action.label} {place.name}
+                                  </button>
+                                </details>
+                              )}
+                            </li>
+                          );
+                        })}
+                      </ul>
+                      {section?.nextOffset != null && (
+                        <button
+                          type="button"
+                          className="ghost-button nearby-more"
+                          disabled={section?.loading || offline}
+                          onClick={() =>
+                            section?.nextOffset != null &&
+                            loadPage(sectionCategory, section.nextOffset)
+                          }
+                        >
+                          Load more {sectionCategory}
+                        </button>
+                      )}
+                    </>
+                  ) : null)}
+              </section>
+            );
+          },
+        )}
+      </div>
+      <section className="selected-places" aria-labelledby={`${id}-selected`}>
+        <div className="selected-places-heading">
+          <h3 id={`${id}-selected`}>
+            Selected places <span>{selectedPlaces.length}</span>
+          </h3>
+          <p>Selections stay saved while you explore different destinations.</p>
+        </div>
+        {selectedPlaces.length === 0 ? (
+          <p>No places selected yet.</p>
+        ) : (
+          <div className="selected-destination-list">
+            {[
+              ...new Map(
+                selectedPlaces.map((item) => [
+                  item.destination.id,
+                  item.destination,
+                ]),
+              ).values(),
+            ].map((destination) => {
+              const group = selectedPlaces.filter(
+                (item) => item.destination.id === destination.id,
+              );
+              return (
+                <section key={destination.id} className="selected-destination">
+                  <div>
+                    <h4>{suggestionLabel(destination)}</h4>
+                    <button
+                      type="button"
+                      className="ghost-button"
+                      onClick={() => onClearDestination(destination.id)}
+                    >
+                      Clear destination
+                    </button>
+                  </div>
+                  <ul>
+                    {group.map(({ place }) => (
+                      <li key={place.id}>
+                        <span>
+                          {place.name}{' '}
+                          <small>{place.categories.join(', ')}</small>
+                        </span>
+                        <button
+                          type="button"
+                          className="ghost-button"
+                          aria-label={`Remove ${place.name}`}
+                          onClick={() => onRemovePlace(place.id)}
+                        >
+                          Remove
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              );
+            })}
+          </div>
+        )}
         <button
           type="button"
-          className="ghost-button nearby-more"
-          disabled={searching || offline}
-          onClick={() => void search(searchedArea, nextOffset)}
+          className="primary-button compact"
+          disabled={!selectedPlaces.length || !onPlanSelected}
+          onClick={onPlanSelected}
         >
-          Load more
+          Plan selected places
         </button>
-      )}
+        {!onPlanSelected && (
+          <p className="selected-places-note">
+            Leave the shared trip to plan your saved places.
+          </p>
+        )}
+      </section>
       {attribution.length > 0 && (
         <p className="nearby-attribution">
           {attribution.map((item, index) => (

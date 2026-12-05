@@ -1,11 +1,6 @@
 import { ArrowDown, ArrowUp, MapPin, RefreshCw, X } from 'lucide-react';
 import type { ReactNode, RefObject } from 'react';
-import type {
-  DaySchedule,
-  ScheduledStop,
-  TripState,
-  Venue,
-} from '../../types/trip';
+import type { DaySchedule, ScheduledStop, Venue } from '../../types/trip';
 import { TransitDivider } from './TransitDivider';
 import { VenueCatalog } from '../venues/VenueCatalog';
 import type { VenueCatalogHandle } from '../venues/VenueCatalog';
@@ -15,8 +10,10 @@ import { LiveVenueAttribution } from '../venues/discovery/LiveVenueAttribution';
 import { PlanningAdjustments } from '../summary/PlanningAdjustments';
 import './TimelinePlanner.css';
 
+import type { LocalItinerary } from '../../lib/discovery/selectedItinerary';
+
 interface TimelinePlannerProps {
-  trip: TripState;
+  trip: LocalItinerary;
   activeDay: number;
   activeSchedule: DaySchedule | undefined;
   onDayChange: (day: number) => void;
@@ -49,11 +46,15 @@ export function TimelinePlanner({
   availabilityByVenue,
 }: TimelinePlannerProps) {
   const mealLabel = (stop: ScheduledStop) =>
-    stop.timeBlock === 'Morning'
-      ? 'Breakfast'
-      : stop.timeBlock === 'Afternoon'
+    'destination' in trip
+      ? stop.id.endsWith('-lunch')
         ? 'Lunch'
-        : 'Dinner';
+        : 'Dinner'
+      : stop.timeBlock === 'Morning'
+        ? 'Breakfast'
+        : stop.timeBlock === 'Afternoon'
+          ? 'Lunch'
+          : 'Dinner';
 
   return (
     <main className="planner">
@@ -62,8 +63,9 @@ export function TimelinePlanner({
           <p className="eyebrow">YOUR ITINERARY · {trip.city.toUpperCase()}</p>
           <h1>A little more living.</h1>
           <p className="hero-text">
-            A {trip.pacing.toLowerCase()} {trip.durationDays}-day plan, tailored
-            to your interests.
+            {'destination' in trip
+              ? `${trip.durationDays}-day plan · ${trip.destination.timeZone ?? 'Destination local time (time zone unverified)'}`
+              : `A ${trip.pacing.toLowerCase()} ${trip.durationDays}-day plan, tailored to your interests.`}
           </p>
         </div>
         <VenueCatalog

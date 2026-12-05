@@ -55,6 +55,7 @@ function place(category: Category, index: number): DiscoveryPlace {
 function provider() {
   return {
     searchLocations: vi.fn<PlaceDiscovery['searchLocations']>(),
+    reverseLocation: vi.fn<PlaceDiscovery['reverseLocation']>(),
     searchNearby: vi.fn<PlaceDiscovery['searchNearby']>(
       async ({ category }) => ({
         kind: 'results',

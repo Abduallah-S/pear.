@@ -5,6 +5,14 @@ export interface Coordinates {
   lng: number;
 }
 
+export interface LocationMetadata {
+  city?: string;
+  region?: string;
+  country?: string;
+  countryCode?: string;
+  timeZone?: string;
+}
+
 export type NearbyArea =
   | { kind: 'radius'; center: Coordinates; radiusMeters: number }
   | {
@@ -22,9 +30,10 @@ export interface NearbyQuery {
   restaurantsOnly?: boolean;
 }
 
-export interface DiscoveryPlace extends Coordinates {
+export interface DiscoveryPlace extends Coordinates, LocationMetadata {
   id: string;
   name: string;
+  originalName?: string;
   address?: string;
   categories: Category[];
   source: { provider: 'geoapify'; placeId: string };
@@ -58,11 +67,16 @@ export interface PlaceDiscovery {
   searchNearby(query: NearbyQuery, signal?: AbortSignal): Promise<NearbyResult>;
   placeHours(id: string, signal?: AbortSignal): Promise<PlaceHoursResult>;
   searchLocations(text: string, signal?: AbortSignal): Promise<LocationResult>;
+  reverseLocation(
+    point: Coordinates,
+    signal?: AbortSignal,
+  ): Promise<LocationResult>;
 }
 
-export interface LocationSuggestion extends Coordinates {
+export interface LocationSuggestion extends Coordinates, LocationMetadata {
   id: string;
   label: string;
+  originalLabel?: string;
 }
 
 export type LocationResult =
