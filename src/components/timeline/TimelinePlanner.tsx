@@ -1,11 +1,12 @@
 import { ArrowDown, ArrowUp, MapPin, RefreshCw, X } from 'lucide-react';
 import type { ReactNode, RefObject } from 'react';
-import type {
-  DaySchedule,
-  ScheduledStop,
-  TripState,
-  Venue,
-} from '../../types/trip';
+import type { DaySchedule, ScheduledStop, Venue } from '../../types/trip';
+import {
+  transportChoiceFor,
+  transportLegKey,
+  type TransportChoice,
+  type TripWithTransportation,
+} from '../../engine/recalculate';
 import { TransitDivider } from './TransitDivider';
 import { VenueCatalog } from '../venues/VenueCatalog';
 import type { VenueCatalogHandle } from '../venues/VenueCatalog';
@@ -16,7 +17,7 @@ import { PlanningAdjustments } from '../summary/PlanningAdjustments';
 import './TimelinePlanner.css';
 
 interface TimelinePlannerProps {
-  trip: TripState;
+  trip: TripWithTransportation;
   activeDay: number;
   activeSchedule: DaySchedule | undefined;
   onDayChange: (day: number) => void;
@@ -24,6 +25,11 @@ interface TimelinePlannerProps {
   onMoveStop: (index: number, direction: -1 | 1) => void;
   onRemoveStop: (index: number) => void;
   onSwapStop: (index: number) => void;
+  onChangeTransport: (
+    from: ScheduledStop,
+    to: ScheduledStop,
+    choice: TransportChoice,
+  ) => string | undefined;
   venues: Venue[];
   visitedIds: string[];
   nearbyDiscovery?: ReactNode;
@@ -41,6 +47,7 @@ export function TimelinePlanner({
   onMoveStop,
   onRemoveStop,
   onSwapStop,
+  onChangeTransport,
   venues,
   visitedIds,
   onAddVenue,
@@ -54,6 +61,27 @@ export function TimelinePlanner({
       : stop.timeBlock === 'Afternoon'
         ? 'Lunch'
         : 'Dinner';
+
+  function renderTravelLeg(from: ScheduledStop | undefined, to: ScheduledStop) {
+    if (!from) return null;
+
+    const choice = transportChoiceFor(
+      trip.transportation,
+      from.venue,
+      to.venue,
+    );
+    const leg = transportLegKey(from.venue, to.venue);
+    return (
+      <TransitDivider
+        key={`${leg}:${choice?.mode ?? 'walk'}:${choice?.minutes ?? ''}`}
+        from={from}
+        to={to}
+        estimate={to.travelFromPrevious}
+        choice={choice}
+        onApply={(nextChoice) => onChangeTransport(from, to, nextChoice)}
+      />
+    );
+  }
 
   return (
     <main className="planner">
@@ -123,7 +151,7 @@ export function TimelinePlanner({
       <section className="timeline">
         {activeSchedule?.stops.map((stop, index) => (
           <div key={stop.id}>
-            <TransitDivider estimate={stop.travelFromPrevious} />
+            {renderTravelLeg(activeSchedule.stops[index - 1], stop)}
             <article className="stop-card">
               <div className="time-column">
                 <strong>{stop.arrivalTime}</strong>

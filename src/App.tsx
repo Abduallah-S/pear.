@@ -10,6 +10,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { AlertCircle, RotateCcw, WifiOff, X } from 'lucide-react';
 import type {
   Category,
+  DaySchedule,
   PacingStyle,
   ScheduledStop,
   TripState,
@@ -19,7 +20,15 @@ import {
   loadVenueCatalog,
   type VenueCatalog as LoadedVenueCatalog,
 } from './data/nycVenues';
-import { recalculateEditedDay } from './engine/recalculate';
+import {
+  recalculateEditedDay,
+  recalculateTransportationDay,
+  retainTransportation,
+  transportLegKey,
+  transportScheduleOptions,
+  type TransportChoice,
+  type TripWithTransportation,
+} from './engine/recalculate';
 import { generateTrip } from './engine/scheduler';
 import { ACTIVE_PLANNING_POLICY } from './engine/planningPolicy';
 import {
@@ -67,7 +76,9 @@ function planningMessage(action: 'generate' | 'edit') {
 }
 
 function App() {
-  const [localTrip, setLocalTrip] = useState<TripState | null>(null);
+  const [localTrip, setLocalTrip] = useState<TripWithTransportation | null>(
+    null,
+  );
   const [isInitializing, setIsInitializing] = useState(true);
   const [storageError, setStorageError] = useState<string | null>(null);
   const [catalog, setCatalog] = useState<LoadedVenueCatalog | null>(null);
@@ -96,7 +107,9 @@ function App() {
   const [shareError, setShareError] = useState<string | null>(null);
   const shared = useSharedTrip(offline);
   const hasEditLink = shared.linkId !== null;
-  const trip = hasEditLink ? (shared.snapshot?.trip ?? null) : localTrip;
+  const trip: TripWithTransportation | null = hasEditLink
+    ? (shared.snapshot?.trip ?? null)
+    : localTrip;
   const selectedStop = selectedStopId
     ? trip?.days
         .flatMap((day) => day.stops)
@@ -417,59 +430,113 @@ function App() {
     setPlanningNotice('');
   };
 
-  const updateStops = (nextStops: ScheduledStop[]) => {
-    if (!trip || !activeSchedule) return false;
-    if (hasEditLink && offline) {
-      setPlanningError('Reconnect to the internet to edit this shared trip.');
-      return false;
-    }
-    if (!catalog) {
-      setPlanningError('Load the venue catalog before editing.');
-      return false;
-    }
+  const editDay = (
+    recalculate: (
+      trip: TripWithTransportation,
+      day: DaySchedule,
+    ) => {
+      day: DaySchedule;
+      transportation: TripWithTransportation['transportation'];
+    },
+    failureMessage: string,
+  ): string | undefined => {
+    if (!trip || !activeSchedule) return failureMessage;
+    if (hasEditLink && offline)
+      return 'Reconnect to the internet to edit this shared trip.';
+    if (!catalog) return 'Load the venue catalog before editing.';
     try {
-      const recalculatedDay = recalculateEditedDay(
+      const { day: recalculatedDay, transportation } = recalculate(
         trip,
-        activeSchedule.dayNumber,
-        nextStops,
-        {
-          ...manualOptions,
-          manualAvailability: {
-            ...manualAvailability,
-            ...Object.fromEntries(
-              nextStops
-                .filter((stop) => isLiveVenue(stop.venue))
-                .map((stop) => [
-                  stop.venueId,
-                  getManualVenueAvailability(stop.venue),
-                ]),
-            ),
-          },
-        },
+        activeSchedule,
       );
       const days = trip.days.map((day) =>
         day.dayNumber === activeSchedule.dayNumber ? recalculatedDay : day,
       );
-      const nextTrip = { ...trip, days, lastUpdated: new Date().toISOString() };
+      const nextTrip: TripWithTransportation = {
+        ...trip,
+        days,
+        transportation: retainTransportation(days, transportation),
+        lastUpdated: new Date().toISOString(),
+      };
       if (hasEditLink) {
-        if (!shared.commit(nextTrip)) {
-          setPlanningError(
-            'Wait for the current shared edit to finish saving.',
-          );
-          return false;
-        }
+        if (!shared.commit(nextTrip))
+          return 'Wait for the current shared edit to finish saving.';
       } else {
         setLocalTrip(nextTrip);
         setPlanningNotice('Your itinerary has been updated.');
       }
       setPlanningError(null);
       setSelectedStopId(null);
-      return true;
     } catch (error) {
       console.error('Pear could not apply the schedule change.', error);
-      setPlanningError(planningMessage('edit'));
-      return false;
+      return failureMessage;
     }
+  };
+
+  const updateStops = (nextStops: ScheduledStop[]) => {
+    const error = editDay(
+      (trip, day) => ({
+        day: recalculateEditedDay(
+          trip,
+          day.dayNumber,
+          nextStops,
+          transportScheduleOptions(
+            {
+              ...manualOptions,
+              manualAvailability: {
+                ...manualAvailability,
+                ...Object.fromEntries(
+                  nextStops
+                    .filter((stop) => isLiveVenue(stop.venue))
+                    .map((stop) => [
+                      stop.venueId,
+                      getManualVenueAvailability(stop.venue),
+                    ]),
+                ),
+              },
+            },
+            trip.transportation,
+          ),
+        ),
+        transportation: trip.transportation,
+      }),
+      planningMessage('edit'),
+    );
+    if (error) setPlanningError(error);
+    return !error;
+  };
+
+  const changeTransport = (
+    from: ScheduledStop,
+    to: ScheduledStop,
+    choice: TransportChoice,
+  ) => {
+    const index = activeSchedule?.stops.findIndex((stop) => stop === from);
+    if (
+      index === undefined ||
+      index < 0 ||
+      activeSchedule?.stops[index + 1] !== to
+    )
+      return 'These stops have changed. Choose a current route.';
+
+    return editDay((trip, day) => {
+      const key = transportLegKey(from.venue, to.venue);
+      const transportation = { ...trip.transportation };
+      if (choice.mode === 'walk' && choice.minutes === undefined) {
+        delete transportation[key];
+      } else {
+        transportation[key] = choice;
+      }
+      return {
+        day: recalculateTransportationDay(
+          day,
+          transportation,
+          manualOptions,
+          index + 1,
+        ),
+        transportation,
+      };
+    }, 'That travel time does not fit the itinerary. Try a shorter time to keep visits and meals within their hours.');
   };
 
   const moveStop = (index: number, direction: -1 | 1) => {
@@ -637,7 +704,13 @@ function App() {
       )}
       {trip &&
         catalog &&
-        trip.days.some((day) => !validateSavedSchedule(day, manualOptions)) && (
+        trip.days.some(
+          (day) =>
+            !validateSavedSchedule(
+              day,
+              transportScheduleOptions(manualOptions, trip.transportation),
+            ),
+        ) && (
           <div className="error-banner" role="status">
             This saved itinerary needs attention. Your stops are preserved; edit
             a stop or start a new trip to refresh the schedule.
@@ -823,6 +896,7 @@ function App() {
           onSelectStop={(stop) => setSelectedStopId(stop.id)}
           onMoveStop={moveStop}
           onRemoveStop={removeStop}
+          onChangeTransport={changeTransport}
           onSwapStop={(index) => {
             setPlanningError(null);
             setSwappingStopId(activeSchedule?.stops[index]?.id ?? null);
