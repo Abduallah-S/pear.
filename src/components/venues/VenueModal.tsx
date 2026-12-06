@@ -1,3 +1,5 @@
+import { hasReportedHours, isLiveVenue } from '../../lib/discovery/liveVenue';
+import { LiveVenueAttribution } from './discovery/LiveVenueAttribution';
 import { MapPin, X } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
@@ -36,7 +38,9 @@ function formatVisitDuration(minutes: number) {
 
 function formatHours(open: number, close: number) {
   const closingLabel =
-    close % 1440 === 0 && close > open ? 'midnight' : formatVenueHour(close / 60);
+    close % 1440 === 0 && close > open
+      ? 'midnight'
+      : formatVenueHour(close / 60);
   return `${formatVenueHour(open / 60)}–${closingLabel}`;
 }
 
@@ -108,13 +112,18 @@ export function VenueModal({ stop, onClose, availability }: VenueModalProps) {
       <h2 id="venue-title">{stop.venue.name}</h2>
       <p className="venue-description">{stop.venue.description}</p>
       <div className="hours-block">
-        <strong className="block">Hours</strong>
+        <strong className="block">
+          {hasReportedHours(stop.venue) ? 'Provider-reported hours' : 'Hours'}
+        </strong>
         <p>
-          {availability?.status === 'published'
+          {availability?.status === 'published' ||
+          availability?.status === 'reported'
             ? availability.intervals
                 .map(([open, close]) => formatHours(open, close))
                 .join(', ')
-            : 'Hours unavailable'}
+            : isLiveVenue(stop.venue)
+              ? 'Hours unverified'
+              : 'Hours unavailable'}
         </p>
         {availability?.status === 'published' && (
           <p
@@ -131,9 +140,16 @@ export function VenueModal({ stop, onClose, availability }: VenueModalProps) {
         )}
       </div>
       <div className="modal-meta">
-        <span>{formatVisitDuration(stop.venue.dwellTimeMinutes)} visit</span>
-        <span>{stop.venue.costTier}</span>
+        <span>
+          {isLiveVenue(stop.venue) ? 'Estimated visit ' : ''}
+          {formatVisitDuration(stop.venue.dwellTimeMinutes)}
+          {isLiveVenue(stop.venue) ? '' : ' visit'}
+        </span>
+        <span>
+          {isLiveVenue(stop.venue) ? 'Price unknown' : stop.venue.costTier}
+        </span>
       </div>
+      {isLiveVenue(stop.venue) && <LiveVenueAttribution />}
       <a
         className="primary-button map-link"
         href={getVenueMapUrl(stop.venue)}

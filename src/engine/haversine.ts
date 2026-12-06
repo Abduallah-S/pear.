@@ -6,7 +6,10 @@ function toRadians(degrees: number) {
   return (degrees * Math.PI) / 180;
 }
 
-export function calculateDistanceMiles(first: Venue, second: Venue) {
+export function calculateDistanceMiles(
+  first: Pick<Venue, 'lat' | 'lng'>,
+  second: Pick<Venue, 'lat' | 'lng'>,
+) {
   const latitudeDelta = toRadians(second.lat - first.lat);
   const longitudeDelta = toRadians(second.lng - first.lng);
   const firstLatitude = toRadians(first.lat);

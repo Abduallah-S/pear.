@@ -11,8 +11,8 @@
 ## 1. System Architecture & Constraints
 
 - **100% Client-Side Execution:** Pear is a local-first Single-Page Application. There is NO backend server, NO microservice, and NO cloud database. Do not scaffold Express/Node backends, Python scripts, or server-side functions.
-- **Offline Durability by Default:** All itineraries, user preferences, and state must persist locally in browser storage (IndexedDB via Dexie.js, with `localStorage` fallback). The app must be fully functional offline.
-- **No External Paid/Live Places APIs:** All Point-of-Interest (POI) data is served from curated local seed datasets in `public/data/` (e.g., `public/data/nyc_venues.json`). Do not add API calls or API keys to Google Maps, Yelp, or TripAdvisor.
+- **Offline Durability by Default:** All itineraries, user preferences, and state must persist locally in browser storage (IndexedDB via Dexie.js, with `localStorage` fallback). The curated planner, saved local itineraries, and manual editing must work offline. Optional Geoapify discovery and live generation use the network.
+- **POI providers:** The curated catalog lives in `public/data/`. The approved live POI exception is optional Geoapify Free through `src/lib/discovery/`. Keep provider calls outside the scheduler and preserve the curated offline path. Do not add other live POI APIs or paid services.
 
 ---
 

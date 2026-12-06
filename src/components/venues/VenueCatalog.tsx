@@ -5,6 +5,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import type { ReactNode } from 'react';
 import type { Category, Venue } from '../../types/trip';
 import {
   filterVenuesByCategory,
@@ -16,7 +17,7 @@ import './VenueCatalog.css';
 
 interface VenueCatalogProps {
   venues: Venue[];
-  selectedCategories: Category[];
+  nearbyDiscovery?: ReactNode;
   visitedIds: string[];
   dayNumber: number;
   onAdd: (venue: Venue) => boolean;
@@ -46,7 +47,7 @@ export const VenueCatalog = forwardRef<VenueCatalogHandle, VenueCatalogProps>(
   function VenueCatalog(
     {
       venues,
-      selectedCategories,
+      nearbyDiscovery,
       visitedIds,
       dayNumber,
       onAdd,
@@ -55,6 +56,7 @@ export const VenueCatalog = forwardRef<VenueCatalogHandle, VenueCatalogProps>(
     ref,
   ) {
     const dialog = useRef<HTMLDialogElement>(null);
+    const [dialogOpen, setDialogOpen] = useState(false);
     const [category, setCategory] = useState<Category | ''>('');
     const [message, setMessage] = useState<{
       text: string;
@@ -75,6 +77,7 @@ export const VenueCatalog = forwardRef<VenueCatalogHandle, VenueCatalogProps>(
       open: () => {
         setMessage(null);
         dialog.current?.showModal();
+        setDialogOpen(true);
       },
     }));
 
@@ -85,6 +88,7 @@ export const VenueCatalog = forwardRef<VenueCatalogHandle, VenueCatalogProps>(
           onClick={() => {
             setMessage(null);
             dialog.current?.showModal();
+            setDialogOpen(true);
           }}
         >
           Add a stop
@@ -93,6 +97,7 @@ export const VenueCatalog = forwardRef<VenueCatalogHandle, VenueCatalogProps>(
           ref={dialog}
           className="fixed inset-y-0 left-auto right-0 m-0 h-dvh max-h-dvh w-full max-w-md overflow-y-auto border-0 bg-white p-6 text-slate-900 shadow-xl backdrop:bg-black/40"
           aria-labelledby="catalog-title"
+          onClose={() => setDialogOpen(false)}
           onCancel={() => dialog.current?.close()}
           onClick={(event) => {
             if (event.target === event.currentTarget) {
@@ -113,9 +118,14 @@ export const VenueCatalog = forwardRef<VenueCatalogHandle, VenueCatalogProps>(
           </div>
           <p className="catalog-instructions">
             New stops are added to the end of the day. Meal times stay
-            protected. You can browse every category, but only add venues
-            matching your trip interests: {selectedCategories.join(', ')}.
+            protected. Choose any category for manual edits.
           </p>
+          {dialogOpen && nearbyDiscovery && (
+            <details>
+              <summary>Find places nearby</summary>
+              {nearbyDiscovery}
+            </details>
+          )}
           <label className="block" htmlFor="venue-category">
             Category
           </label>
@@ -233,13 +243,6 @@ export const VenueCatalog = forwardRef<VenueCatalogHandle, VenueCatalogProps>(
                     availabilityByVenue?.[venue.id]?.status === 'closed'
                   }
                   onClick={() => {
-                    if (!selectedCategories.includes(venue.category)) {
-                      setMessage({
-                        success: false,
-                        text: `Could not add ${venue.name}. ${venue.category} is outside your selected trip interests (${selectedCategories.join(', ')}). Choose a venue matching your interests.`,
-                      });
-                      return;
-                    }
                     const success = onAdd(venue);
                     setMessage({
                       success,

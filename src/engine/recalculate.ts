@@ -1,14 +1,125 @@
-import type { DaySchedule, ScheduledStop, TripState } from '../types/trip';
+import type {
+  DaySchedule,
+  ScheduledStop,
+  TravelEstimate,
+  TripState,
+  Venue,
+} from '../types/trip';
 import { calculateDayMetrics } from './metrics';
 import { validateGeography } from './geography';
 import { mealWalkingAttempts, STRICT_PLANNING_POLICY } from './planningPolicy';
+import { estimateWalkingTravel } from './travelTime';
 import {
+  parseTime,
   scheduleOrderedStops,
   SchedulingError,
   validateSavedSchedule,
+  venueIntervals,
+  type OpeningInterval,
   type ScheduleOptions,
 } from './scheduleConstraints';
 export { formatTime } from './scheduleConstraints';
+
+const transportProfiles = {
+  walk: null,
+  subway: { milesPerHour: 18, extraMinutes: 10 },
+  bus: { milesPerHour: 8, extraMinutes: 6 },
+  bike: { milesPerHour: 10, extraMinutes: 3 },
+  drive: { milesPerHour: 12, extraMinutes: 5 },
+};
+
+export interface TransportChoice {
+  mode: keyof typeof transportProfiles;
+  minutes?: number;
+}
+
+type Transportation = Record<string, TransportChoice>;
+
+export type TripWithTransportation = TripState & {
+  transportation?: Transportation;
+};
+
+export function transportLegKey(from: Venue, to: Venue): string {
+  return JSON.stringify([from.id, to.id]);
+}
+
+export function transportChoiceFor(
+  transportation: Transportation | undefined,
+  from: Venue,
+  to: Venue,
+): TransportChoice | undefined {
+  const choice = transportation?.[transportLegKey(from, to)];
+  if (
+    !choice ||
+    !Object.hasOwn(transportProfiles, choice.mode) ||
+    (choice.minutes !== undefined &&
+      (!Number.isInteger(choice.minutes) ||
+        choice.minutes < 0 ||
+        choice.minutes > 1440))
+  )
+    return undefined;
+  return choice;
+}
+
+function estimateModeMinutes(
+  walking: TravelEstimate,
+  mode: TransportChoice['mode'],
+): number {
+  const profile = transportProfiles[mode];
+  if (!profile) return walking.durationMinutes;
+  return (
+    profile.extraMinutes +
+    Math.ceil((walking.distanceMiles / profile.milesPerHour) * 60)
+  );
+}
+
+export function estimateTransportMinutes(
+  from: Venue,
+  to: Venue,
+  mode: TransportChoice['mode'],
+): number {
+  return estimateModeMinutes(estimateWalkingTravel(from, to), mode);
+}
+
+export function transportScheduleOptions(
+  options: ScheduleOptions,
+  transportation: Transportation | undefined,
+): ScheduleOptions {
+  if (!transportation) return options;
+  const estimateTravel = options.estimateTravel ?? estimateWalkingTravel;
+  return {
+    ...options,
+    estimateTravel(from, to) {
+      const walking = estimateTravel(from, to);
+      const choice = transportChoiceFor(transportation, from, to);
+      if (!choice) return walking;
+      // The shared estimate stores schedule minutes and walking distance.
+      // The selected mode is stored with the itinerary's transport choices.
+      return {
+        ...walking,
+        distanceMiles: choice.mode === 'walk' ? walking.distanceMiles : 0,
+        durationMinutes:
+          choice.minutes ?? estimateModeMinutes(walking, choice.mode),
+      };
+    },
+  };
+}
+
+export function retainTransportation(
+  days: DaySchedule[],
+  transportation: Transportation | undefined,
+): Transportation | undefined {
+  if (!transportation) return undefined;
+  const retained: Transportation = {};
+  for (const day of days) {
+    for (const [index, stop] of day.stops.slice(1).entries()) {
+      const from = day.stops[index].venue;
+      const choice = transportChoiceFor(transportation, from, stop.venue);
+      if (choice) retained[transportLegKey(from, stop.venue)] = choice;
+    }
+  }
+  return Object.keys(retained).length ? retained : undefined;
+}
 
 export function recalculateStops(
   stops: ScheduledStop[],
@@ -85,6 +196,45 @@ export function recalculateDaySchedule(
     startMinutes,
     options,
   );
+  return withDayMetrics(day, stops);
+}
+
+export function recalculateTransportationDay(
+  day: DaySchedule,
+  transportation: Transportation | undefined,
+  options: ScheduleOptions,
+  firstChangedStopIndex = 0,
+): DaySchedule {
+  const hoursByVenue = { ...options.hoursByVenue };
+  const manualAvailability = { ...options.manualAvailability };
+  // Keep earlier visits at their saved times, including any available slack.
+  for (const stop of day.stops.slice(0, firstChangedStopIndex)) {
+    const arrival = parseTime(stop.arrivalTime);
+    const departure = parseTime(stop.departureTime);
+    if (
+      !venueIntervals(stop.venue, options).some(
+        ([open, close]) => arrival >= open && departure <= close,
+      )
+    )
+      throw new SchedulingError(
+        `${stop.venue.name} no longer fits at its saved time.`,
+      );
+    const intervals: OpeningInterval[] = [[arrival, departure]];
+    hoursByVenue[stop.venueId] = intervals;
+    const existing = manualAvailability[stop.venueId];
+    if (existing) manualAvailability[stop.venueId] = { ...existing, intervals };
+  }
+  const stops = scheduleOrderedStops(
+    day.stops,
+    transportScheduleOptions(
+      { ...options, hoursByVenue, manualAvailability },
+      transportation,
+    ),
+  );
+  return withDayMetrics(day, stops);
+}
+
+function withDayMetrics(day: DaySchedule, stops: ScheduledStop[]): DaySchedule {
   const metrics = calculateDayMetrics(stops);
   return {
     ...day,
