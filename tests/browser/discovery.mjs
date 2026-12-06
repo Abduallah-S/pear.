@@ -173,6 +173,10 @@ try {
 
     try {
       await page.goto(baseUrl);
+      await page.getByText('Other ways to plan', { exact: true }).click();
+      await page
+        .getByRole('button', { name: 'Explore and plan selected places' })
+        .click();
       const input = page.getByRole('combobox', {
         name: 'Address, landmark, or neighborhood',
       });
@@ -183,7 +187,9 @@ try {
         await input.fill('Brooklyn');
         await page.getByText(/Location search is not configured/).waitFor();
         await page
-          .getByRole('button', { name: 'Generate my itinerary' })
+          .getByRole('button', {
+            name: 'Generate NYC from the offline catalog',
+          })
           .click();
         await page.getByRole('button', { name: 'Add a stop' }).waitFor();
         assert.equal(requests.length, 0);
@@ -359,7 +365,9 @@ try {
           assert.equal(await nearby.isEnabled(), false);
           const previousRequests = requests.length;
           await page
-            .getByRole('button', { name: 'Generate my itinerary' })
+            .getByRole('button', {
+              name: 'Generate NYC from the offline catalog',
+            })
             .click();
           await page.getByRole('button', { name: 'Add a stop' }).click();
           const catalog = page.getByRole('dialog');
@@ -688,6 +696,9 @@ try {
               });
             },
           );
+          await page
+            .getByRole('button', { name: 'Explore places', exact: true })
+            .click();
           const explore = page.locator('#explore-places');
           const panel = explore.getByRole('region', {
             name: /Selected places/,
@@ -743,6 +754,9 @@ try {
           await panel.getByText('Paris Gallery', { exact: false }).waitFor();
           await panel.getByText('Brooklyn Bistro', { exact: false }).waitFor();
           await page.reload();
+          await page
+            .getByRole('button', { name: 'Explore places', exact: true })
+            .click();
           await panel.getByText('Paris Gallery', { exact: false }).waitFor();
           await panel.getByText('Brooklyn Bistro', { exact: false }).waitFor();
 
@@ -802,9 +816,10 @@ try {
           await tripDraft.waitFor({ state: 'hidden' });
           await page.getByText(/Europe\/Paris/).waitFor();
           assert.equal((await saved()).days[6].stops[0].arrivalTime, '6:30 PM');
+          await page
+            .getByRole('button', { name: 'Explore places', exact: true })
+            .click();
           await panel.getByText('Brooklyn Bistro', { exact: false }).waitFor();
-
-          await pickLocation('Paris', /Paris, France/);
           await showCategory('Nature');
           const parkRow = row('Paris Park');
           await parkRow
@@ -898,6 +913,9 @@ try {
           await context.setOffline(true);
           await page.reload();
           await page.getByText(/Europe\/Paris/).waitFor();
+          await page
+            .getByRole('button', { name: 'Explore places', exact: true })
+            .click();
           await panel.getByText('Paris Gallery', { exact: false }).waitFor();
           await daySeven.click();
           await travel.getByText(/25 min entered/).waitFor();
@@ -912,9 +930,15 @@ try {
           await garden.waitFor({ state: 'hidden' });
           await noTravelChoices();
           assert.equal(venueCalls.length, beforeOffline);
-          await page.getByRole('button', { name: 'New trip' }).click();
+          await page.getByRole('button', { name: 'Clear saved trip' }).click();
+          await page.getByText('Other ways to plan', { exact: true }).click();
           await page
-            .getByRole('button', { name: /Generate my itinerary in NYC/ })
+            .getByRole('button', { name: 'Explore and plan selected places' })
+            .click();
+          await page
+            .getByRole('button', {
+              name: /Generate NYC from the offline catalog/,
+            })
             .waitFor();
           await panel.getByText('Paris Gallery', { exact: false }).waitFor();
           await panel

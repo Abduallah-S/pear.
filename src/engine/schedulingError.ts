@@ -1,6 +1,9 @@
 export class SchedulingError extends Error {
-  constructor(message: string) {
+  readonly reason?: 'search-limit';
+
+  constructor(message: string, reason?: 'search-limit') {
     super(message);
     this.name = 'SchedulingError';
+    this.reason = reason;
   }
 }

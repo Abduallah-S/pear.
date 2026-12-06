@@ -28,6 +28,7 @@ export interface NearbyQuery {
   category: Category;
   offset?: number;
   restaurantsOnly?: boolean;
+  purpose?: 'generation';
 }
 
 export interface DiscoveryPlace extends Coordinates, LocationMetadata {

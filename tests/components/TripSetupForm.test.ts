@@ -18,7 +18,6 @@ const setup: ComponentProps<typeof TripSetupForm> = {
   onGenerateLive: noop,
   onCancelLive: noop,
   liveLoading: false,
-  liveAnchorLabel: 'the Flatiron District',
 };
 
 function dateTrigger(markup: string, label: 'Start date' | 'End date') {

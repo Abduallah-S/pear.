@@ -69,6 +69,8 @@ function failureMessage(result: Exclude<NearbyResult, { kind: 'results' }>) {
 
 interface NearbyDiscoveryProps {
   offline: boolean;
+  destinationOnly?: boolean;
+  searchOnOpen?: boolean;
   initialAnchor?: LocationSuggestion;
   onAnchorChange?: (anchor: LocationSuggestion | null) => void;
   foodOnly?: boolean;
@@ -87,12 +89,14 @@ interface NearbyDiscoveryProps {
     error?: string | null;
     dayNumbers?: number[];
     activeDay?: number;
-    select: (venue: Venue, day?: number) => boolean;
+    select: (venue: Venue, day?: number) => boolean | Promise<boolean>;
   };
 }
 
 export function NearbyDiscovery({
   offline,
+  destinationOnly = false,
+  searchOnOpen = false,
   initialAnchor,
   onAnchorChange,
   foodOnly,
@@ -107,6 +111,9 @@ export function NearbyDiscovery({
   const titleId = `${id}-title`;
   const locationId = `${id}-location`;
   const suggestionsId = `${id}-suggestions`;
+  const [openingAnchor] = useState(
+    !offline && searchOnOpen ? initialAnchor : undefined,
+  );
   const [text, setText] = useState(initialAnchor?.label ?? '');
   const [suggestions, setSuggestions] = useState<LocationSuggestion[]>([]);
   const [anchor, setAnchor] = useState<LocationSuggestion | null>(
@@ -126,7 +133,10 @@ export function NearbyDiscovery({
     { kind: 'viewport' }
   > | null>(null);
   const [selectedPlaceId, setSelectedPlaceId] = useState<string | null>(null);
-  const { results, clear, search, loadPage } = useNearbySearch(foodOnly);
+  const { results, clear, search, loadPage } = useNearbySearch(
+    foodOnly,
+    openingAnchor,
+  );
   const page = results?.pages[category];
   const selectedIds = new Set(selectedPlaces.map(({ place }) => place.id));
   const searchedArea = results?.area;
@@ -201,7 +211,7 @@ export function NearbyDiscovery({
     setText(suggestion.label);
     setSuggestions([]);
     setVisibleBounds(null);
-    searchAround(suggestion);
+    if (!destinationOnly) searchAround(suggestion);
     if (
       offline ||
       (!fromMap &&
@@ -248,16 +258,10 @@ export function NearbyDiscovery({
     setSelectedPlaceId(placeId);
   }
 
-  return (
-    <section className="nearby-discovery" aria-labelledby={titleId}>
-      <div className="nearby-heading">
-        <div>
-          <p className="eyebrow">EXPLORE PLACES</p>
-          <h2 id={titleId}>Find places nearby</h2>
-        </div>
-      </div>
+  const locationPicker = (
+    <>
       <label className="discovery-label" htmlFor={locationId}>
-        Address, landmark, or neighborhood
+        {destinationOnly ? 'Destination' : 'Address, landmark, or neighborhood'}
       </label>
       <div className="suggestion-wrap">
         <input
@@ -335,6 +339,39 @@ export function NearbyDiscovery({
           </ul>
         )}
       </div>
+    </>
+  );
+  const attributionLinks = (
+    <>
+      {attribution.length > 0 && (
+        <p className="nearby-attribution">
+          {attribution.map((item, index) => (
+            <span key={item.url}>
+              {index > 0 ? ' · ' : ''}
+              <a href={item.url} target="_blank" rel="noreferrer">
+                {item.label}
+              </a>
+            </span>
+          ))}
+        </p>
+      )}
+    </>
+  );
+  if (destinationOnly)
+    return (
+      <div>
+        {locationPicker}
+        {message && <p role="status">{message}</p>}
+        {attributionLinks}
+      </div>
+    );
+
+  return (
+    <section className="nearby-discovery" aria-labelledby={titleId}>
+      <div className="nearby-heading">
+        <h2 id={titleId}>Find places nearby</h2>
+      </div>
+      {locationPicker}
       <div className="nearby-controls">
         <label>
           Focus category
@@ -617,7 +654,7 @@ export function NearbyDiscovery({
                               {action?.dayNumbers && venue && (
                                 <form
                                   className="mt-2 flex flex-wrap gap-2"
-                                  onSubmit={(event) => {
+                                  onSubmit={async (event) => {
                                     event.preventDefault();
                                     const day = Number(
                                       new FormData(event.currentTarget).get(
@@ -625,7 +662,7 @@ export function NearbyDiscovery({
                                       ),
                                     );
                                     setMessage(
-                                      action.select(venue, day)
+                                      (await action.select(venue, day))
                                         ? `${venue.name} added to Day ${day}.`
                                         : '',
                                     );
@@ -675,9 +712,9 @@ export function NearbyDiscovery({
                                       (foodOnly && venue.category !== 'Food')
                                     }
                                     className="ghost-button"
-                                    onClick={() =>
+                                    onClick={async () =>
                                       setMessage(
-                                        action.select(venue)
+                                        (await action.select(venue))
                                           ? 'Venue added to your itinerary.'
                                           : 'This venue could not be scheduled. Your itinerary is unchanged.',
                                       )
@@ -782,18 +819,7 @@ export function NearbyDiscovery({
           </p>
         )}
       </section>
-      {attribution.length > 0 && (
-        <p className="nearby-attribution">
-          {attribution.map((item, index) => (
-            <span key={item.url}>
-              {index > 0 ? ' · ' : ''}
-              <a href={item.url} target="_blank" rel="noreferrer">
-                {item.label}
-              </a>
-            </span>
-          ))}
-        </p>
-      )}
+      {attributionLinks}
     </section>
   );
 }

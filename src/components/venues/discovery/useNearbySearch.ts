@@ -1,7 +1,14 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+} from 'react';
 import { geoapifyDiscovery } from '../../../lib/discovery/geoapify';
 import { geoapifyAreaFilter } from '../../../lib/discovery/nearbyArea';
 import type {
+  Coordinates,
   DiscoveryPlace,
   NearbyArea,
   NearbyResult,
@@ -39,7 +46,10 @@ interface SearchSession {
   pending: Set<Category>;
 }
 
-export function useNearbySearch(foodOnly: boolean | undefined) {
+export function useNearbySearch(
+  foodOnly: boolean | undefined,
+  initialAnchor?: Coordinates,
+) {
   const [results, setResults] = useState<SearchResults | null>(null);
   const active = useRef<SearchSession | null>(null);
 
@@ -153,6 +163,15 @@ export function useNearbySearch(foodOnly: boolean | undefined) {
       void load(session, category, 0);
     }
   }
+
+  const searchOnOpen = useEffectEvent((center: Coordinates) =>
+    search({ kind: 'radius', center, radiusMeters: 1000 }),
+  );
+  useEffect(() => {
+    if (!initialAnchor) return;
+    const timer = window.setTimeout(() => searchOnOpen(initialAnchor));
+    return () => window.clearTimeout(timer);
+  }, [initialAnchor]);
 
   function loadPage(category: Category, offset: number) {
     if (active.current) void load(active.current, category, offset);

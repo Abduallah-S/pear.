@@ -91,10 +91,10 @@ try {
     const save = () =>
       page.evaluate(() => JSON.parse(localStorage.getItem('active_trip')));
     const liveButton = page.getByRole('button', {
-      name: 'Generate with live venues',
+      name: 'Generate my itinerary',
     });
     const newTrip = async () => {
-      await page.getByRole('button', { name: 'New trip' }).click();
+      await page.getByRole('button', { name: 'Clear saved trip' }).click();
       await liveButton.waitFor();
     };
     try {
@@ -133,12 +133,12 @@ try {
 
       mode = 'success';
       const input = page.getByRole('combobox', {
-        name: 'Address, landmark, or neighborhood',
+        name: 'Destination',
       });
       await input.fill('Brooklyn');
       await page.getByRole('option', { name: 'Brooklyn, NY' }).click();
       assert.equal(await liveButton.isEnabled(), false);
-      await page.getByText(/Choose a Manhattan anchor/).waitFor();
+      await page.getByText(/Choose a verified destination/).waitFor();
       await input.fill('Flatiron');
       await page.getByRole('option', { name: 'Flatiron, Manhattan' }).click();
       await page.clock.setFixedTime(new Date('2026-03-10T12:00:00Z'));

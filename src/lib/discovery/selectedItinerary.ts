@@ -23,6 +23,7 @@ import type {
 export interface SelectedItinerary extends Omit<TripState, 'city'> {
   city: string;
   destination: LocationSuggestion & { countryCode: string };
+  planningMode?: 'automatic';
 }
 
 export type LocalItinerary = TripWithTransportation<

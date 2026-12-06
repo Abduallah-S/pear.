@@ -14,6 +14,19 @@ import type { ManualVenueAvailability } from '../lib/venueFilters';
 export { SchedulingError } from './schedulingError';
 
 export type OpeningInterval = [number, number];
+export const LUNCH_WINDOW: OpeningInterval = [720, 840];
+export const DINNER_WINDOW: OpeningInterval = [1110, 1260];
+
+export function fitsOpeningWindow(
+  intervals: readonly OpeningInterval[],
+  [earliest, latest]: OpeningInterval,
+  dwell: number,
+): boolean {
+  return intervals.some(
+    ([open, close]) =>
+      Math.max(open, earliest) + dwell <= Math.min(close, latest),
+  );
+}
 export interface ScheduleOptions {
   startMinutes?: number;
   endMinutes?: number;
@@ -130,7 +143,7 @@ export function scheduleOrderedStops(
         ? stop.id.endsWith('-dinner')
         : mealIndex === 1;
       mealIndex++;
-      const window = dinner ? [1110, 1260] : [720, 840];
+      const window = dinner ? DINNER_WINDOW : LUNCH_WINDOW;
       earliest = Math.max(earliest, window[0]);
       latest = Math.min(latest, window[1]);
     }

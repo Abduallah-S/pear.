@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { AlertCircle, Sparkles } from 'lucide-react';
 import {
   TRIP_DURATIONS,
@@ -14,6 +15,8 @@ import { TripDatePicker } from './TripDatePicker';
 import './TripSetupForm.css';
 
 interface TripSetupFormProps {
+  curatedAvailable?: boolean;
+  liveWorldwide?: boolean;
   durationDays: TripDuration;
   tripDates: TripDateRange;
   invalidDateRange: boolean;
@@ -27,7 +30,8 @@ interface TripSetupFormProps {
   onGenerateLive: () => void;
   onCancelLive: () => void;
   liveLoading: boolean;
-  liveAnchorLabel: string;
+  destination?: ReactNode;
+  onExplore?: () => void;
   liveDisabledReason?: string;
 }
 
@@ -42,6 +46,8 @@ const categories: Category[] = [
 const paces: PacingStyle[] = ['Relaxed', 'Moderate', 'Packed'];
 
 export function TripSetupForm({
+  curatedAvailable = true,
+  liveWorldwide = false,
   durationDays,
   tripDates,
   invalidDateRange,
@@ -55,7 +61,8 @@ export function TripSetupForm({
   onGenerateLive,
   onCancelLive,
   liveLoading,
-  liveAnchorLabel,
+  destination,
+  onExplore,
   liveDisabledReason,
 }: TripSetupFormProps) {
   const hasDates = Boolean(tripDates.start || tripDates.end);
@@ -78,10 +85,7 @@ export function TripSetupForm({
           <h2>Tell us what sounds good.</h2>
         </div>
       </div>
-      <label>
-        Destination
-        <input value="New York City" disabled />
-      </label>
+      {destination}
       <fieldset className="mt-5 min-w-0">
         <legend className="text-sm font-bold text-slate-900">
           Trip dates (optional)
@@ -178,26 +182,12 @@ export function TripSetupForm({
           </button>
         ))}
       </div>
-      <button
-        className="primary-button"
-        disabled={!selectedCategories.length || liveLoading || invalidDateRange}
-        onClick={onGenerate}
-      >
-        Generate my itinerary in NYC <Sparkles size={18} />
-      </button>
-      <p className="hero-text" id="live-generation-hint">
-        Live generation uses reported opening hours in Manhattan.
-        {!liveDisabledReason && (
-          <span className="block">Search anchor: {liveAnchorLabel}</span>
-        )}
-        {liveDisabledReason && (
-          <span className="block">{liveDisabledReason}</span>
-        )}
-      </p>
+      {liveDisabledReason && <p className="hero-text">{liveDisabledReason}</p>}
       {liveLoading ? (
         <div>
           <p role="status">
-            Finding Manhattan venues and checking reported hours…
+            Finding {liveWorldwide ? 'nearby' : 'Manhattan'} venues and checking
+            reported hours…
           </p>
           <button type="button" className="ghost-button" onClick={onCancelLive}>
             Cancel live search
@@ -206,8 +196,7 @@ export function TripSetupForm({
       ) : (
         <button
           type="button"
-          className="ghost-button"
-          aria-describedby="live-generation-hint"
+          className="primary-button"
           disabled={
             !selectedCategories.length ||
             invalidDateRange ||
@@ -215,9 +204,30 @@ export function TripSetupForm({
           }
           onClick={onGenerateLive}
         >
-          Generate with live venues
+          Generate my itinerary <Sparkles size={18} />
         </button>
       )}
+      <details className="mt-3">
+        <summary>Other ways to plan</summary>
+        <button
+          type="button"
+          className="ghost-button"
+          disabled={
+            !curatedAvailable ||
+            !selectedCategories.length ||
+            liveLoading ||
+            invalidDateRange
+          }
+          onClick={onGenerate}
+        >
+          Generate NYC from the offline catalog
+        </button>
+        {onExplore && (
+          <button type="button" className="ghost-button" onClick={onExplore}>
+            Explore and plan selected places
+          </button>
+        )}
+      </details>
     </section>
   );
 }

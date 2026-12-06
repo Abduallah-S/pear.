@@ -2,6 +2,7 @@ import type { Coordinates, NearbyArea } from './types';
 
 const METERS_PER_DEGREE = 111_195;
 export const SEARCH_RADII = [500, 1000, 2000] as const;
+export const MAX_GENERATION_RADIUS_METERS = 5000;
 type Viewport = Extract<NearbyArea, { kind: 'viewport' }>;
 
 function normalizeLongitude(lng: number): number {
@@ -51,12 +52,15 @@ function isBoundedViewport({ west, east, south, north }: Viewport): boolean {
   );
 }
 
-export function isValidNearbyArea(area: NearbyArea): boolean {
+export function isValidNearbyArea(
+  area: NearbyArea,
+  maxRadius: number = SEARCH_RADII[2],
+): boolean {
   return area.kind === 'radius'
     ? isCoordinate(area.center.lat, area.center.lng) &&
         Number.isSafeInteger(area.radiusMeters) &&
         area.radiusMeters > 0 &&
-        area.radiusMeters <= SEARCH_RADII[2]
+        area.radiusMeters <= maxRadius
     : isBoundedViewport(area) && area.west >= -180 && area.east <= 180;
 }
 

@@ -34,8 +34,9 @@ try {
       await page
         .getByRole('button', { name: 'Thursday, March 5, 2026' })
         .click();
+      await page.getByText('Other ways to plan', { exact: true }).click();
       const generate = page.getByRole('button', {
-        name: /Generate my itinerary in NYC/,
+        name: /Generate NYC from the offline catalog/,
       });
       assert.equal(await generate.isEnabled(), false);
       await page.getByRole('button', { name: 'End date' }).click();

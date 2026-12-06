@@ -6,6 +6,7 @@ import {
   geoapifyAreaFilter,
   isCoordinate,
   isValidNearbyArea,
+  MAX_GENERATION_RADIUS_METERS,
 } from './nearbyArea';
 import type {
   DiscoveryPlace,
@@ -142,12 +143,7 @@ function parsePlaces(
     )
       continue;
 
-    const {
-      place_id: placeId,
-      name,
-      formatted,
-      categories: tags,
-    } = properties;
+    const { place_id: placeId, name, formatted, categories: tags } = properties;
     if (
       typeof placeId !== 'string' ||
       !placeId.trim() ||
@@ -454,7 +450,12 @@ export function createGeoapifyDiscovery({
         offset < 0 ||
         offset > Number.MAX_SAFE_INTEGER - PAGE_SIZE ||
         !Object.hasOwn(GEOAPIFY_CATEGORIES, category) ||
-        !isValidNearbyArea(area)
+        !isValidNearbyArea(
+          area,
+          query.purpose === 'generation'
+            ? MAX_GENERATION_RADIUS_METERS
+            : undefined,
+        )
       )
         return { kind: 'invalid-query' };
       if (retryAt > Date.now()) return { kind: 'rate-limited', retryAt };
