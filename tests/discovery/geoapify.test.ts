@@ -155,9 +155,7 @@ describe('Geoapify discovery', () => {
       localizedFeature.properties.datasource = {
         raw: { name: localName, 'name:en': englishName },
       };
-      const fetcher = vi.fn<typeof fetch>(async () =>
-        places(localizedFeature),
-      );
+      const fetcher = vi.fn<typeof fetch>(async () => places(localizedFeature));
       const discovery = createGeoapifyDiscovery({ apiKey: 'test', fetcher });
 
       const result = await discovery.searchNearby({
@@ -209,44 +207,50 @@ describe('Geoapify discovery', () => {
     ['reverse geocoding', 'reverseLocation'],
     ['Places', 'searchNearby'],
     ['Place Details', 'placeHours'],
-  ] as const)(
-    'requests English from %s',
-    async (_endpoint, method) => {
-      const fetcher = vi.fn<typeof fetch>(async (input) => {
-        const url = new URL(String(input));
-        if (url.pathname === '/v2/places') return places();
-        if (url.pathname === '/v2/place-details')
-          return places({
-            type: 'Feature',
-            geometry: { type: 'Point', coordinates: [manhattan.lng, manhattan.lat] },
-            properties: { feature_type: 'details', opening_hours: 'Mo-Fr 09:00-17:00' },
-          });
-        return Response.json({ results: [] });
-      });
+  ] as const)('requests English from %s', async (_endpoint, method) => {
+    const fetcher = vi.fn<typeof fetch>(async (input) => {
+      const url = new URL(String(input));
+      if (url.pathname === '/v2/places') return places();
+      if (url.pathname === '/v2/place-details')
+        return places({
+          type: 'Feature',
+          geometry: {
+            type: 'Point',
+            coordinates: [manhattan.lng, manhattan.lat],
+          },
+          properties: {
+            feature_type: 'details',
+            opening_hours: 'Mo-Fr 09:00-17:00',
+          },
+        });
+      return Response.json({ results: [] });
+    });
+    const discovery = createGeoapifyDiscovery({ apiKey: 'test', fetcher });
+
+    if (method === 'searchLocations') await discovery.searchLocations('東京駅');
+    if (method === 'reverseLocation')
+      await discovery.reverseLocation(manhattan);
+    if (method === 'searchNearby') await discovery.searchNearby(query);
+    if (method === 'placeHours') await discovery.placeHours('stable-place-id');
+
+    expect(
+      new URL(String(fetcher.mock.calls[0][0])).searchParams.get('lang'),
+    ).toBe('en');
+  });
+
+  it.each(['東京駅', 'محطة طوكيو'])(
+    'preserves the typed search %s',
+    async (text) => {
+      const fetcher = vi.fn<typeof fetch>(async () =>
+        Response.json({ results: [] }),
+      );
       const discovery = createGeoapifyDiscovery({ apiKey: 'test', fetcher });
-
-      if (method === 'searchLocations') await discovery.searchLocations('東京駅');
-      if (method === 'reverseLocation')
-        await discovery.reverseLocation(manhattan);
-      if (method === 'searchNearby') await discovery.searchNearby(query);
-      if (method === 'placeHours')
-        await discovery.placeHours('stable-place-id');
-
-      expect(new URL(String(fetcher.mock.calls[0][0])).searchParams.get('lang'))
-        .toBe('en');
+      await discovery.searchLocations(text);
+      const url = new URL(String(fetcher.mock.calls[0][0]));
+      expect(url.searchParams.get('text')).toBe(text);
+      expect(url.searchParams.get('lang')).toBe('en');
     },
   );
-
-  it.each(['東京駅', 'محطة طوكيو'])('preserves the typed search %s', async (text) => {
-    const fetcher = vi.fn<typeof fetch>(async () =>
-      Response.json({ results: [] }),
-    );
-    const discovery = createGeoapifyDiscovery({ apiKey: 'test', fetcher });
-    await discovery.searchLocations(text);
-    const url = new URL(String(fetcher.mock.calls[0][0]));
-    expect(url.searchParams.get('text')).toBe(text);
-    expect(url.searchParams.get('lang')).toBe('en');
-  });
 
   it('keeps an autocomplete result original name alongside its English address', async () => {
     const fetcher = vi.fn<typeof fetch>(async () =>
@@ -529,6 +533,95 @@ describe('Geoapify discovery', () => {
     const url = new URL(String(fetcher.mock.calls[0][0]));
     expect(url.pathname).toBe('/v1/geocode/reverse');
     expect(url.searchParams.get('limit')).toBe('1');
+  });
+
+  it('caches Places by exact filter and page, and refreshes them after expiration', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(0);
+    const fetcher = vi.fn<typeof fetch>(async () => places());
+    const discovery = createGeoapifyDiscovery({ apiKey: 'fixture', fetcher });
+    async function search(input: typeof query) {
+      const result = discovery.searchNearby(input);
+      await vi.advanceTimersByTimeAsync(335);
+      expect((await result).kind).toBe('results');
+    }
+    await search(query);
+    await search(query);
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    const next = discovery.searchNearby({ ...query, offset: 20 });
+    const elsewhere = discovery.searchNearby({ ...query, area: viewport.area });
+    await vi.advanceTimersByTimeAsync(1_000);
+    await Promise.all([next, elsewhere]);
+    expect(fetcher).toHaveBeenCalledTimes(3);
+    await vi.advanceTimersByTimeAsync(15 * 60_000);
+    await search(query);
+    expect(fetcher).toHaveBeenCalledTimes(4);
+  });
+
+  it('shares Details requests and caches confirmed missing hours, with a shorter expiration', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(0);
+    const details = () =>
+      Response.json({
+        type: 'FeatureCollection',
+        features: [{ properties: { feature_type: 'details' } }],
+      });
+    const fetcher = vi
+      .fn<typeof fetch>(async () => details())
+      .mockResolvedValueOnce(new Response(null, { status: 503 }));
+    const discovery = createGeoapifyDiscovery({ apiKey: 'fixture', fetcher });
+    expect(await discovery.readCachedPlaceHours?.('museum')).toBeUndefined();
+    expect(fetcher).not.toHaveBeenCalled();
+    expect(await discovery.placeHours('museum')).toEqual({
+      kind: 'unavailable',
+    });
+    expect(await discovery.readCachedPlaceHours?.('museum')).toBeUndefined();
+    const first = discovery.placeHours('museum');
+    const second = discovery.placeHours('museum');
+    await vi.advanceTimersByTimeAsync(335);
+    for (const result of await Promise.all([
+      first,
+      second,
+      discovery.placeHours('museum'),
+    ]))
+      expect(result).toMatchObject({ kind: 'details', openingHours: null });
+    expect(await discovery.readCachedPlaceHours?.('museum')).toMatchObject({
+      kind: 'details',
+      openingHours: null,
+    });
+    expect(fetcher).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(6 * 3_600_000);
+    expect(await discovery.readCachedPlaceHours?.('museum')).toBeUndefined();
+    expect(fetcher).toHaveBeenCalledTimes(2);
+    expect(await discovery.placeHours('museum')).toMatchObject({
+      kind: 'details',
+    });
+    expect(fetcher).toHaveBeenCalledTimes(3);
+  });
+
+  it('starts the Places timeout after its dispatch from the shared queue', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(0);
+    const starts: number[] = [];
+    const fetcher = vi.fn<typeof fetch>((input, init) => {
+      starts.push(Date.now());
+      return starts.length === 1
+        ? Promise.resolve(places())
+        : untilAborted(input, init);
+    });
+    const discovery = createGeoapifyDiscovery({ apiKey: 'fixture', fetcher });
+    const first = discovery.searchNearby(query);
+    const second = discovery.searchNearby(viewport);
+    let settled = false;
+    void second.then(() => {
+      settled = true;
+    });
+    await vi.advanceTimersByTimeAsync(12_000);
+    expect((await first).kind).toBe('results');
+    expect(settled).toBe(false);
+    expect(starts).toEqual([0, 334]);
+    await vi.advanceTimersByTimeAsync(334);
+    expect(await second).toEqual({ kind: 'timed-out' });
   });
 
   it('times out a slow request', async () => {

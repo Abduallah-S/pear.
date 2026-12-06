@@ -83,19 +83,36 @@ export function commonReportedHours(text: string): OpeningInterval[] {
 
 export interface VenueWithReportedHours extends Venue {
   reportedOpeningHours: string;
+  reportedHoursExpireAt: number;
 }
 
 export function withReportedOpeningHours(
   venue: Venue,
   hours: string | null,
+  expiresAt = Date.now() + 15 * 60_000,
 ): VenueWithReportedHours | undefined {
   if (!hours || !parseReportedWeek(hours)) return;
   return {
     ...venue,
     reportedOpeningHours: hours,
+    reportedHoursExpireAt: expiresAt,
     description:
       'Opening hours are provider-reported. Admission prices and ticket requirements have not been verified.',
   };
+}
+
+export function freshReportedHours(venue: Venue) {
+  if (
+    'reportedOpeningHours' in venue &&
+    typeof venue.reportedOpeningHours === 'string' &&
+    'reportedHoursExpireAt' in venue &&
+    typeof venue.reportedHoursExpireAt === 'number' &&
+    venue.reportedHoursExpireAt > Date.now()
+  )
+    return {
+      hours: venue.reportedOpeningHours,
+      expiresAt: venue.reportedHoursExpireAt,
+    };
 }
 
 export function reportedIntervals(

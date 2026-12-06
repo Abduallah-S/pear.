@@ -16,14 +16,24 @@ interface LocalTripSnapshot {
   revision: number;
 }
 
+export interface DiscoveryCacheEntry {
+  key: string;
+  expiresAt: number;
+  payload: unknown;
+}
+
+const DISCOVERY_CACHE_LIMIT = 256;
+
 export class PearDatabase extends Dexie {
   trips!: Table<StoredTripRecord, string>;
+  discoveryCache!: Table<DiscoveryCacheEntry, string>;
 
   constructor() {
     super('PearDB');
     this.version(1).stores({
       trips: 'id, updatedAt',
     });
+    this.version(2).stores({ discoveryCache: 'key, expiresAt' });
   }
 }
 
@@ -39,6 +49,39 @@ export function isIndexedDBSupported(): boolean {
     );
   } catch {
     return false;
+  }
+}
+
+export async function readDiscoveryCache(key: string) {
+  if (!isIndexedDBSupported()) return;
+  try {
+    const entry = await db.discoveryCache.get(key);
+    if (entry && entry.expiresAt > Date.now()) return entry;
+  } catch {
+    // The provider can use its in-memory cache when IndexedDB is unavailable.
+  }
+}
+
+export async function writeDiscoveryCache(entry: DiscoveryCacheEntry) {
+  if (!isIndexedDBSupported()) return;
+  try {
+    await db.transaction('rw', db.discoveryCache, async () => {
+      await db.discoveryCache
+        .where('expiresAt')
+        .belowOrEqual(Date.now())
+        .delete();
+      await db.discoveryCache.put(entry);
+      const excess = (await db.discoveryCache.count()) - DISCOVERY_CACHE_LIMIT;
+      if (excess > 0) {
+        const keys = await db.discoveryCache
+          .orderBy('expiresAt')
+          .limit(excess)
+          .primaryKeys();
+        await db.discoveryCache.bulkDelete(keys);
+      }
+    });
+  } catch {
+    // Caching must not block discovery or trip persistence.
   }
 }
 

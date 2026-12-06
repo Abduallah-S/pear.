@@ -7,6 +7,7 @@ import {
   prepareLiveCandidates,
 } from './lib/discovery/prepareGeneration';
 import {
+  freshReportedHours,
   reportedAvailability,
   withReportedOpeningHours,
 } from './lib/discovery/reportedHours';
@@ -139,6 +140,7 @@ function App() {
   );
   const selectedPlacesChanged = useRef(false);
   const [liveLoading, setLiveLoading] = useState(false);
+  const [liveProgress, setLiveProgress] = useState('');
   const [liveGenerationNotice, setLiveGenerationNotice] = useState('');
   const liveRequest = useRef<AbortController | null>(null);
   const liveEditRequest = useRef<AbortController | null>(null);
@@ -431,6 +433,7 @@ function App() {
     liveRequest.current?.abort();
     liveRequest.current = null;
     setLiveLoading(false);
+    setLiveProgress('');
   }
 
   function showGeneratedTrip(nextTrip: LocalItinerary, notice = '') {
@@ -526,6 +529,7 @@ function App() {
     const controller = new AbortController();
     liveRequest.current = controller;
     setLiveLoading(true);
+    setLiveProgress('');
     setPlanningError(null);
     const context = generationContext();
     try {
@@ -542,6 +546,21 @@ function App() {
             duration: plannedDuration,
             pace: pacing,
             interests: selectedCategories,
+            onProgress({ stage, category, eligibleVenues, checkedVenues }) {
+              if (liveRequest.current !== controller) return;
+              const label = {
+                searching: 'Searching nearby venues…',
+                'checking-hours': 'Checking reported opening hours…',
+                building: 'Building the itinerary…',
+                retrying: `Retrying ${category} venues…`,
+                expanding: `Searching a wider area for ${category} venues…`,
+              }[stage];
+              setLiveProgress(
+                checkedVenues
+                  ? `${label} ${eligibleVenues} eligible venues out of ${checkedVenues} checked.`
+                  : label,
+              );
+            },
             knownVenues:
               worldwideAutomatic?.destination.id === worldwideDestination.id
                 ? worldwideAutomatic.days.flatMap((day) =>
@@ -559,9 +578,38 @@ function App() {
         )
           return;
         if (result.kind === 'generated') {
+          const searchNotice = {
+            finished: '',
+            'quality-target-met':
+              'Pear ended the search after finding a complete itinerary with distinct stops.',
+            'diminishing-returns':
+              'Pear ended the search after finding no additional venues with hours that fit this itinerary.',
+            'generation-timeout':
+              'The search reached its time limit. This is the best itinerary Pear found within that time.',
+            'rate-limited':
+              'Geoapify reached its request limit before Pear could finish searching.',
+            'credit-limit':
+              'Pear reached its search budget before it could check all available venues.',
+            'provider-incomplete': result.measurements.failedDetails
+              ? 'Some venue details could not be checked during this search.'
+              : '',
+            'search-limit':
+              'Pear reached its scheduling search limit while looking for a better itinerary.',
+          }[result.searchEnd];
           await saveGeneratedTrip(
             result.trip,
-            'Check provider-reported hours before visiting.',
+            [
+              'Check provider-reported hours before visiting.',
+              searchNotice,
+              result.repeats > 0 &&
+                `${result.repeats} itinerary stops revisit places from earlier days.`,
+              result.measurements.incompleteCategories.length > 0 &&
+                `Some search results could not be retrieved for ${result.measurements.incompleteCategories.join(', ')}.`,
+              result.unrepresentedInterests.length > 0 &&
+                `The venues checked could not provide a schedulable activity for ${result.unrepresentedInterests.join(', ')} at this pace. Try other dates or interests for more variety.`,
+            ]
+              .filter(Boolean)
+              .join(' '),
           );
         } else {
           const reasons = {
@@ -570,22 +618,43 @@ function App() {
             unauthorized:
               'Geoapify rejected the site’s key. Try the curated NYC planner.',
             'rate-limited':
-              'Geoapify’s request limit was reached. Try again later.',
-            'timed-out': 'Live search timed out. Try again.',
+              result.measurements.retryAt &&
+              result.measurements.retryAt > Date.now()
+                ? `Geoapify’s request limit was reached. Try again in about ${Math.ceil((result.measurements.retryAt - Date.now()) / 1000)} seconds.`
+                : 'Geoapify’s request limit was reached. Try again later.',
+            'timed-out': 'The venue provider timed out. Retry the search.',
+            'generation-timeout':
+              'The itinerary could not be completed in the time allowed. Try fewer days or a lower pace.',
+            'partial-provider-failure':
+              'Some venue requests failed and the results received could not fill this itinerary. Retry the search for missing results.',
+            'credit-limit':
+              'The live search reached its request budget. Try fewer days, a lower pace, specific dates, or broader interests.',
             unavailable:
               'Live venue data is unavailable. Check your connection and try again.',
             'invalid-destination':
               'Choose a verified destination and valid dates, then try again.',
             'insufficient-coverage':
-              'There were too few nearby activities or restaurants for a complete trip. Try fewer days or different interests.',
-            'missing-hours':
-              'Too few nearby places had usable reported hours for this trip. Try different dates, fewer days, or other interests.',
+              'There were too few nearby activities or restaurants for a complete trip. Try fewer days, a lower pace, or broader interests.',
+            'missing-hours': datedDuration
+              ? 'Too few nearby places had usable reported hours for these dates. Try other dates, fewer days, or a lower pace.'
+              : 'Too few nearby places had hours that work every day of the week. Select travel dates to check availability for those weekdays, or try fewer days or a lower pace.',
             infeasible:
               'The available venues could not fit the meal windows, travel limits, and pace together. Try fewer days or other interests.',
             'search-limit':
               'The planner reached its search limit. Try fewer days or a different pace.',
           };
-          setPlanningError(reasons[result.kind]);
+          const alternatives = [
+            'insufficient-coverage',
+            'missing-hours',
+            'infeasible',
+            'search-limit',
+            'credit-limit',
+            'partial-provider-failure',
+            'generation-timeout',
+          ];
+          setPlanningError(
+            `${reasons[result.kind]}${alternatives.includes(result.kind) ? ' You can also build a trip manually from selected places under Other ways to plan.' : ''}`,
+          );
         }
         return;
       }
@@ -642,6 +711,7 @@ function App() {
       if (liveRequest.current === controller) {
         liveRequest.current = null;
         setLiveLoading(false);
+        setLiveProgress('');
       }
     }
   }
@@ -750,19 +820,14 @@ function App() {
         worldwideAutomatic || (trip.startDate && !('destination' in trip));
       if (!requiresReportedHours || !isLiveVenue(venue))
         return select(venue, dayNumber);
+      if (freshReportedHours(venue)) return select(venue, dayNumber);
       const known = trip.days
         .flatMap((day) => day.stops)
-        .find((stop) => stop.venueId === venue.id);
-      if (
-        known &&
-        reportedAvailability(
-          known.venue,
-          trip.startDate,
-          dayNumber ?? activeDay,
-        )
-      ) {
+        .find(
+          (stop) => stop.venueId === venue.id && freshReportedHours(stop.venue),
+        );
+      if (known)
         return select({ ...known.venue, category: venue.category }, dayNumber);
-      }
       if (offline) {
         setPlanningError('Reconnect to check reported hours for this place.');
         return false;
@@ -777,7 +842,11 @@ function App() {
       if (controller.signal.aborted) return false;
       const verified =
         hours.kind === 'details'
-          ? withReportedOpeningHours(venue, hours.openingHours)
+          ? withReportedOpeningHours(
+              venue,
+              hours.openingHours,
+              hours.hoursExpireAt,
+            )
           : undefined;
       if (!verified) {
         setPlanningError(
@@ -789,7 +858,7 @@ function App() {
       }
       return select(verified, dayNumber);
     },
-    [trip, worldwideAutomatic, activeDay, offline],
+    [trip, worldwideAutomatic, offline],
   );
 
   function applyDay(
@@ -923,11 +992,20 @@ function App() {
         ? fitsDestination(trip.destination, place)
         : isInNewYorkCity(place);
     if (!compatible) return;
-    return normalizeDiscoveredVenue(
+    const venue = normalizeDiscoveredVenue(
       place,
       category,
       worldwideAutomatic ? [] : (catalog?.venues ?? []),
     );
+    if (venue && worldwideAutomatic && place.hoursExpireAt)
+      return (
+        withReportedOpeningHours(
+          venue,
+          place.openingHours ?? null,
+          place.hoursExpireAt,
+        ) ?? venue
+      );
+    return venue;
   }
 
   const removeStop = (index: number) => {
@@ -991,7 +1069,9 @@ function App() {
     );
   }
 
-  return (
+  const showSetup =
+    !accountOpen && !(hasEditLink && !trip) && (!trip || planningReplacement);
+  const app = (
     <div
       inert={savingGenerated}
       className={offline ? 'app-shell has-offline-banner' : 'app-shell'}
@@ -1010,7 +1090,7 @@ function App() {
           </button>
         </div>
       )}
-      {planningError && !activeSwapStop && (
+      {planningError && !activeSwapStop && !showSetup && (
         <div className="error-banner" role="alert">
           {planningError}
         </div>
@@ -1133,7 +1213,6 @@ function App() {
         </div>
       </header>
 
-      {savingGenerated && <p role="status">Saving your itinerary…</p>}
       {trip && !accountOpen && (
         <div className="mx-auto mt-4 flex w-[calc(100%-2rem)] max-w-[1080px] flex-wrap items-center justify-end gap-x-3 gap-y-2">
           {hasEditLink && (
@@ -1230,8 +1309,13 @@ function App() {
             }}
             onGenerate={generate}
             onGenerateLive={() => void generateLive()}
-            onCancelLive={cancelLiveGeneration}
+            onCancelLive={() => {
+              cancelLiveGeneration();
+              setPlanningNotice('Live generation cancelled.');
+            }}
             liveLoading={liveLoading}
+            liveProgress={liveProgress}
+            planningError={planningError}
             destination={
               <NearbyDiscovery
                 destinationOnly
@@ -1489,6 +1573,17 @@ function App() {
         </div>
       )}
     </div>
+  );
+
+  return (
+    <>
+      {savingGenerated && (
+        <p className="planning-notice" role="status">
+          Saving your itinerary…
+        </p>
+      )}
+      {app}
+    </>
   );
 }
 

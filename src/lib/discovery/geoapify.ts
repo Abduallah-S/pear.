@@ -2,6 +2,11 @@ import { calculateDistanceMiles } from '../../engine/haversine';
 import { GEOAPIFY_CATEGORIES, mapGeoapifyCategories } from './categories';
 import { DISCOVERY_LANGUAGE } from './language';
 import {
+  readDiscoveryCache,
+  writeDiscoveryCache,
+  type DiscoveryCacheEntry,
+} from '../storage/dexieStorage';
+import {
   areaCenter,
   geoapifyAreaFilter,
   isCoordinate,
@@ -9,6 +14,7 @@ import {
   MAX_GENERATION_RADIUS_METERS,
 } from './nearbyArea';
 import type {
+  DiscoveryLookup,
   DiscoveryPlace,
   NearbyArea,
   NearbyQuery,
@@ -24,6 +30,7 @@ const PAGE_SIZE = 20;
 const REQUEST_SPACING_MS = 334;
 const TIMEOUT_MS = 8_000;
 const PLACES_TIMEOUT_MS = 12_000;
+const DETAILS_PATH = '/v2/place-details';
 const COOLDOWN_MS = 60_000;
 export const DISCOVERY_ATTRIBUTION = [
   { label: 'Powered by Geoapify', url: 'https://www.geoapify.com/' },
@@ -32,16 +39,20 @@ export const DISCOVERY_ATTRIBUTION = [
     url: 'https://www.openstreetmap.org/copyright',
   },
 ];
-const aborted: NearbyResult = { kind: 'aborted' };
+const aborted = { kind: 'aborted' } as const;
+const CACHE_ENTRIES = 256;
+const MAX_CACHE_CHARS = 65_536;
+const HOUR_MS = 3_600_000;
+const SEARCH_CACHE_MS = HOUR_MS / 4;
 
 interface GeoapifyOptions {
   apiKey?: string;
   fetcher?: typeof fetch;
 }
 
-interface PendingSearch {
+interface PendingSearch<Result> {
   controller: AbortController;
-  result: Promise<NearbyResult>;
+  result: Promise<Result>;
   subscribers: number;
 }
 
@@ -164,12 +175,15 @@ function parsePlaces(
       nonempty(name);
     if (!englishName) continue;
     const localName = originalName(properties, englishName);
+    const openingHours =
+      nonempty(properties.opening_hours) ?? nonempty(raw?.opening_hours);
 
     const id = `geoapify:${placeId.trim()}`;
     const existing = places.get(id);
     const metadata = locationMetadata(properties);
     if (existing) {
       Object.assign(existing, metadata);
+      existing.openingHours ??= openingHours;
       existing.categories = Array.from(
         new Set([...existing.categories, ...categories]),
       );
@@ -179,6 +193,7 @@ function parsePlaces(
       id,
       name: englishName,
       ...(localName && { originalName: localName }),
+      ...(openingHours && { openingHours }),
       ...(typeof formatted === 'string' && formatted.trim()
         ? { address: formatted.trim() }
         : {}),
@@ -299,7 +314,10 @@ export function createGeoapifyDiscovery({
   fetcher = fetch,
 }: GeoapifyOptions = {}): PlaceDiscovery {
   const key = apiKey?.trim();
-  const pending = new Map<string, PendingSearch>();
+  const cache = new Map<string, DiscoveryCacheEntry>();
+  const nearby = new Map<string, PendingSearch<NearbyResult>>();
+  const details = new Map<string, PendingSearch<PlaceHoursResult>>();
+  const locations = new Map<string, PendingSearch<LocationResult>>();
   let nextStart = 0;
   let retryAt = 0;
   let queue = Promise.resolve();
@@ -311,7 +329,9 @@ export function createGeoapifyDiscovery({
     params: URLSearchParams,
     parse: (json: unknown) => T,
     signal: AbortSignal,
-    timeoutMs = TIMEOUT_MS,
+    timeoutMs: number,
+    observe: DiscoveryLookup | undefined,
+    save: (result: T, json: unknown) => T,
   ): Promise<T | Exclude<LocationResult, { kind: 'results' }>> {
     const turn = queue.then(async () => {
       if (signal.aborted || retryAt > Date.now()) return;
@@ -334,6 +354,7 @@ export function createGeoapifyDiscovery({
     url.searchParams.set('apiKey', key ?? '');
 
     try {
+      observe?.('dispatch');
       const response = await fetcher(url, {
         signal: timeout.signal,
         redirect: 'error',
@@ -352,7 +373,7 @@ export function createGeoapifyDiscovery({
       const json: unknown = await response.json().catch(() => null);
       if (signal.aborted) return { kind: 'aborted' };
       if (timeout.signal.aborted) return { kind: 'timed-out' };
-      return parse(json);
+      return save(parse(json), json);
     } catch {
       if (signal.aborted) return { kind: 'aborted' };
       if (timeout.signal.aborted) return { kind: 'timed-out' };
@@ -363,11 +384,11 @@ export function createGeoapifyDiscovery({
     }
   }
 
-  function subscribe(
-    search: PendingSearch,
+  function subscribe<T>(
+    search: PendingSearch<T>,
     remove: () => void,
     signal?: AbortSignal,
-  ): Promise<NearbyResult> {
+  ): Promise<T | typeof aborted> {
     search.subscribers++;
     return new Promise((resolve) => {
       signal?.addEventListener('abort', cancel, { once: true });
@@ -390,19 +411,135 @@ export function createGeoapifyDiscovery({
     });
   }
 
-  return {
-    placeHours(id, signal) {
-      if (!key) return Promise.resolve({ kind: 'missing-key' });
+  function remember(entry: DiscoveryCacheEntry) {
+    cache.delete(entry.key);
+    cache.set(entry.key, entry);
+    if (cache.size > CACHE_ENTRIES) {
+      const oldest = cache.keys().next().value;
+      if (oldest !== undefined) cache.delete(oldest);
+    }
+  }
+
+  const lookupKey = (path: string, params: URLSearchParams) =>
+    `${path}?${params}`;
+  const detailsParams = (id: string) =>
+    new URLSearchParams({ id, lang: DISCOVERY_LANGUAGE });
+
+  async function freshEntry(queryKey: string) {
+    const stored = cache.get(queryKey);
+    return stored && stored.expiresAt > Date.now()
+      ? stored
+      : readDiscoveryCache(queryKey);
+  }
+
+  function lookup<T extends NearbyResult | LocationResult | PlaceHoursResult>(
+    pending: Map<
+      string,
+      PendingSearch<T | Exclude<LocationResult, { kind: 'results' }>>
+    >,
+    path: string,
+    params: URLSearchParams,
+    parse: (json: unknown) => T,
+    signal?: AbortSignal,
+    timeoutMs = TIMEOUT_MS,
+    observe?: DiscoveryLookup,
+    withExpiry: (result: T, expiresAt: number) => T = (result) => result,
+  ) {
+    if (signal?.aborted) return Promise.resolve(aborted);
+    const queryKey = lookupKey(path, params);
+    const existing = pending.get(queryKey);
+    if (existing) {
+      observe?.('coalesced');
+      return subscribe(existing, () => remove(existing), signal);
+    }
+    const controller = new AbortController();
+    const remove = (
+      search: PendingSearch<T | Exclude<LocationResult, { kind: 'results' }>>,
+    ) => {
+      if (pending.get(queryKey) === search) pending.delete(queryKey);
+    };
+    const result = (async () => {
+      const entry = await freshEntry(queryKey);
+      if (controller.signal.aborted) return aborted;
+      if (entry) {
+        remember(entry);
+        observe?.('cache-hit');
+        return withExpiry(parse(entry.payload), entry.expiresAt);
+      }
+      observe?.('cache-miss');
       return request(
-        '/v2/place-details',
-        new URLSearchParams({ id, lang: DISCOVERY_LANGUAGE }),
+        path,
+        params,
+        parse,
+        controller.signal,
+        timeoutMs,
+        observe,
+        (response, payload) => {
+          if (response.kind !== 'results' && response.kind !== 'details')
+            return response;
+          const ttl =
+            response.kind === 'details' && !response.openingHours
+              ? 6 * HOUR_MS
+              : path === '/v2/places'
+                ? SEARCH_CACHE_MS
+                : 24 * HOUR_MS;
+          const entry = { key: queryKey, expiresAt: Date.now() + ttl, payload };
+          if (JSON.stringify(payload).length <= MAX_CACHE_CHARS) {
+            remember(entry);
+            void writeDiscoveryCache(entry);
+          }
+          return withExpiry(response, entry.expiresAt);
+        },
+      );
+    })();
+    // All three provider result unions share the transport failures.
+    const search = {
+      controller,
+      result: result.finally(() => remove(search)),
+      subscribers: 0,
+    };
+    pending.set(queryKey, search);
+    return subscribe(search, () => remove(search), signal);
+  }
+
+  return {
+    async readCachedPlaceHours(id, signal) {
+      if (signal?.aborted) return;
+      const entry = await new Promise<DiscoveryCacheEntry | undefined>(
+        (resolve, reject) => {
+          const cancel = () => resolve(undefined);
+          signal?.addEventListener('abort', cancel, { once: true });
+          void freshEntry(lookupKey(DETAILS_PATH, detailsParams(id)))
+            .then(resolve, reject)
+            .finally(() => signal?.removeEventListener('abort', cancel));
+        },
+      );
+      if (!entry || entry.expiresAt <= Date.now() || signal?.aborted) return;
+      const result = parsePlaceHours(entry.payload);
+      if (result.kind !== 'details') return;
+      remember(entry);
+      return { ...result, hoursExpireAt: entry.expiresAt };
+    },
+    placeHours(id, signal, observe) {
+      if (!key) return Promise.resolve({ kind: 'missing-key' });
+      return lookup(
+        details,
+        DETAILS_PATH,
+        detailsParams(id),
         parsePlaceHours,
-        signal ?? new AbortController().signal,
+        signal,
+        TIMEOUT_MS,
+        observe,
+        (result, expiresAt) =>
+          result.kind === 'details'
+            ? { ...result, hoursExpireAt: expiresAt }
+            : result,
       );
     },
     searchLocations(text, signal) {
       if (!key) return Promise.resolve({ kind: 'missing-key' });
-      return request(
+      return lookup(
+        locations,
         '/v1/geocode/autocomplete',
         new URLSearchParams({
           text,
@@ -411,14 +548,15 @@ export function createGeoapifyDiscovery({
           lang: DISCOVERY_LANGUAGE,
         }),
         parseLocations,
-        signal ?? new AbortController().signal,
+        signal,
       );
     },
     reverseLocation(point, signal) {
       if (!key) return Promise.resolve({ kind: 'missing-key' });
       if (!isCoordinate(point.lat, point.lng))
         return Promise.resolve({ kind: 'unavailable' });
-      return request(
+      return lookup(
+        locations,
         '/v1/geocode/reverse',
         new URLSearchParams({
           lat: String(point.lat),
@@ -438,10 +576,10 @@ export function createGeoapifyDiscovery({
             ),
           };
         },
-        signal ?? new AbortController().signal,
+        signal,
       );
     },
-    async searchNearby(query, signal) {
+    async searchNearby(query, signal, observe) {
       if (signal?.aborted) return aborted;
       if (!key) return { kind: 'missing-key' };
       const { area, category, offset = 0 } = query;
@@ -458,8 +596,6 @@ export function createGeoapifyDiscovery({
         )
       )
         return { kind: 'invalid-query' };
-      if (retryAt > Date.now()) return { kind: 'rate-limited', retryAt };
-
       const params = new URLSearchParams({
         categories:
           query.restaurantsOnly && category === 'Food'
@@ -470,34 +606,26 @@ export function createGeoapifyDiscovery({
         offset: String(offset),
         lang: DISCOVERY_LANGUAGE,
       });
+      if (query.purpose === 'generation') params.set('conditions', 'named');
       const center = areaCenter(area);
       params.set('bias', `proximity:${center.lng},${center.lat}`);
 
-      const queryKey = params.toString();
-      let search = pending.get(queryKey);
-      if (!search) {
-        const controller = new AbortController();
-        const result = request(
-          '/v2/places',
-          params,
-          (json) => parsePlaces(json, query),
-          controller.signal,
-          PLACES_TIMEOUT_MS,
-        ).finally(() => {
-          if (pending.get(queryKey)?.controller === controller)
-            pending.delete(queryKey);
-        });
-        search = { controller, result, subscribers: 0 };
-        pending.set(queryKey, search);
-      }
-      const subscribedSearch = search;
-      return subscribe(
-        subscribedSearch,
-        () => {
-          if (pending.get(queryKey) === subscribedSearch)
-            pending.delete(queryKey);
-        },
+      return lookup(
+        nearby,
+        '/v2/places',
+        params,
+        (json) => parsePlaces(json, query),
         signal,
+        PLACES_TIMEOUT_MS,
+        observe,
+        (page, expiresAt) => {
+          if (page.kind === 'results') {
+            for (const place of page.places) {
+              if (place.openingHours) place.hoursExpireAt = expiresAt;
+            }
+          }
+          return page;
+        },
       );
     },
   };

@@ -385,28 +385,50 @@ try {
         async () => {
           await context.setOffline(false);
           let liveRequests = 0;
-          let providerVenue = feature(
-            'Fixture Gallery',
-            -73.991,
-            40.719,
-            'entertainment.culture.gallery',
-          );
-          await context.route(
-            'https://api.geoapify.com/v2/places**',
-            (route) => {
-              liveRequests++;
-              return route.fulfill({
-                json: { type: 'FeatureCollection', features: [providerVenue] },
-              });
-            },
-          );
           const saved = () =>
             page.evaluate(() =>
               JSON.parse(localStorage.getItem('active_trip')),
             );
           const original = await saved();
           const lastVenue = original.days[0].stops.at(-1).venue;
-          providerVenue.geometry.coordinates = [lastVenue.lng, lastVenue.lat];
+          const firstMeal = original.days[0].stops.find(
+            (stop) => stop.isMealSlot,
+          );
+          const providerVenues = [
+            feature(
+              'Fixture Gallery',
+              lastVenue.lng,
+              lastVenue.lat,
+              'entertainment.culture.gallery',
+            ),
+            feature(
+              'Fixture Park',
+              lastVenue.lng,
+              lastVenue.lat,
+              'leisure.park',
+            ),
+            feature('Fixture Bistro', firstMeal.venue.lng, firstMeal.venue.lat),
+            feature('Far Staten Island Park', -74.246, 40.514, 'leisure.park'),
+          ];
+          await context.route(
+            'https://api.geoapify.com/v2/places**',
+            (route) => {
+              liveRequests++;
+              const tags = new URL(route.request().url()).searchParams
+                .get('categories')
+                .split(',');
+              return route.fulfill({
+                json: {
+                  type: 'FeatureCollection',
+                  features: providerVenues.filter((venue) =>
+                    venue.properties.categories.some((tag) =>
+                      tags.includes(tag),
+                    ),
+                  ),
+                },
+              });
+            },
+          );
           const catalog = page.getByRole('dialog');
           const add = () =>
             page.getByRole('button', { name: 'Add a stop' }).click();
@@ -487,12 +509,6 @@ try {
             original.days[0].stops.length + 1,
           );
 
-          providerVenue = feature(
-            'Fixture Park',
-            lastVenue.lng,
-            lastVenue.lat,
-            'leisure.park',
-          );
           await gallery.getByRole('button', { name: /Swap venue/ }).click();
           const swap = page.locator('.swap-modal');
           await discover(swap, 'Nature', 'Fixture Park', 'Swap in');
@@ -512,11 +528,6 @@ try {
             .first();
           const before = (await saved()).days[0].stops.find(
             (stop) => stop.isMealSlot,
-          );
-          providerVenue = feature(
-            'Fixture Bistro',
-            before.venue.lng,
-            before.venue.lat,
           );
           await lunch.getByRole('button', { name: /Swap venue/ }).click();
           await discover(swap, 'Food', 'Fixture Bistro', 'Swap in');
@@ -562,12 +573,6 @@ try {
             1,
           );
           const beforeConflict = await saved();
-          providerVenue = feature(
-            'Far Staten Island Park',
-            -74.246,
-            40.514,
-            'leisure.park',
-          );
           await park.getByRole('button', { name: /Swap venue/ }).click();
           await context.route(
             'https://api.geoapify.com/v1/geocode/autocomplete**',
@@ -631,6 +636,10 @@ try {
         'worldwide selected trip, replacement, direct add and offline reload',
         async () => {
           await context.setOffline(false);
+          // The provider data changes for this scenario after the Places cache expires.
+          await page.clock.install({
+            time: new Date(Date.now() + 16 * 60_000),
+          });
           await context.route(
             'https://api.geoapify.com/v1/geocode/autocomplete**',
             (route) =>

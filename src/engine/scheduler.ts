@@ -32,7 +32,8 @@ import {
 
 export interface GenerationContext extends ScheduleOptions {
   hoursByDay?: Record<number, NonNullable<ScheduleOptions['hoursByVenue']>>;
-  allowRevisits?: boolean;
+  allowRevisits?: boolean | 'only';
+  preferInterestVariety?: boolean;
   tripId?: string;
   timestamp?: string;
   onNotice?: (message: string) => void;
@@ -106,6 +107,7 @@ interface PackedSearch {
   options: ScheduleOptions;
   leavesFutureCapacity: (assigned: Set<string>) => boolean;
   compareVisits: (a: Venue, b: Venue) => number;
+  compareActivities: (stops: ScheduledStop[], a: Venue, b: Venue) => number;
 }
 
 function findPackedDay({
@@ -117,6 +119,7 @@ function findPackedDay({
   options,
   leavesFutureCapacity,
   compareVisits,
+  compareActivities,
 }: PackedSearch) {
   let attempts = 0;
   function search(
@@ -140,7 +143,10 @@ function findPackedDay({
         .filter((venue) => !used.has(venue.id))
         .sort(
           (a, b) =>
-            compareVisits(a, b) || compareRoute(a, b) || compareIds(a, b),
+            (meal ? 0 : compareActivities(prefix, a, b)) ||
+            compareVisits(a, b) ||
+            compareRoute(a, b) ||
+            compareIds(a, b),
         );
       for (const venue of ranked) {
         if (attempts >= DAY_SEARCH_LIMIT) break;
@@ -208,6 +214,19 @@ function generateAtTarget(
   );
   const food = sorted.filter((venue) => venue.category === 'Food');
   const visits = new Map<string, number>();
+  const activityCounts = new Map<Category, number>();
+  const compareActivities = (stops: ScheduledStop[], a: Venue, b: Venue) => {
+    if (!context.preferInterestVariety || a.category === b.category) return 0;
+    const score = (category: Category) =>
+      (activityCounts.get(category) ?? 0) +
+      stops.filter(
+        (stop) => !stop.isMealSlot && stop.venue.category === category,
+      ).length;
+    return (
+      score(a.category) - score(b.category) ||
+      Number(a.category === 'Food') - Number(b.category === 'Food')
+    );
+  };
   const available = (venue: Venue) => allowRevisits || !visits.has(venue.id);
   const compareVisits = (a: Venue, b: Venue) =>
     (visits.get(a.id) ?? 0) - (visits.get(b.id) ?? 0);
@@ -328,6 +347,7 @@ function generateAtTarget(
           const db = calculateDistanceMiles(anchor, b);
           return (
             Number(da > 2) - Number(db > 2) ||
+            compareActivities(result, a, b) ||
             (da > 2 ? da - db : 0) ||
             compareDay(a, b) ||
             calculateDistanceMiles(previous, a) -
@@ -363,6 +383,7 @@ function generateAtTarget(
         options: dayOptions,
         leavesFutureCapacity,
         compareVisits: compareDay,
+        compareActivities,
       });
       stops = packed.stops;
       packedExhausted = packed.exhausted;
@@ -392,7 +413,11 @@ function generateAtTarget(
         .sort(compareDay);
     const lunches = stops ? [] : eligibleMeals(dayLunch);
     const dinners = dayLunch === dayDinner ? lunches : eligibleMeals(dayDinner);
-    for (const candidate of stops ? [] : availableActivities.sort(compareDay)) {
+    for (const candidate of stops
+      ? []
+      : availableActivities.sort(
+          (a, b) => compareActivities([], a, b) || compareDay(a, b),
+        )) {
       for (const lunch of lunches) {
         if (lunch.id === candidate.id) continue;
         for (const dinner of dinners) {
@@ -430,6 +455,10 @@ function generateAtTarget(
       );
     stops.forEach((stop) => {
       visits.set(stop.venueId, (visits.get(stop.venueId) ?? 0) + 1);
+      if (!stop.isMealSlot && context.preferInterestVariety) {
+        const { category } = stop.venue;
+        activityCounts.set(category, (activityCounts.get(category) ?? 0) + 1);
+      }
     });
     const metrics = calculateDayMetrics(stops);
     days.push({
@@ -469,7 +498,9 @@ export function generateTrip(
   const revisitAttempts =
     context.allowRevisits !== false &&
     permitsVenueRevisits(pacing, durationDays)
-      ? [false, true]
+      ? context.allowRevisits === 'only'
+        ? [true]
+        : [false, true]
       : [false];
   let lastFailure: SchedulingError | undefined;
   for (const allowRevisits of revisitAttempts) {

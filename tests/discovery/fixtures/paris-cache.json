@@ -1,0 +1,5106 @@
+{
+  "version": 1,
+  "capturedAt": 1796567438700,
+  "totalRows": 57,
+  "inventory": {
+    "autocomplete": {
+      "rows": 1,
+      "expired": 0,
+      "exported": 0
+    },
+    "details": {
+      "rows": 45,
+      "expired": 0,
+      "exported": 45
+    },
+    "places": {
+      "rows": 11,
+      "expired": 11,
+      "exported": 11
+    }
+  },
+  "records": [
+    {
+      "key": "/v2/place-details?id=paris-002&lang=en",
+      "expiresAt": 1796587706266,
+      "payload": {
+        "type": "FeatureCollection",
+        "features": [
+          {
+            "properties": {
+              "feature_type": "details"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "key": "/v2/place-details?id=paris-012&lang=en",
+      "expiresAt": 1796587723485,
+      "payload": {
+        "type": "FeatureCollection",
+        "features": [
+          {
+            "properties": {
+              "feature_type": "details"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "key": "/v2/place-details?id=paris-014&lang=en",
+      "expiresAt": 1796587722958,
+      "payload": {
+        "type": "FeatureCollection",
+        "features": [
+          {
+            "properties": {
+              "feature_type": "details"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "key": "/v2/place-details?id=paris-016&lang=en",
+      "expiresAt": 1796587708635,
+      "payload": {
+        "type": "FeatureCollection",
+        "features": [
+          {
+            "properties": {
+              "feature_type": "details"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "key": "/v2/place-details?id=paris-019&lang=en",
+      "expiresAt": 1796587719325,
+      "payload": {
+        "type": "FeatureCollection",
+        "features": [
+          {
+            "properties": {
+              "feature_type": "details"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "key": "/v2/place-details?id=paris-020&lang=en",
+      "expiresAt": 1796587726437,
+      "payload": {
+        "type": "FeatureCollection",
+        "features": [
+          {
+            "properties": {
+              "feature_type": "details"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "key": "/v2/place-details?id=paris-024&lang=en",
+      "expiresAt": 1796587710062,
+      "payload": {
+        "type": "FeatureCollection",
+        "features": [
+          {
+            "properties": {
+              "feature_type": "details"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "key": "/v2/place-details?id=paris-025&lang=en",
+      "expiresAt": 1796587715519,
+      "payload": {
+        "type": "FeatureCollection",
+        "features": [
+          {
+            "properties": {
+              "feature_type": "details"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "key": "/v2/place-details?id=paris-029&lang=en",
+      "expiresAt": 1796587722260,
+      "payload": {
+        "type": "FeatureCollection",
+        "features": [
+          {
+            "properties": {
+              "feature_type": "details"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "key": "/v2/place-details?id=paris-030&lang=en",
+      "expiresAt": 1796587717096,
+      "payload": {
+        "type": "FeatureCollection",
+        "features": [
+          {
+            "properties": {
+              "feature_type": "details"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "key": "/v2/place-details?id=paris-031&lang=en",
+      "expiresAt": 1796587726750,
+      "payload": {
+        "type": "FeatureCollection",
+        "features": [
+          {
+            "properties": {
+              "feature_type": "details"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "key": "/v2/place-details?id=paris-032&lang=en",
+      "expiresAt": 1796652515257,
+      "payload": {
+        "type": "FeatureCollection",
+        "features": [
+          {
+            "properties": {
+              "opening_hours": "Mo-Fr 07:00-23:00, Sa 09:00-23:00, Su 12:00-22:00",
+              "datasource": {
+                "raw": {
+                  "opening_hours": "Mo-Fr 07:00-23:00, Sa 09:00-23:00, Su 12:00-22:00"
+                }
+              },
+              "feature_type": "details"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "key": "/v2/place-details?id=paris-067&lang=en",
+      "expiresAt": 1796587714149,
+      "payload": {
+        "type": "FeatureCollection",
+        "features": [
+          {
+            "properties": {
+              "feature_type": "details"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "key": "/v2/place-details?id=paris-071&lang=en",
+      "expiresAt": 1796652526867,
+      "payload": {
+        "type": "FeatureCollection",
+        "features": [
+          {
+            "properties": {
+              "opening_hours": "Tu-Su 09:30-18:00; Th 09:30-21:45",
+              "datasource": {
+                "raw": {
+                  "opening_hours": "Tu-Su 09:30-18:00; Th 09:30-21:45"
+                }
+              },
+              "feature_type": "details"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "key": "/v2/place-details?id=paris-074&lang=en",
+      "expiresAt": 1796587718869,
+      "payload": {
+        "type": "FeatureCollection",
+        "features": [
+          {
+            "properties": {
+              "feature_type": "details"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "key": "/v2/place-details?id=paris-077&lang=en",
+      "expiresAt": 1796587721419,
+      "payload": {
+        "type": "FeatureCollection",
+        "features": [
+          {
+            "properties": {
+              "feature_type": "details"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "key": "/v2/place-details?id=paris-079&lang=en",
+      "expiresAt": 1796652509660,
+      "payload": {
+        "type": "FeatureCollection",
+        "features": [
+          {
+            "properties": {
+              "opening_hours": "May-Aug: Mo-Fr 08:00-20:30; May-Aug:Sa,Su,PH 09:00-20:30;Sep: Mo-Fr 08:00-19:30; Sep:Sa,Su,PH 09:00-19:30",
+              "datasource": {
+                "raw": {
+                  "opening_hours": "May-Aug: Mo-Fr 08:00-20:30; May-Aug:Sa,Su,PH 09:00-20:30;Sep: Mo-Fr 08:00-19:30; Sep:Sa,Su,PH 09:00-19:30"
+                }
+              },
+              "feature_type": "details"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "key": "/v2/place-details?id=paris-085&lang=en",
+      "expiresAt": 1796587724499,
+      "payload": {
+        "type": "FeatureCollection",
+        "features": [
+          {
+            "properties": {
+              "feature_type": "details"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "key": "/v2/place-details?id=paris-099&lang=en",
+      "expiresAt": 1796587710441,
+      "payload": {
+        "type": "FeatureCollection",
+        "features": [
+          {
+            "properties": {
+              "feature_type": "details"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "key": "/v2/place-details?id=paris-102&lang=en",
+      "expiresAt": 1796587724497,
+      "payload": {
+        "type": "FeatureCollection",
+        "features": [
+          {
+            "properties": {
+              "feature_type": "details"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "key": "/v2/place-details?id=paris-103&lang=en",
+      "expiresAt": 1796587707907,
+      "payload": {
+        "type": "FeatureCollection",
+        "features": [
+          {
+            "properties": {
+              "feature_type": "details"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "key": "/v2/place-details?id=paris-113&lang=en",
+      "expiresAt": 1796587721114,
+      "payload": {
+        "type": "FeatureCollection",
+        "features": [
+          {
+            "properties": {
+              "feature_type": "details"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "key": "/v2/place-details?id=paris-121&lang=en",
+      "expiresAt": 1796587725927,
+      "payload": {
+        "type": "FeatureCollection",
+        "features": [
+          {
+            "properties": {
+              "feature_type": "details"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "key": "/v2/place-details?id=paris-123&lang=en",
+      "expiresAt": 1796587725269,
+      "payload": {
+        "type": "FeatureCollection",
+        "features": [
+          {
+            "properties": {
+              "feature_type": "details"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "key": "/v2/place-details?id=paris-130&lang=en",
+      "expiresAt": 1796587706034,
+      "payload": {
+        "type": "FeatureCollection",
+        "features": [
+          {
+            "properties": {
+              "feature_type": "details"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "key": "/v2/place-details?id=paris-135&lang=en",
+      "expiresAt": 1796587719991,
+      "payload": {
+        "type": "FeatureCollection",
+        "features": [
+          {
+            "properties": {
+              "feature_type": "details"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "key": "/v2/place-details?id=paris-136&lang=en",
+      "expiresAt": 1796587721883,
+      "payload": {
+        "type": "FeatureCollection",
+        "features": [
+          {
+            "properties": {
+              "feature_type": "details"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "key": "/v2/place-details?id=paris-139&lang=en",
+      "expiresAt": 1796587713026,
+      "payload": {
+        "type": "FeatureCollection",
+        "features": [
+          {
+            "properties": {
+              "feature_type": "details"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "key": "/v2/place-details?id=paris-142&lang=en",
+      "expiresAt": 1796587724961,
+      "payload": {
+        "type": "FeatureCollection",
+        "features": [
+          {
+            "properties": {
+              "feature_type": "details"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "key": "/v2/place-details?id=paris-145&lang=en",
+      "expiresAt": 1796587713798,
+      "payload": {
+        "type": "FeatureCollection",
+        "features": [
+          {
+            "properties": {
+              "feature_type": "details"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "key": "/v2/place-details?id=paris-151&lang=en",
+      "expiresAt": 1796587711492,
+      "payload": {
+        "type": "FeatureCollection",
+        "features": [
+          {
+            "properties": {
+              "feature_type": "details"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "key": "/v2/place-details?id=paris-155&lang=en",
+      "expiresAt": 1796587719992,
+      "payload": {
+        "type": "FeatureCollection",
+        "features": [
+          {
+            "properties": {
+              "feature_type": "details"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "key": "/v2/place-details?id=paris-156&lang=en",
+      "expiresAt": 1796587717429,
+      "payload": {
+        "type": "FeatureCollection",
+        "features": [
+          {
+            "properties": {
+              "feature_type": "details"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "key": "/v2/place-details?id=paris-169&lang=en",
+      "expiresAt": 1796587716302,
+      "payload": {
+        "type": "FeatureCollection",
+        "features": [
+          {
+            "properties": {
+              "feature_type": "details"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "key": "/v2/place-details?id=paris-172&lang=en",
+      "expiresAt": 1796587717736,
+      "payload": {
+        "type": "FeatureCollection",
+        "features": [
+          {
+            "properties": {
+              "feature_type": "details"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "key": "/v2/place-details?id=paris-173&lang=en",
+      "expiresAt": 1796587718439,
+      "payload": {
+        "type": "FeatureCollection",
+        "features": [
+          {
+            "properties": {
+              "feature_type": "details"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "key": "/v2/place-details?id=paris-174&lang=en",
+      "expiresAt": 1796587705960,
+      "payload": {
+        "type": "FeatureCollection",
+        "features": [
+          {
+            "properties": {
+              "feature_type": "details"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "key": "/v2/place-details?id=paris-178&lang=en",
+      "expiresAt": 1796587711793,
+      "payload": {
+        "type": "FeatureCollection",
+        "features": [
+          {
+            "properties": {
+              "feature_type": "details"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "key": "/v2/place-details?id=paris-187&lang=en",
+      "expiresAt": 1796587714766,
+      "payload": {
+        "type": "FeatureCollection",
+        "features": [
+          {
+            "properties": {
+              "feature_type": "details"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "key": "/v2/place-details?id=paris-191&lang=en",
+      "expiresAt": 1796587718871,
+      "payload": {
+        "type": "FeatureCollection",
+        "features": [
+          {
+            "properties": {
+              "feature_type": "details"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "key": "/v2/place-details?id=paris-195&lang=en",
+      "expiresAt": 1796587711079,
+      "payload": {
+        "type": "FeatureCollection",
+        "features": [
+          {
+            "properties": {
+              "feature_type": "details"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "key": "/v2/place-details?id=paris-202&lang=en",
+      "expiresAt": 1796587707600,
+      "payload": {
+        "type": "FeatureCollection",
+        "features": [
+          {
+            "properties": {
+              "feature_type": "details"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "key": "/v2/place-details?id=paris-213&lang=en",
+      "expiresAt": 1796587706638,
+      "payload": {
+        "type": "FeatureCollection",
+        "features": [
+          {
+            "properties": {
+              "feature_type": "details"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "key": "/v2/place-details?id=paris-214&lang=en",
+      "expiresAt": 1796587709197,
+      "payload": {
+        "type": "FeatureCollection",
+        "features": [
+          {
+            "properties": {
+              "feature_type": "details"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "key": "/v2/place-details?id=paris-215&lang=en",
+      "expiresAt": 1796652521526,
+      "payload": {
+        "type": "FeatureCollection",
+        "features": [
+          {
+            "properties": {
+              "opening_hours": "We-Su 13:00-18:00; Jan 01,May 01,Aug 15,Nov 01,Dec 25 off",
+              "datasource": {
+                "raw": {
+                  "opening_hours": "We-Su 13:00-18:00; Jan 01,May 01,Aug 15,Nov 01,Dec 25 off"
+                }
+              },
+              "feature_type": "details"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "key": "/v2/places?categories=catering.bar%2Ccatering.pub%2Cadult.nightclub&filter=circle%3A2.320041%2C48.8588897%2C5000&limit=20&offset=0&lang=en&conditions=named&bias=proximity%3A2.320041%2C48.8588897",
+      "expiresAt": 1796566986339,
+      "payload": {
+        "type": "FeatureCollection",
+        "features": [
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.3226573, 48.85813]
+            },
+            "properties": {
+              "place_id": "paris-103",
+              "name": "Venue 001",
+              "formatted": "Address 001",
+              "country_code": "fr",
+              "categories": [
+                "catering",
+                "catering.bar",
+                "wheelchair",
+                "wheelchair.limited"
+              ]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.3202208, 48.8612307]
+            },
+            "properties": {
+              "place_id": "paris-195",
+              "name": "Venue 002",
+              "formatted": "Address 002",
+              "country_code": "fr",
+              "categories": ["catering", "catering.bar"]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.3172789, 48.8566137]
+            },
+            "properties": {
+              "place_id": "paris-187",
+              "name": "Venue 003",
+              "formatted": "Address 003",
+              "country_code": "fr",
+              "categories": ["catering", "catering.bar"]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.3173241, 48.856582]
+            },
+            "properties": {
+              "place_id": "paris-097",
+              "name": "Venue 003",
+              "formatted": "Address 003",
+              "country_code": "fr",
+              "categories": ["catering", "catering.bar"]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.3217663, 48.8616388]
+            },
+            "properties": {
+              "place_id": "paris-155",
+              "name": "Venue 004",
+              "formatted": "Address 004",
+              "country_code": "fr",
+              "categories": ["catering", "catering.bar"]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.322485087305285, 48.862115760352935]
+            },
+            "properties": {
+              "place_id": "paris-029",
+              "name": "Venue 005",
+              "formatted": "Address 005",
+              "country_code": "fr",
+              "categories": [
+                "building",
+                "building.catering",
+                "building.residential",
+                "catering",
+                "catering.bar"
+              ]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.3267487, 48.8566851]
+            },
+            "properties": {
+              "place_id": "paris-123",
+              "name": "Venue 006",
+              "formatted": "Address 006",
+              "country_code": "fr",
+              "categories": ["catering", "catering.pub"]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.315500925448464, 48.86307379304844]
+            },
+            "properties": {
+              "opening_hours": "We-Fr 17:00-01:30; Sa 12:00-01:30; Su 12:00-00:00",
+              "datasource": {
+                "raw": {
+                  "opening_hours": "We-Fr 17:00-01:30; Sa 12:00-01:30; Su 12:00-00:00"
+                }
+              },
+              "place_id": "paris-091",
+              "name": "Venue 007",
+              "formatted": "Address 007",
+              "country_code": "fr",
+              "categories": ["catering", "catering.bar"]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.3155179393891827, 48.86332716227724]
+            },
+            "properties": {
+              "opening_hours": "Tu 18:00-24:00, We 18:00-00:30, Th,Fr 18:00-01:30, Sa 12:00-01:30, Su 12:00-00:30",
+              "datasource": {
+                "raw": {
+                  "opening_hours": "Tu 18:00-24:00, We 18:00-00:30, Th,Fr 18:00-01:30, Sa 12:00-01:30, Su 12:00-00:30"
+                }
+              },
+              "place_id": "paris-148",
+              "name": "Venue 007",
+              "formatted": "Address 007",
+              "country_code": "fr",
+              "categories": [
+                "building",
+                "building.catering",
+                "building.residential",
+                "building.sport",
+                "catering",
+                "catering.bar",
+                "wheelchair",
+                "wheelchair.yes"
+              ]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.3148860064944228, 48.86332523373559]
+            },
+            "properties": {
+              "place_id": "paris-124",
+              "name": "Venue 008",
+              "formatted": "Address 008",
+              "country_code": "fr",
+              "categories": [
+                "building",
+                "building.catering",
+                "building.residential",
+                "catering",
+                "catering.bar"
+              ]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.3094175, 48.8604089]
+            },
+            "properties": {
+              "place_id": "paris-006",
+              "name": "Venue 009",
+              "formatted": "Address 009",
+              "country_code": "fr",
+              "categories": ["catering", "catering.bar"]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.3303533, 48.85654]
+            },
+            "properties": {
+              "opening_hours": "17:00-01:00",
+              "datasource": {
+                "raw": {
+                  "opening_hours": "17:00-01:00"
+                }
+              },
+              "place_id": "paris-086",
+              "name": "Venue 010",
+              "formatted": "Address 010",
+              "country_code": "fr",
+              "categories": ["catering", "catering.bar"]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.3177557, 48.8518092]
+            },
+            "properties": {
+              "opening_hours": "Mo-Sa 11:00-21:30",
+              "datasource": {
+                "raw": {
+                  "opening_hours": "Mo-Sa 11:00-21:30"
+                }
+              },
+              "place_id": "paris-186",
+              "name": "Venue 011",
+              "formatted": "Address 011",
+              "country_code": "fr",
+              "categories": ["catering", "catering.bar"]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.3292688, 48.8549722]
+            },
+            "properties": {
+              "place_id": "paris-183",
+              "name": "Venue 012",
+              "formatted": "Address 012",
+              "country_code": "fr",
+              "categories": ["catering", "catering.bar"]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.3261965, 48.8528198]
+            },
+            "properties": {
+              "place_id": "paris-154",
+              "name": "Venue 013",
+              "formatted": "Address 013",
+              "country_code": "fr",
+              "categories": ["catering", "catering.bar"]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.3192089, 48.8516041]
+            },
+            "properties": {
+              "place_id": "paris-157",
+              "name": "Venue 014",
+              "formatted": "Address 014",
+              "country_code": "fr",
+              "categories": ["catering", "catering.bar"]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.3099184835953657, 48.86312251299915]
+            },
+            "properties": {
+              "opening_hours": "Mo-Su 12:00-24:00",
+              "datasource": {
+                "raw": {
+                  "opening_hours": "Mo-Su 12:00-24:00"
+                }
+              },
+              "place_id": "paris-105",
+              "name": "Venue 015",
+              "formatted": "Address 015",
+              "country_code": "fr",
+              "categories": [
+                "building",
+                "building.catering",
+                "building.tourism",
+                "catering",
+                "catering.bar",
+                "entertainment",
+                "entertainment.museum",
+                "no_fee",
+                "no_fee.no"
+              ]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.3248844, 48.8661943]
+            },
+            "properties": {
+              "place_id": "paris-052",
+              "name": "Venue 016",
+              "formatted": "Address 016",
+              "country_code": "fr",
+              "categories": ["catering", "catering.bar"]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.330454, 48.854621]
+            },
+            "properties": {
+              "place_id": "paris-163",
+              "name": "Venue 017",
+              "formatted": "Address 017",
+              "country_code": "fr",
+              "categories": ["catering", "catering.bar"]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.307114, 48.8578262]
+            },
+            "properties": {
+              "place_id": "paris-087",
+              "name": "Venue 018",
+              "formatted": "Address 018",
+              "country_code": "fr",
+              "categories": ["catering", "catering.pub"]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "key": "/v2/places?categories=catering.bar%2Ccatering.pub%2Cadult.nightclub&filter=circle%3A2.320041%2C48.8588897%2C5000&limit=20&offset=20&lang=en&conditions=named&bias=proximity%3A2.320041%2C48.8588897",
+      "expiresAt": 1796566993985,
+      "payload": {
+        "type": "FeatureCollection",
+        "features": [
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.3258739, 48.8668365]
+            },
+            "properties": {
+              "place_id": "paris-159",
+              "name": "Venue 019",
+              "formatted": "Address 019",
+              "country_code": "fr",
+              "categories": ["catering", "catering.bar"]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.3066826, 48.8594775]
+            },
+            "properties": {
+              "place_id": "paris-140",
+              "name": "Venue 020",
+              "formatted": "Address 020",
+              "country_code": "fr",
+              "categories": ["catering", "catering.bar"]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.3314095, 48.8540194]
+            },
+            "properties": {
+              "opening_hours": "Tu-Sa 17:00-01:00",
+              "datasource": {
+                "raw": {
+                  "opening_hours": "Tu-Sa 17:00-01:00"
+                }
+              },
+              "place_id": "paris-098",
+              "name": "Venue 021",
+              "formatted": "Address 021",
+              "country_code": "fr",
+              "categories": ["catering", "catering.bar"]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.3295596, 48.8653117]
+            },
+            "properties": {
+              "place_id": "paris-152",
+              "name": "Venue 022",
+              "formatted": "Address 022",
+              "country_code": "fr",
+              "categories": ["catering", "catering.pub"]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.3303991, 48.8528888]
+            },
+            "properties": {
+              "opening_hours": "Tu-Sa 19:00-01:30",
+              "datasource": {
+                "raw": {
+                  "opening_hours": "Tu-Sa 19:00-01:30"
+                }
+              },
+              "place_id": "paris-184",
+              "name": "Venue 023",
+              "formatted": "Address 023",
+              "country_code": "fr",
+              "categories": ["catering", "catering.bar"]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.3305063, 48.8527996]
+            },
+            "properties": {
+              "opening_hours": "12:00-14:30,19:00-23:00",
+              "datasource": {
+                "raw": {
+                  "opening_hours": "12:00-14:30,19:00-23:00"
+                }
+              },
+              "place_id": "paris-179",
+              "name": "Venue 024",
+              "formatted": "Address 024",
+              "country_code": "fr",
+              "categories": ["catering", "catering.pub"]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.3079693, 48.8542175]
+            },
+            "properties": {
+              "place_id": "paris-065",
+              "name": "Venue 025",
+              "formatted": "Address 025",
+              "country_code": "fr",
+              "categories": ["catering", "catering.bar"]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.331156, 48.8531322]
+            },
+            "properties": {
+              "opening_hours": "Tu-Su 18:00-05:00",
+              "datasource": {
+                "raw": {
+                  "opening_hours": "Tu-Su 18:00-05:00"
+                }
+              },
+              "place_id": "paris-073",
+              "name": "Venue 026",
+              "formatted": "Address 026",
+              "country_code": "fr",
+              "categories": ["catering", "catering.bar"]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.3061539, 48.8570216]
+            },
+            "properties": {
+              "place_id": "paris-175",
+              "name": "Venue 027",
+              "formatted": "Address 027",
+              "country_code": "fr",
+              "categories": ["catering", "catering.bar"]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.3223938, 48.849255]
+            },
+            "properties": {
+              "opening_hours": "Mo-Sa 18:00-24:00",
+              "datasource": {
+                "raw": {
+                  "opening_hours": "Mo-Sa 18:00-24:00"
+                }
+              },
+              "place_id": "paris-023",
+              "name": "Venue 028",
+              "formatted": "Address 028",
+              "country_code": "fr",
+              "categories": ["catering", "catering.bar"]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.3323853, 48.8643742]
+            },
+            "properties": {
+              "place_id": "paris-117",
+              "name": "Venue 029",
+              "formatted": "Address 029",
+              "country_code": "fr",
+              "categories": [
+                "catering",
+                "catering.bar",
+                "wheelchair",
+                "wheelchair.yes"
+              ]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.3345485, 48.856255]
+            },
+            "properties": {
+              "opening_hours": "Mo-Sa 11:00-02:00; Su 14:00-02:00",
+              "datasource": {
+                "raw": {
+                  "opening_hours": "Mo-Sa 11:00-02:00; Su 14:00-02:00"
+                }
+              },
+              "place_id": "paris-028",
+              "name": "Venue 030",
+              "formatted": "Address 030",
+              "country_code": "fr",
+              "categories": ["catering", "catering.bar"]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.3319024, 48.8654052]
+            },
+            "properties": {
+              "opening_hours": "Su-Mo closed",
+              "datasource": {
+                "raw": {
+                  "opening_hours": "Su-Mo closed"
+                }
+              },
+              "place_id": "paris-018",
+              "name": "Venue 031",
+              "formatted": "Address 031",
+              "country_code": "fr",
+              "categories": ["catering", "catering.bar"]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.3337414, 48.8639611]
+            },
+            "properties": {
+              "place_id": "paris-204",
+              "name": "Venue 032",
+              "formatted": "Address 032",
+              "country_code": "fr",
+              "categories": ["catering", "catering.bar"]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.333935948290807, 48.863787490168455]
+            },
+            "properties": {
+              "place_id": "paris-037",
+              "name": "Venue 033",
+              "formatted": "Address 033",
+              "country_code": "fr",
+              "categories": [
+                "building",
+                "building.catering",
+                "catering",
+                "catering.bar"
+              ]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.3313738, 48.8661799]
+            },
+            "properties": {
+              "opening_hours": "Mo-Sa 09:00-16:00,18:00-24:00",
+              "datasource": {
+                "raw": {
+                  "opening_hours": "Mo-Sa 09:00-16:00,18:00-24:00"
+                }
+              },
+              "place_id": "paris-129",
+              "name": "Venue 034",
+              "formatted": "Address 034",
+              "country_code": "fr",
+              "categories": ["catering", "catering.bar"]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.3334337, 48.8533251]
+            },
+            "properties": {
+              "place_id": "paris-218",
+              "name": "Venue 035",
+              "formatted": "Address 035",
+              "country_code": "fr",
+              "categories": ["catering", "catering.pub"]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.3220282, 48.8693394]
+            },
+            "properties": {
+              "place_id": "paris-040",
+              "name": "Venue 036",
+              "formatted": "Address 036",
+              "country_code": "fr",
+              "categories": ["catering", "catering.bar"]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.3230122, 48.8696624]
+            },
+            "properties": {
+              "place_id": "paris-007",
+              "name": "Venue 037",
+              "formatted": "Address 037",
+              "country_code": "fr",
+              "categories": ["catering", "catering.bar"]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.3304393, 48.8503504]
+            },
+            "properties": {
+              "opening_hours": "Mo 11:00-23:59; Tu-Sa 00:00-01:00, 11:00-23:59; Su 00:00-01:00",
+              "datasource": {
+                "raw": {
+                  "opening_hours": "Mo 11:00-23:59; Tu-Sa 00:00-01:00, 11:00-23:59; Su 00:00-01:00"
+                }
+              },
+              "place_id": "paris-069",
+              "name": "Venue 038",
+              "formatted": "Address 038",
+              "country_code": "fr",
+              "categories": ["catering", "catering.bar"]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "key": "/v2/places?categories=catering.restaurant&filter=circle%3A2.320041%2C48.8588897%2C5000&limit=20&offset=0&lang=en&conditions=named&bias=proximity%3A2.320041%2C48.8588897",
+      "expiresAt": 1796566982995,
+      "payload": {
+        "type": "FeatureCollection",
+        "features": [
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.3203015, 48.8590248]
+            },
+            "properties": {
+              "opening_hours": "Mo-Fr 08:00-02:00; Sa-Su 10:00-02:00",
+              "datasource": {
+                "raw": {
+                  "opening_hours": "Mo-Fr 08:00-02:00; Sa-Su 10:00-02:00"
+                }
+              },
+              "place_id": "paris-170",
+              "name": "Venue 039",
+              "formatted": "Address 039",
+              "country_code": "fr",
+              "categories": [
+                "catering",
+                "catering.restaurant",
+                "catering.restaurant.french",
+                "vegan",
+                "vegetarian"
+              ]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.3189404, 48.8576603]
+            },
+            "properties": {
+              "opening_hours": "Mo-Su 12:00-14:30, 19:00-23:00",
+              "datasource": {
+                "raw": {
+                  "opening_hours": "Mo-Su 12:00-14:30, 19:00-23:00"
+                }
+              },
+              "place_id": "paris-049",
+              "name": "Venue 040",
+              "formatted": "Address 040",
+              "country_code": "fr",
+              "categories": [
+                "catering",
+                "catering.restaurant",
+                "catering.restaurant.french"
+              ]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.3176093, 48.8581182]
+            },
+            "properties": {
+              "opening_hours": "Tu 19:00-01:00; We 19:00-01:00; Th 19:00-01:00; Fr 19:00-01:00; Sa 19:00-01:00",
+              "datasource": {
+                "raw": {
+                  "opening_hours": "Tu 19:00-01:00; We 19:00-01:00; Th 19:00-01:00; Fr 19:00-01:00; Sa 19:00-01:00"
+                }
+              },
+              "place_id": "paris-084",
+              "name": "Venue 041",
+              "formatted": "Address 041",
+              "country_code": "fr",
+              "categories": [
+                "catering",
+                "catering.restaurant",
+                "catering.restaurant.french",
+                "internet_access",
+                "internet_access.free"
+              ]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.3192994, 48.8606285]
+            },
+            "properties": {
+              "opening_hours": "Mo 18:30-21:30; Tu-Fr 09:00-21:30",
+              "datasource": {
+                "raw": {
+                  "opening_hours": "Mo 18:30-21:30; Tu-Fr 09:00-21:30"
+                }
+              },
+              "place_id": "paris-039",
+              "name": "Venue 042",
+              "formatted": "Address 042",
+              "country_code": "fr",
+              "categories": [
+                "catering",
+                "catering.restaurant",
+                "catering.restaurant.french"
+              ]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.3189419, 48.8572337]
+            },
+            "properties": {
+              "place_id": "paris-174",
+              "name": "Venue 043",
+              "formatted": "Address 043",
+              "country_code": "fr",
+              "categories": [
+                "catering",
+                "catering.restaurant",
+                "catering.restaurant.italian",
+                "catering.restaurant.pizza"
+              ]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.3192039, 48.8571504]
+            },
+            "properties": {
+              "opening_hours": "Mo-Fr 12:00-14:00, 19:00-20:00",
+              "datasource": {
+                "raw": {
+                  "opening_hours": "Mo-Fr 12:00-14:00, 19:00-20:00"
+                }
+              },
+              "place_id": "paris-134",
+              "name": "Venue 044",
+              "formatted": "Address 044",
+              "country_code": "fr",
+              "categories": ["catering", "catering.restaurant"]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.319168, 48.8606352]
+            },
+            "properties": {
+              "place_id": "paris-016",
+              "name": "Venue 045",
+              "formatted": "Address 045",
+              "country_code": "fr",
+              "categories": ["catering", "catering.restaurant"]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.318248, 48.8574303]
+            },
+            "properties": {
+              "place_id": "paris-151",
+              "name": "Venue 046",
+              "formatted": "Address 046",
+              "country_code": "fr",
+              "categories": [
+                "catering",
+                "catering.restaurant",
+                "catering.restaurant.asian"
+              ]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.3189149, 48.860642]
+            },
+            "properties": {
+              "opening_hours": "Mo-Fr 07:00-23:00, Sa 09:00-23:00, Su 12:00-22:00",
+              "datasource": {
+                "raw": {
+                  "opening_hours": "Mo-Fr 07:00-23:00, Sa 09:00-23:00, Su 12:00-22:00"
+                }
+              },
+              "place_id": "paris-032",
+              "name": "Venue 047",
+              "formatted": "Address 047",
+              "country_code": "fr",
+              "categories": [
+                "catering",
+                "catering.restaurant",
+                "catering.restaurant.french"
+              ]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.318298, 48.8572728]
+            },
+            "properties": {
+              "place_id": "paris-172",
+              "name": "Venue 048",
+              "formatted": "Address 048",
+              "country_code": "fr",
+              "categories": ["catering", "catering.restaurant"]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.323349, 48.8588292]
+            },
+            "properties": {
+              "opening_hours": "Mo-Su 11:00-16:30",
+              "datasource": {
+                "raw": {
+                  "opening_hours": "Mo-Su 11:00-16:30"
+                }
+              },
+              "place_id": "paris-208",
+              "name": "Venue 049",
+              "formatted": "Address 049",
+              "country_code": "fr",
+              "categories": ["catering", "catering.restaurant"]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.3234187, 48.8589178]
+            },
+            "properties": {
+              "place_id": "paris-135",
+              "name": "Venue 050",
+              "formatted": "Address 050",
+              "country_code": "fr",
+              "categories": ["catering", "catering.restaurant"]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.3234632, 48.8589724]
+            },
+            "properties": {
+              "place_id": "paris-014",
+              "name": "Venue 051",
+              "formatted": "Address 051",
+              "country_code": "fr",
+              "categories": [
+                "catering",
+                "catering.restaurant",
+                "catering.restaurant.chinese"
+              ]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.3235251, 48.8592347]
+            },
+            "properties": {
+              "opening_hours": "Mo-Sa 12:00-14:30,18:30-22:30; Su 12:00-14:00",
+              "datasource": {
+                "raw": {
+                  "opening_hours": "Mo-Sa 12:00-14:30,18:30-22:30; Su 12:00-14:00"
+                }
+              },
+              "place_id": "paris-026",
+              "name": "Venue 052",
+              "formatted": "Address 052",
+              "country_code": "fr",
+              "categories": [
+                "catering",
+                "catering.restaurant",
+                "catering.restaurant.italian",
+                "vegetarian"
+              ]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.3173284, 48.8572636]
+            },
+            "properties": {
+              "opening_hours": "Tu-Sa 14:00-19:00",
+              "datasource": {
+                "raw": {
+                  "opening_hours": "Tu-Sa 14:00-19:00"
+                }
+              },
+              "place_id": "paris-095",
+              "name": "Venue 053",
+              "formatted": "Address 053",
+              "country_code": "fr",
+              "categories": [
+                "catering",
+                "catering.restaurant",
+                "catering.restaurant.italian"
+              ]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.323762, 48.8593036]
+            },
+            "properties": {
+              "opening_hours": "Tu-Su 08:00-19:00",
+              "datasource": {
+                "raw": {
+                  "opening_hours": "Tu-Su 08:00-19:00"
+                }
+              },
+              "place_id": "paris-022",
+              "name": "Venue 054",
+              "formatted": "Address 054",
+              "country_code": "fr",
+              "categories": ["catering", "catering.restaurant"]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.3209804, 48.856441]
+            },
+            "properties": {
+              "place_id": "paris-121",
+              "name": "Venue 055",
+              "formatted": "Address 055",
+              "country_code": "fr",
+              "categories": ["catering", "catering.restaurant"]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.3208139, 48.8562038]
+            },
+            "properties": {
+              "place_id": "paris-081",
+              "name": "Venue 056",
+              "formatted": "Address 056",
+              "country_code": "fr",
+              "categories": ["catering", "catering.restaurant"]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.3207286, 48.8560917]
+            },
+            "properties": {
+              "place_id": "paris-125",
+              "name": "Venue 057",
+              "formatted": "Address 057",
+              "country_code": "fr",
+              "categories": ["catering", "catering.restaurant"]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.3155344, 48.8600385]
+            },
+            "properties": {
+              "place_id": "paris-138",
+              "name": "Venue 058",
+              "formatted": "Address 058",
+              "country_code": "fr",
+              "categories": ["catering", "catering.restaurant"]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "key": "/v2/places?categories=catering.restaurant&filter=circle%3A2.320041%2C48.8588897%2C5000&limit=20&offset=20&lang=en&conditions=named&bias=proximity%3A2.320041%2C48.8588897",
+      "expiresAt": 1796566991565,
+      "payload": {
+        "type": "FeatureCollection",
+        "features": [
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.3170116, 48.8562753]
+            },
+            "properties": {
+              "opening_hours": "Mo-Fr 12:00-14:00,19:30-22:00",
+              "datasource": {
+                "raw": {
+                  "opening_hours": "Mo-Fr 12:00-14:00,19:30-22:00"
+                }
+              },
+              "place_id": "paris-217",
+              "name": "Venue 059",
+              "formatted": "Address 059",
+              "country_code": "fr",
+              "categories": ["catering", "catering.restaurant"]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.325015, 48.85982]
+            },
+            "properties": {
+              "place_id": "paris-209",
+              "name": "Venue 060",
+              "formatted": "Address 060",
+              "country_code": "fr",
+              "categories": [
+                "catering",
+                "catering.restaurant",
+                "wheelchair",
+                "wheelchair.limited"
+              ]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.3252357, 48.859764]
+            },
+            "properties": {
+              "place_id": "paris-210",
+              "name": "Venue 061",
+              "formatted": "Address 061",
+              "country_code": "fr",
+              "categories": ["catering", "catering.restaurant"]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.3170135, 48.855754]
+            },
+            "properties": {
+              "opening_hours": "Mo-Fr 12:00-14:30, 19:30-22:30",
+              "datasource": {
+                "raw": {
+                  "opening_hours": "Mo-Fr 12:00-14:30, 19:30-22:30"
+                }
+              },
+              "place_id": "paris-164",
+              "name": "Venue 062",
+              "formatted": "Address 062",
+              "country_code": "fr",
+              "categories": [
+                "catering",
+                "catering.restaurant",
+                "vegan",
+                "vegetarian",
+                "vegetarian.only"
+              ]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.3201429, 48.855089]
+            },
+            "properties": {
+              "place_id": "paris-096",
+              "name": "Venue 063",
+              "formatted": "Address 063",
+              "country_code": "fr",
+              "categories": [
+                "catering",
+                "catering.restaurant",
+                "catering.restaurant.italian"
+              ]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.3259243, 48.8588447]
+            },
+            "properties": {
+              "opening_hours": "Mo-Fr 12:00-14:00,19:00-22:00",
+              "datasource": {
+                "raw": {
+                  "opening_hours": "Mo-Fr 12:00-14:00,19:00-22:00"
+                }
+              },
+              "place_id": "paris-004",
+              "name": "Venue 064",
+              "formatted": "Address 064",
+              "country_code": "fr",
+              "categories": ["catering", "catering.restaurant"]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.3255957, 48.8602576]
+            },
+            "properties": {
+              "place_id": "paris-205",
+              "name": "Venue 065",
+              "formatted": "Address 065",
+              "country_code": "fr",
+              "categories": [
+                "catering",
+                "catering.restaurant",
+                "catering.restaurant.french"
+              ]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.3157552, 48.8558632]
+            },
+            "properties": {
+              "opening_hours": "Tu-Su 10:00-17:30",
+              "datasource": {
+                "raw": {
+                  "opening_hours": "Tu-Su 10:00-17:30"
+                }
+              },
+              "place_id": "paris-201",
+              "name": "Venue 066",
+              "formatted": "Address 066",
+              "country_code": "fr",
+              "categories": ["catering", "catering.restaurant"]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.3250621, 48.8563886]
+            },
+            "properties": {
+              "place_id": "paris-064",
+              "name": "Venue 067",
+              "formatted": "Address 067",
+              "country_code": "fr",
+              "categories": [
+                "catering",
+                "catering.restaurant",
+                "catering.restaurant.chinese"
+              ]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.3261376, 48.8603116]
+            },
+            "properties": {
+              "opening_hours": "Fr-We,PH 10:30-16:45; Th 11:00-15:30",
+              "datasource": {
+                "raw": {
+                  "opening_hours": "Fr-We,PH 10:30-16:45; Th 11:00-15:30"
+                }
+              },
+              "place_id": "paris-153",
+              "name": "Venue 068",
+              "formatted": "Address 068",
+              "country_code": "fr",
+              "categories": [
+                "catering",
+                "catering.restaurant",
+                "vegan",
+                "vegetarian",
+                "wheelchair",
+                "wheelchair.yes"
+              ]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.3249205, 48.8560384]
+            },
+            "properties": {
+              "place_id": "paris-080",
+              "name": "Venue 069",
+              "formatted": "Address 069",
+              "country_code": "fr",
+              "categories": [
+                "catering",
+                "catering.restaurant",
+                "catering.restaurant.pizza"
+              ]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.3266501, 48.8586765]
+            },
+            "properties": {
+              "place_id": "paris-128",
+              "name": "Venue 070",
+              "formatted": "Address 070",
+              "country_code": "fr",
+              "categories": ["catering", "catering.restaurant"]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.3146849, 48.8616662]
+            },
+            "properties": {
+              "place_id": "paris-045",
+              "name": "Venue 071",
+              "formatted": "Address 071",
+              "country_code": "fr",
+              "categories": ["catering", "catering.restaurant"]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.3268817, 48.8587167]
+            },
+            "properties": {
+              "place_id": "paris-109",
+              "name": "Venue 072",
+              "formatted": "Address 072",
+              "country_code": "fr",
+              "categories": [
+                "catering",
+                "catering.restaurant",
+                "catering.restaurant.vietnamese"
+              ]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.3269412, 48.8585762]
+            },
+            "properties": {
+              "opening_hours": "Mo-Fr 12:00-14:30, Sa-Su 12:00-15:00, Su-Th 19:30-22:30, Fr-Sa 19:30-23:00",
+              "datasource": {
+                "raw": {
+                  "opening_hours": "Mo-Fr 12:00-14:30, Sa-Su 12:00-15:00, Su-Th 19:30-22:30, Fr-Sa 19:30-23:00"
+                }
+              },
+              "place_id": "paris-072",
+              "name": "Venue 073",
+              "formatted": "Address 073",
+              "country_code": "fr",
+              "categories": ["catering", "catering.restaurant"]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.3253249, 48.855885]
+            },
+            "properties": {
+              "place_id": "paris-119",
+              "name": "Venue 074",
+              "formatted": "Address 074",
+              "country_code": "fr",
+              "categories": ["catering", "catering.restaurant", "vegetarian"]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.3241943, 48.8551133]
+            },
+            "properties": {
+              "opening_hours": "Mo-Th 08:30-18:30; Fr 09:00-19:00; Sa 09:00-19:00; Su 09:00-18:30",
+              "datasource": {
+                "raw": {
+                  "opening_hours": "Mo-Th 08:30-18:30; Fr 09:00-19:00; Sa 09:00-19:00; Su 09:00-18:30"
+                }
+              },
+              "place_id": "paris-141",
+              "name": "Venue 075",
+              "formatted": "Address 075",
+              "country_code": "fr",
+              "categories": [
+                "catering",
+                "catering.restaurant",
+                "gluten_free",
+                "vegetarian"
+              ]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.3249135, 48.8554299]
+            },
+            "properties": {
+              "opening_hours": "Mo-Su 12:00-15:00,19:00-23:00",
+              "datasource": {
+                "raw": {
+                  "opening_hours": "Mo-Su 12:00-15:00,19:00-23:00"
+                }
+              },
+              "place_id": "paris-036",
+              "name": "Venue 076",
+              "formatted": "Address 076",
+              "country_code": "fr",
+              "categories": [
+                "catering",
+                "catering.restaurant",
+                "catering.restaurant.japanese",
+                "vegetarian",
+                "wheelchair",
+                "wheelchair.yes"
+              ]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.3265646, 48.8565874]
+            },
+            "properties": {
+              "opening_hours": "Tu-Sa 12:00-14:30,19:30-22:30",
+              "datasource": {
+                "raw": {
+                  "opening_hours": "Tu-Sa 12:00-14:30,19:30-22:30"
+                }
+              },
+              "place_id": "paris-027",
+              "name": "Venue 077",
+              "formatted": "Address 077",
+              "country_code": "fr",
+              "categories": [
+                "catering",
+                "catering.restaurant",
+                "catering.restaurant.italian"
+              ]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.3276113, 48.8585048]
+            },
+            "properties": {
+              "opening_hours": "Mo-Sa 12:00-14:00,19:00-23:00; Su 19:00-23:00",
+              "datasource": {
+                "raw": {
+                  "opening_hours": "Mo-Sa 12:00-14:00,19:00-23:00; Su 19:00-23:00"
+                }
+              },
+              "place_id": "paris-111",
+              "name": "Venue 078",
+              "formatted": "Address 078",
+              "country_code": "fr",
+              "categories": [
+                "catering",
+                "catering.restaurant",
+                "catering.restaurant.indian"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "key": "/v2/places?categories=entertainment.culture.gallery%2Centertainment.culture.arts_centre%2Centertainment.museum&filter=circle%3A2.320041%2C48.8588897%2C5000&limit=20&offset=0&lang=en&conditions=named&bias=proximity%3A2.320041%2C48.8588897",
+      "expiresAt": 1796566986813,
+      "payload": {
+        "type": "FeatureCollection",
+        "features": [
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.321811, 48.8578592]
+            },
+            "properties": {
+              "opening_hours": "Mo-Th 09:00-12:00, 14:00-18:00; Fr 09:00-12:00, 14:00-17:00",
+              "datasource": {
+                "raw": {
+                  "opening_hours": "Mo-Th 09:00-12:00, 14:00-18:00; Fr 09:00-12:00, 14:00-17:00"
+                }
+              },
+              "place_id": "paris-177",
+              "name": "Venue 079",
+              "formatted": "Address 079",
+              "country_code": "fr",
+              "categories": ["entertainment", "entertainment.museum"]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.3224672, 48.8576805]
+            },
+            "properties": {
+              "place_id": "paris-213",
+              "name": "Venue 080",
+              "formatted": "Address 080",
+              "country_code": "fr",
+              "categories": [
+                "entertainment",
+                "entertainment.culture",
+                "entertainment.culture.gallery"
+              ]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.3197732, 48.8613608]
+            },
+            "properties": {
+              "place_id": "paris-024",
+              "name": "Venue 081",
+              "formatted": "Address 081",
+              "country_code": "fr",
+              "categories": [
+                "entertainment",
+                "entertainment.culture",
+                "entertainment.culture.gallery",
+                "fee",
+                "office",
+                "office.foundation"
+              ]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.3237164, 48.860222]
+            },
+            "properties": {
+              "place_id": "paris-067",
+              "name": "Venue 082",
+              "formatted": "Address 082",
+              "country_code": "fr",
+              "categories": [
+                "entertainment",
+                "entertainment.culture",
+                "entertainment.culture.gallery"
+              ]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.32350034574673, 48.85713749387954]
+            },
+            "properties": {
+              "place_id": "paris-156",
+              "name": "Venue 083",
+              "formatted": "Address 083",
+              "country_code": "fr",
+              "categories": [
+                "entertainment",
+                "entertainment.culture",
+                "entertainment.culture.arts_centre",
+                "wheelchair",
+                "wheelchair.yes"
+              ]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.3206779, 48.8560298]
+            },
+            "properties": {
+              "place_id": "paris-074",
+              "name": "Venue 084",
+              "formatted": "Address 084",
+              "country_code": "fr",
+              "categories": [
+                "entertainment",
+                "entertainment.culture",
+                "entertainment.culture.gallery"
+              ]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.3214497650169754, 48.86166345283901]
+            },
+            "properties": {
+              "opening_hours": "Mo-Sa 10:00-13:00, 14:30-18:30",
+              "datasource": {
+                "raw": {
+                  "opening_hours": "Mo-Sa 10:00-13:00, 14:30-18:30"
+                }
+              },
+              "place_id": "paris-042",
+              "name": "Venue 085",
+              "formatted": "Address 085",
+              "country_code": "fr",
+              "categories": [
+                "building",
+                "building.commercial",
+                "building.entertainment",
+                "building.tourism",
+                "commercial",
+                "commercial.art",
+                "entertainment",
+                "entertainment.culture",
+                "entertainment.culture.arts_centre",
+                "entertainment.culture.gallery"
+              ]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.3214497650169754, 48.86166345283901]
+            },
+            "properties": {
+              "opening_hours": "Mo-Sa 10:00-13:00, 14:30-18:30",
+              "datasource": {
+                "raw": {
+                  "opening_hours": "Mo-Sa 10:00-13:00, 14:30-18:30"
+                }
+              },
+              "place_id": "paris-042",
+              "name": "Venue 085",
+              "formatted": "Address 086",
+              "country_code": "fr",
+              "categories": [
+                "building",
+                "building.commercial",
+                "building.entertainment",
+                "building.tourism",
+                "commercial",
+                "commercial.art",
+                "entertainment",
+                "entertainment.culture",
+                "entertainment.culture.arts_centre",
+                "entertainment.culture.gallery"
+              ]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.3247235, 48.8602946]
+            },
+            "properties": {
+              "opening_hours": "We-Su 13:00-18:00; Jan 01,May 01,Aug 15,Nov 01,Dec 25 off",
+              "datasource": {
+                "raw": {
+                  "opening_hours": "We-Su 13:00-18:00; Jan 01,May 01,Aug 15,Nov 01,Dec 25 off"
+                }
+              },
+              "place_id": "paris-215",
+              "name": "Venue 086",
+              "formatted": "Address 087",
+              "country_code": "fr",
+              "categories": [
+                "entertainment",
+                "entertainment.museum",
+                "no_fee",
+                "no_fee.no"
+              ]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.315147311262691, 48.86053604371678]
+            },
+            "properties": {
+              "place_id": "paris-085",
+              "name": "Venue 087",
+              "formatted": "Address 088",
+              "country_code": "fr",
+              "categories": [
+                "building",
+                "building.entertainment",
+                "entertainment",
+                "entertainment.culture",
+                "entertainment.culture.arts_centre"
+              ]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.3265859, 48.8582809]
+            },
+            "properties": {
+              "opening_hours": "Tu-Sa 14:00-19:00",
+              "datasource": {
+                "raw": {
+                  "opening_hours": "Tu-Sa 14:00-19:00"
+                }
+              },
+              "place_id": "paris-120",
+              "name": "Venue 088",
+              "formatted": "Address 089",
+              "country_code": "fr",
+              "categories": [
+                "entertainment",
+                "entertainment.culture",
+                "entertainment.culture.gallery",
+                "no_fee",
+                "no_fee.no"
+              ]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.3265366092528335, 48.85992909001084]
+            },
+            "properties": {
+              "opening_hours": "Tu-Su 09:30-18:00; Th 09:30-21:45",
+              "datasource": {
+                "raw": {
+                  "opening_hours": "Tu-Su 09:30-18:00; Th 09:30-21:45"
+                }
+              },
+              "place_id": "paris-071",
+              "name": "Venue 089",
+              "formatted": "Address 090",
+              "country_code": "fr",
+              "categories": [
+                "building",
+                "building.historic",
+                "building.tourism",
+                "building.transportation",
+                "entertainment",
+                "entertainment.museum",
+                "fee",
+                "heritage",
+                "wheelchair",
+                "wheelchair.yes"
+              ]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.3231239826206433, 48.854828782940004]
+            },
+            "properties": {
+              "place_id": "paris-114",
+              "name": "Venue 090",
+              "formatted": "Address 091",
+              "country_code": "fr",
+              "categories": [
+                "entertainment",
+                "entertainment.culture",
+                "entertainment.culture.arts_centre",
+                "no_fee",
+                "no_fee.no"
+              ]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.315857859932392, 48.854694733175286]
+            },
+            "properties": {
+              "opening_hours": "Tu-Su 10:00-18:30",
+              "datasource": {
+                "raw": {
+                  "opening_hours": "Tu-Su 10:00-18:30"
+                }
+              },
+              "place_id": "paris-193",
+              "name": "Venue 091",
+              "formatted": "Address 092",
+              "country_code": "fr",
+              "categories": [
+                "entertainment",
+                "entertainment.museum",
+                "fee",
+                "wheelchair",
+                "wheelchair.yes"
+              ]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.3132374, 48.8564589]
+            },
+            "properties": {
+              "opening_hours": "Oct-Mar: Mo-Su 10:00-17:00; Apr-Sep: Mo-Su 10:00-18:00; Mo[1] off; Jan 1 off; May 1 off; Nov 1 off; Dec 25 off",
+              "datasource": {
+                "raw": {
+                  "opening_hours": "Oct-Mar: Mo-Su 10:00-17:00; Apr-Sep: Mo-Su 10:00-18:00; Mo[1] off; Jan 1 off; May 1 off; Nov 1 off; Dec 25 off"
+                }
+              },
+              "place_id": "paris-132",
+              "name": "Venue 092",
+              "formatted": "Address 093",
+              "country_code": "fr",
+              "categories": [
+                "entertainment",
+                "entertainment.museum",
+                "fee",
+                "wheelchair",
+                "wheelchair.yes"
+              ]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.322659129769316, 48.86376593590716]
+            },
+            "properties": {
+              "opening_hours": "Mo-Su 09:00-18:00; Tu off",
+              "datasource": {
+                "raw": {
+                  "opening_hours": "Mo-Su 09:00-18:00; Tu off"
+                }
+              },
+              "place_id": "paris-137",
+              "name": "Venue 093",
+              "formatted": "Address 094",
+              "country_code": "fr",
+              "categories": [
+                "building",
+                "building.tourism",
+                "entertainment",
+                "entertainment.museum",
+                "fee",
+                "internet_access",
+                "wheelchair",
+                "wheelchair.yes"
+              ]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.3249025, 48.8547723]
+            },
+            "properties": {
+              "place_id": "paris-207",
+              "name": "Venue 094",
+              "formatted": "Address 095",
+              "country_code": "fr",
+              "categories": [
+                "entertainment",
+                "entertainment.museum",
+                "fee",
+                "wheelchair",
+                "wheelchair.limited"
+              ]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.3271552, 48.8562749]
+            },
+            "properties": {
+              "place_id": "paris-011",
+              "name": "Venue 095",
+              "formatted": "Address 096",
+              "country_code": "fr",
+              "categories": [
+                "entertainment",
+                "entertainment.culture",
+                "entertainment.culture.gallery"
+              ]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.3118779, 48.8570374]
+            },
+            "properties": {
+              "opening_hours": "Nov-Mar: Mo-Su 10:00-17:00; Apr-Oct: Mo-Su 10:00-18:00; Apr-Sep: Tu 21:00+; Jan 1 off; May 1 off; Dec 25 off",
+              "datasource": {
+                "raw": {
+                  "opening_hours": "Nov-Mar: Mo-Su 10:00-17:00; Apr-Oct: Mo-Su 10:00-18:00; Apr-Sep: Tu 21:00+; Jan 1 off; May 1 off; Dec 25 off"
+                }
+              },
+              "place_id": "paris-199",
+              "name": "Venue 096",
+              "formatted": "Address 097",
+              "country_code": "fr",
+              "categories": [
+                "entertainment",
+                "entertainment.museum",
+                "fee",
+                "wheelchair",
+                "wheelchair.yes"
+              ]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.311332, 48.8556933]
+            },
+            "properties": {
+              "opening_hours": "Apr 01-Oct 31: Mo-Su 10:00-18:00; Nov 01,Mar 31: Mo-Su 10:00-17:00",
+              "datasource": {
+                "raw": {
+                  "opening_hours": "Apr 01-Oct 31: Mo-Su 10:00-18:00; Nov 01,Mar 31: Mo-Su 10:00-17:00"
+                }
+              },
+              "place_id": "paris-010",
+              "name": "Venue 097",
+              "formatted": "Address 098",
+              "country_code": "fr",
+              "categories": [
+                "entertainment",
+                "entertainment.museum",
+                "fee",
+                "wheelchair",
+                "wheelchair.yes"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "key": "/v2/places?categories=entertainment.culture.gallery%2Centertainment.culture.arts_centre%2Centertainment.museum&filter=circle%3A2.320041%2C48.8588897%2C5000&limit=20&offset=20&lang=en&conditions=named&bias=proximity%3A2.320041%2C48.8588897",
+      "expiresAt": 1796566993594,
+      "payload": {
+        "type": "FeatureCollection",
+        "features": [
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.327067, 48.8538989]
+            },
+            "properties": {
+              "place_id": "paris-115",
+              "name": "Venue 098",
+              "formatted": "Address 099",
+              "country_code": "fr",
+              "categories": [
+                "entertainment",
+                "entertainment.culture",
+                "entertainment.culture.gallery"
+              ]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.3287193, 48.8551167]
+            },
+            "properties": {
+              "place_id": "paris-021",
+              "name": "Venue 099",
+              "formatted": "Address 100",
+              "country_code": "fr",
+              "categories": [
+                "entertainment",
+                "entertainment.culture",
+                "entertainment.culture.gallery"
+              ]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.3106086464721094, 48.861930548579494]
+            },
+            "properties": {
+              "place_id": "paris-182",
+              "name": "Venue 100",
+              "formatted": "Address 101",
+              "country_code": "fr",
+              "categories": [
+                "building",
+                "building.entertainment",
+                "entertainment",
+                "entertainment.culture",
+                "entertainment.culture.arts_centre"
+              ]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.3240836426687435, 48.86581660416159]
+            },
+            "properties": {
+              "opening_hours": "Tu 11:00-21:00; We-Su 11:00-19:00",
+              "datasource": {
+                "raw": {
+                  "opening_hours": "Tu 11:00-21:00; We-Su 11:00-19:00"
+                }
+              },
+              "place_id": "paris-066",
+              "name": "Venue 101",
+              "formatted": "Address 102",
+              "country_code": "fr",
+              "categories": [
+                "building",
+                "building.tourism",
+                "entertainment",
+                "entertainment.museum",
+                "fee",
+                "internet_access",
+                "internet_access.free",
+                "wheelchair",
+                "wheelchair.yes"
+              ]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.3311429, 48.8574457]
+            },
+            "properties": {
+              "place_id": "paris-162",
+              "name": "Venue 102",
+              "formatted": "Address 103",
+              "country_code": "fr",
+              "categories": ["entertainment", "entertainment.museum", "fee"]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.3149285777740105, 48.866025948077244]
+            },
+            "properties": {
+              "opening_hours": "Tu-Su 10:00-18:00",
+              "datasource": {
+                "raw": {
+                  "opening_hours": "Tu-Su 10:00-18:00"
+                }
+              },
+              "place_id": "paris-194",
+              "name": "Venue 103",
+              "formatted": "Address 104",
+              "country_code": "fr",
+              "categories": [
+                "building",
+                "building.historic",
+                "building.tourism",
+                "entertainment",
+                "entertainment.museum",
+                "heritage",
+                "internet_access",
+                "internet_access.free",
+                "no_fee",
+                "no_fee.no",
+                "wheelchair",
+                "wheelchair.yes"
+              ]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.3099184835953657, 48.86312251299915]
+            },
+            "properties": {
+              "opening_hours": "Mo-Su 12:00-24:00",
+              "datasource": {
+                "raw": {
+                  "opening_hours": "Mo-Su 12:00-24:00"
+                }
+              },
+              "place_id": "paris-105",
+              "name": "Venue 015",
+              "formatted": "Address 015",
+              "country_code": "fr",
+              "categories": [
+                "building",
+                "building.catering",
+                "building.tourism",
+                "catering",
+                "catering.bar",
+                "entertainment",
+                "entertainment.museum",
+                "no_fee",
+                "no_fee.no"
+              ]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.3079577, 48.8580145]
+            },
+            "properties": {
+              "place_id": "paris-046",
+              "name": "Venue 104",
+              "formatted": "Address 105",
+              "country_code": "fr",
+              "categories": [
+                "entertainment",
+                "entertainment.culture",
+                "entertainment.culture.gallery"
+              ]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.3282262477727853, 48.852349070304854]
+            },
+            "properties": {
+              "place_id": "paris-160",
+              "name": "Venue 105",
+              "formatted": "Address 106",
+              "country_code": "fr",
+              "categories": [
+                "building",
+                "building.entertainment",
+                "entertainment",
+                "entertainment.culture",
+                "entertainment.culture.arts_centre"
+              ]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.3124817, 48.8657663]
+            },
+            "properties": {
+              "place_id": "paris-158",
+              "name": "Venue 106",
+              "formatted": "Address 107",
+              "country_code": "fr",
+              "categories": [
+                "entertainment",
+                "entertainment.culture",
+                "entertainment.culture.gallery",
+                "fee"
+              ]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.3322984, 48.8561673]
+            },
+            "properties": {
+              "place_id": "paris-198",
+              "name": "Venue 107",
+              "formatted": "Address 108",
+              "country_code": "fr",
+              "categories": [
+                "entertainment",
+                "entertainment.culture",
+                "entertainment.culture.gallery"
+              ]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.312378137627574, 48.866158238760704]
+            },
+            "properties": {
+              "opening_hours": "Tu-Th, Sa-Su 09:30-20:00; Fr 09:30-22:30",
+              "datasource": {
+                "raw": {
+                  "opening_hours": "Tu-Th, Sa-Su 09:30-20:00; Fr 09:30-22:30"
+                }
+              },
+              "place_id": "paris-051",
+              "name": "Venue 108",
+              "formatted": "Address 109",
+              "country_code": "fr",
+              "categories": [
+                "building",
+                "building.historic",
+                "building.tourism",
+                "entertainment",
+                "entertainment.museum",
+                "fee",
+                "heritage",
+                "wheelchair",
+                "wheelchair.yes"
+              ]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.3283045, 48.8516688]
+            },
+            "properties": {
+              "opening_hours": "We-Su 09:30-18:30",
+              "datasource": {
+                "raw": {
+                  "opening_hours": "We-Su 09:30-18:30"
+                }
+              },
+              "place_id": "paris-108",
+              "name": "Venue 109",
+              "formatted": "Address 110",
+              "country_code": "fr",
+              "categories": [
+                "entertainment",
+                "entertainment.museum",
+                "wheelchair",
+                "wheelchair.yes"
+              ]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.3281513, 48.8664259]
+            },
+            "properties": {
+              "opening_hours": "Tu-Sa 10:30-18:30",
+              "datasource": {
+                "raw": {
+                  "opening_hours": "Tu-Sa 10:30-18:30"
+                }
+              },
+              "place_id": "paris-106",
+              "name": "Venue 110",
+              "formatted": "Address 111",
+              "country_code": "fr",
+              "categories": [
+                "entertainment",
+                "entertainment.culture",
+                "entertainment.culture.gallery",
+                "wheelchair",
+                "wheelchair.yes"
+              ]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.3108707960507755, 48.866210166616476]
+            },
+            "properties": {
+              "opening_hours": "Tu-Sa 09:30-18:00; Su,PH 10:00-19:00; Jan 01,May 01,Dec 25 off",
+              "datasource": {
+                "raw": {
+                  "opening_hours": "Tu-Sa 09:30-18:00; Su,PH 10:00-19:00; Jan 01,May 01,Dec 25 off"
+                }
+              },
+              "place_id": "paris-104",
+              "name": "Venue 111",
+              "formatted": "Address 112",
+              "country_code": "fr",
+              "categories": [
+                "building",
+                "building.tourism",
+                "entertainment",
+                "entertainment.museum"
+              ]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.3329513, 48.8631692]
+            },
+            "properties": {
+              "place_id": "paris-015",
+              "name": "Venue 112",
+              "formatted": "Address 113",
+              "country_code": "fr",
+              "categories": [
+                "entertainment",
+                "entertainment.museum",
+                "wheelchair",
+                "wheelchair.limited"
+              ]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.334517850381557, 48.859869221561894]
+            },
+            "properties": {
+              "place_id": "paris-050",
+              "name": "Venue 113",
+              "formatted": "Address 114",
+              "country_code": "fr",
+              "categories": [
+                "entertainment",
+                "entertainment.culture",
+                "entertainment.culture.gallery",
+                "highway",
+                "highway.service",
+                "no_fee",
+                "no_fee.no",
+                "wheelchair",
+                "wheelchair.yes"
+              ]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.3238649, 48.8682925]
+            },
+            "properties": {
+              "place_id": "paris-017",
+              "name": "Venue 114",
+              "formatted": "Address 115",
+              "country_code": "fr",
+              "categories": [
+                "entertainment",
+                "entertainment.culture",
+                "entertainment.culture.gallery",
+                "no_fee",
+                "no_fee.no"
+              ]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.3265743, 48.867736]
+            },
+            "properties": {
+              "place_id": "paris-101",
+              "name": "Venue 115",
+              "formatted": "Address 116",
+              "country_code": "fr",
+              "categories": [
+                "entertainment",
+                "entertainment.culture",
+                "entertainment.culture.gallery"
+              ]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.3348518, 48.856989]
+            },
+            "properties": {
+              "opening_hours": "Mo-Sa 10:00-13:00,14:30-19:00",
+              "datasource": {
+                "raw": {
+                  "opening_hours": "Mo-Sa 10:00-13:00,14:30-19:00"
+                }
+              },
+              "place_id": "paris-180",
+              "name": "Venue 116",
+              "formatted": "Address 117",
+              "country_code": "fr",
+              "categories": [
+                "entertainment",
+                "entertainment.culture",
+                "entertainment.culture.gallery"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "key": "/v2/places?categories=heritage%2Ctourism.sights.memorial%2Ctourism.sights.archaeological_site&filter=circle%3A2.320041%2C48.8588897%2C5000&limit=20&offset=0&lang=en&conditions=named&bias=proximity%3A2.320041%2C48.8588897",
+      "expiresAt": 1796566984877,
+      "payload": {
+        "type": "FeatureCollection",
+        "features": [
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.3198677999999995, 48.85897399972732]
+            },
+            "properties": {
+              "place_id": "paris-002",
+              "name": "Venue 117",
+              "formatted": "Address 118",
+              "country_code": "fr",
+              "categories": [
+                "tourism",
+                "tourism.sights",
+                "tourism.sights.memorial"
+              ]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.3191384710569265, 48.85832089972746]
+            },
+            "properties": {
+              "place_id": "paris-214",
+              "name": "Venue 118",
+              "formatted": "Address 119",
+              "country_code": "fr",
+              "categories": [
+                "building",
+                "building.historic",
+                "building.place_of_worship",
+                "heritage",
+                "religion",
+                "religion.place_of_worship",
+                "religion.place_of_worship.christianity"
+              ]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.319670300218238, 48.85980184972709]
+            },
+            "properties": {
+              "place_id": "paris-178",
+              "name": "Venue 119",
+              "formatted": "Address 120",
+              "country_code": "fr",
+              "categories": [
+                "building",
+                "building.historic",
+                "building.public_and_civil",
+                "heritage"
+              ]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.318293222669213, 48.859462999727185]
+            },
+            "properties": {
+              "place_id": "paris-173",
+              "name": "Venue 120",
+              "formatted": "Address 121",
+              "country_code": "fr",
+              "categories": [
+                "building",
+                "building.historic",
+                "heritage",
+                "tourism",
+                "tourism.sights",
+                "tourism.sights.manor"
+              ]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.3183080036085517, 48.858940899727315]
+            },
+            "properties": {
+              "place_id": "paris-025",
+              "name": "Venue 121",
+              "formatted": "Address 122",
+              "country_code": "fr",
+              "categories": [
+                "building",
+                "building.historic",
+                "building.place_of_worship",
+                "heritage",
+                "religion",
+                "religion.place_of_worship",
+                "religion.place_of_worship.christianity",
+                "tourism",
+                "tourism.sights",
+                "tourism.sights.place_of_worship",
+                "tourism.sights.place_of_worship.chapel"
+              ]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.319907, 48.857002999727776]
+            },
+            "properties": {
+              "place_id": "paris-113",
+              "name": "Venue 122",
+              "formatted": "Address 123",
+              "country_code": "fr",
+              "categories": ["heritage"]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.317003854753022, 48.8581208997275]
+            },
+            "properties": {
+              "place_id": "paris-020",
+              "name": "Venue 123",
+              "formatted": "Address 123",
+              "country_code": "fr",
+              "categories": ["building", "building.historic", "heritage"]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.319596756781742, 48.8565373497279]
+            },
+            "properties": {
+              "place_id": "paris-038",
+              "name": "Venue 124",
+              "formatted": "Address 124",
+              "country_code": "fr",
+              "categories": [
+                "building",
+                "building.historic",
+                "building.office",
+                "heritage",
+                "office",
+                "office.government",
+                "office.government.ministry"
+              ]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.3188069999999996, 48.86073879972686]
+            },
+            "properties": {
+              "place_id": "paris-012",
+              "name": "Venue 125",
+              "formatted": "Address 125",
+              "country_code": "fr",
+              "categories": [
+                "heritage",
+                "heritage.unesco",
+                "natural",
+                "natural.protected_area"
+              ]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.3229142713001245, 48.85780454972759]
+            },
+            "properties": {
+              "place_id": "paris-092",
+              "name": "Venue 126",
+              "formatted": "Address 120",
+              "country_code": "fr",
+              "categories": ["building", "building.historic", "heritage"]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.3220064939711778, 48.861156299726765]
+            },
+            "properties": {
+              "place_id": "paris-126",
+              "name": "Venue 127",
+              "formatted": "Address 126",
+              "country_code": "fr",
+              "categories": [
+                "building",
+                "building.historic",
+                "heritage",
+                "tourism",
+                "tourism.sights",
+                "tourism.sights.manor"
+              ]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.322099390706435, 48.86095224972681]
+            },
+            "properties": {
+              "place_id": "paris-076",
+              "name": "Venue 128",
+              "formatted": "Address 127",
+              "country_code": "fr",
+              "categories": [
+                "building",
+                "building.historic",
+                "building.office",
+                "heritage",
+                "office",
+                "office.diplomatic",
+                "tourism",
+                "tourism.sights",
+                "tourism.sights.manor"
+              ]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.315933771799637, 48.85969684972713]
+            },
+            "properties": {
+              "place_id": "paris-150",
+              "name": "Venue 129",
+              "formatted": "Address 128",
+              "country_code": "fr",
+              "categories": [
+                "building",
+                "building.historic",
+                "heritage",
+                "tourism",
+                "tourism.sights",
+                "tourism.sights.manor"
+              ]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.323627379021598, 48.86001584972705]
+            },
+            "properties": {
+              "place_id": "paris-083",
+              "name": "Venue 130",
+              "formatted": "Address 129",
+              "country_code": "fr",
+              "categories": [
+                "building",
+                "building.historic",
+                "building.office",
+                "heritage",
+                "office",
+                "office.foundation"
+              ]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.3156560164943176, 48.858077899727526]
+            },
+            "properties": {
+              "place_id": "paris-149",
+              "name": "Venue 131",
+              "formatted": "Address 123",
+              "country_code": "fr",
+              "categories": [
+                "building",
+                "building.historic",
+                "building.office",
+                "heritage"
+              ]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.3213786206500266, 48.85594914972805]
+            },
+            "properties": {
+              "place_id": "paris-122",
+              "name": "Venue 132",
+              "formatted": "Address 130",
+              "country_code": "fr",
+              "categories": [
+                "building",
+                "building.historic",
+                "heritage",
+                "tourism",
+                "tourism.sights",
+                "tourism.sights.manor"
+              ]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.324779200807514, 48.86049094972692]
+            },
+            "properties": {
+              "place_id": "paris-062",
+              "name": "Venue 133",
+              "formatted": "Address 131",
+              "country_code": "fr",
+              "categories": ["building", "building.historic", "heritage"]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.3242458, 48.86022869972698]
+            },
+            "properties": {
+              "place_id": "paris-059",
+              "name": "Venue 134",
+              "formatted": "Address 132",
+              "country_code": "fr",
+              "categories": [
+                "tourism",
+                "tourism.sights",
+                "tourism.sights.memorial"
+              ]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.3255028506514734, 48.85898939972729]
+            },
+            "properties": {
+              "place_id": "paris-055",
+              "name": "Venue 135",
+              "formatted": "Address 133",
+              "country_code": "fr",
+              "categories": ["heritage", "tourism", "tourism.sights"]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.3192508999999997, 48.862284899726454]
+            },
+            "properties": {
+              "place_id": "paris-143",
+              "name": "Venue 136",
+              "formatted": "Address 134",
+              "country_code": "fr",
+              "categories": [
+                "tourism",
+                "tourism.attraction",
+                "tourism.attraction.artwork",
+                "tourism.attraction.artwork.sculpture",
+                "tourism.sights",
+                "tourism.sights.memorial"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "key": "/v2/places?categories=heritage%2Ctourism.sights.memorial%2Ctourism.sights.archaeological_site&filter=circle%3A2.320041%2C48.8588897%2C5000&limit=20&offset=20&lang=en&conditions=named&bias=proximity%3A2.320041%2C48.8588897",
+      "expiresAt": 1796566992567,
+      "payload": {
+        "type": "FeatureCollection",
+        "features": [
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.319590187669373, 48.85527749972821]
+            },
+            "properties": {
+              "place_id": "paris-161",
+              "name": "Venue 137",
+              "formatted": "Address 135",
+              "country_code": "fr",
+              "categories": [
+                "building",
+                "building.historic",
+                "building.office",
+                "heritage",
+                "office",
+                "tourism",
+                "tourism.sights",
+                "tourism.sights.manor"
+              ]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.3191266999999995, 48.86232649972647]
+            },
+            "properties": {
+              "place_id": "paris-061",
+              "name": "Venue 138",
+              "formatted": "Address 136",
+              "country_code": "fr",
+              "categories": [
+                "tourism",
+                "tourism.attraction",
+                "tourism.attraction.artwork",
+                "tourism.attraction.artwork.sculpture",
+                "tourism.sights",
+                "tourism.sights.memorial"
+              ]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.3241731999999997, 48.86122579972674]
+            },
+            "properties": {
+              "place_id": "paris-188",
+              "name": "Venue 139",
+              "formatted": "Address 137",
+              "country_code": "fr",
+              "categories": [
+                "tourism",
+                "tourism.sights",
+                "tourism.sights.memorial"
+              ]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.326584935829766, 48.85991784972707]
+            },
+            "properties": {
+              "opening_hours": "Tu-Su 09:30-18:00; Th 09:30-21:45",
+              "datasource": {
+                "raw": {
+                  "opening_hours": "Tu-Su 09:30-18:00; Th 09:30-21:45"
+                }
+              },
+              "place_id": "paris-100",
+              "name": "Venue 089",
+              "formatted": "Address 090",
+              "country_code": "fr",
+              "categories": [
+                "building",
+                "building.historic",
+                "building.tourism",
+                "building.transportation",
+                "entertainment",
+                "entertainment.museum",
+                "fee",
+                "heritage",
+                "wheelchair",
+                "wheelchair.yes"
+              ]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.3260472888822754, 48.85938099972719]
+            },
+            "properties": {
+              "place_id": "paris-043",
+              "name": "Venue 140",
+              "formatted": "Address 138",
+              "country_code": "fr",
+              "categories": ["building", "building.historic", "heritage"]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.3147782999999995, 48.85780089972759]
+            },
+            "properties": {
+              "place_id": "paris-112",
+              "name": "Venue 141",
+              "formatted": "Address 139",
+              "country_code": "fr",
+              "categories": [
+                "tourism",
+                "tourism.sights",
+                "tourism.sights.memorial"
+              ]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.32133059125558, 48.85501394972828]
+            },
+            "properties": {
+              "place_id": "paris-035",
+              "name": "Venue 142",
+              "formatted": "Address 140",
+              "country_code": "fr",
+              "categories": [
+                "building",
+                "building.historic",
+                "heritage",
+                "tourism",
+                "tourism.sights",
+                "tourism.sights.manor"
+              ]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.3186317, 48.86248389972641]
+            },
+            "properties": {
+              "place_id": "paris-063",
+              "name": "Venue 143",
+              "formatted": "Address 141",
+              "country_code": "fr",
+              "categories": [
+                "tourism",
+                "tourism.attraction",
+                "tourism.attraction.artwork",
+                "tourism.attraction.artwork.sculpture",
+                "tourism.sights",
+                "tourism.sights.memorial"
+              ]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.3185027, 48.86252469972642]
+            },
+            "properties": {
+              "place_id": "paris-093",
+              "name": "Venue 144",
+              "formatted": "Address 142",
+              "country_code": "fr",
+              "categories": [
+                "tourism",
+                "tourism.attraction",
+                "tourism.attraction.artwork",
+                "tourism.attraction.artwork.sculpture",
+                "tourism.sights",
+                "tourism.sights.memorial"
+              ]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.3168877999999995, 48.85565639972811]
+            },
+            "properties": {
+              "place_id": "paris-189",
+              "name": "Venue 145",
+              "formatted": "Address 143",
+              "country_code": "fr",
+              "categories": [
+                "tourism",
+                "tourism.sights",
+                "tourism.sights.memorial"
+              ]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.3145948, 48.85745379972768]
+            },
+            "properties": {
+              "place_id": "paris-203",
+              "name": "Venue 146",
+              "formatted": "Address 144",
+              "country_code": "fr",
+              "categories": [
+                "tourism",
+                "tourism.sights",
+                "tourism.sights.memorial"
+              ]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.316136261847557, 48.862271649726495]
+            },
+            "properties": {
+              "place_id": "paris-044",
+              "name": "Venue 147",
+              "formatted": "Address 145",
+              "country_code": "fr",
+              "categories": [
+                "building",
+                "building.historic",
+                "building.public_and_civil",
+                "heritage",
+                "tourism",
+                "tourism.sights",
+                "tourism.sights.castle"
+              ]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.3187195, 48.86284229972633]
+            },
+            "properties": {
+              "place_id": "paris-144",
+              "name": "Venue 148",
+              "formatted": "Address 146",
+              "country_code": "fr",
+              "categories": [
+                "tourism",
+                "tourism.sights",
+                "tourism.sights.memorial"
+              ]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.3176047699159197, 48.854871499728304]
+            },
+            "properties": {
+              "place_id": "paris-090",
+              "name": "Venue 149",
+              "formatted": "Address 147",
+              "country_code": "fr",
+              "categories": [
+                "building",
+                "building.historic",
+                "heritage",
+                "tourism",
+                "tourism.sights",
+                "tourism.sights.manor"
+              ]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.3207735, 48.854689199728355]
+            },
+            "properties": {
+              "place_id": "paris-054",
+              "name": "Venue 150",
+              "formatted": "Address 148",
+              "country_code": "fr",
+              "categories": [
+                "tourism",
+                "tourism.sights",
+                "tourism.sights.memorial"
+              ]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.315855109940677, 48.855301949728194]
+            },
+            "properties": {
+              "place_id": "paris-206",
+              "name": "Venue 151",
+              "formatted": "Address 149",
+              "country_code": "fr",
+              "categories": [
+                "building",
+                "building.historic",
+                "heritage",
+                "tourism",
+                "tourism.sights",
+                "tourism.sights.manor",
+                "wheelchair",
+                "wheelchair.yes"
+              ]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.3167196, 48.86268479972638]
+            },
+            "properties": {
+              "place_id": "paris-116",
+              "name": "Venue 152",
+              "formatted": "Address 150",
+              "country_code": "fr",
+              "categories": [
+                "tourism",
+                "tourism.sights",
+                "tourism.sights.memorial"
+              ]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.3215572999999994, 48.854612699728385]
+            },
+            "properties": {
+              "place_id": "paris-005",
+              "name": "Venue 153",
+              "formatted": "Address 151",
+              "country_code": "fr",
+              "categories": [
+                "tourism",
+                "tourism.sights",
+                "tourism.sights.memorial"
+              ]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.321651, 48.85458949972839]
+            },
+            "properties": {
+              "place_id": "paris-048",
+              "name": "Venue 154",
+              "formatted": "Address 152",
+              "country_code": "fr",
+              "categories": [
+                "tourism",
+                "tourism.sights",
+                "tourism.sights.memorial"
+              ]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.326955235215828, 48.86356619972616]
+            },
+            "properties": {
+              "opening_hours": "Mo-Su 07:30-21:00",
+              "datasource": {
+                "raw": {
+                  "opening_hours": "Mo-Su 07:30-21:00"
+                }
+              },
+              "place_id": "paris-075",
+              "name": "Venue 155",
+              "formatted": "Address 153",
+              "country_code": "fr",
+              "categories": [
+                "access",
+                "access.yes",
+                "heritage",
+                "leisure",
+                "leisure.park",
+                "wheelchair",
+                "wheelchair.yes"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "key": "/v2/places?categories=leisure.park%2Cnatural.protected_area&filter=circle%3A2.320041%2C48.8588897%2C5000&limit=20&offset=0&lang=en&conditions=named&bias=proximity%3A2.320041%2C48.8588897",
+      "expiresAt": 1796566983640,
+      "payload": {
+        "type": "FeatureCollection",
+        "features": [
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.3197094979864863, 48.859031974071]
+            },
+            "properties": {
+              "place_id": "paris-130",
+              "name": "Venue 156",
+              "formatted": "Address 154",
+              "country_code": "fr",
+              "categories": ["leisure", "leisure.park"]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.31091495112552, 48.85747602375612]
+            },
+            "properties": {
+              "opening_hours": "May-Aug: Mo-Fr 08:00-20:30; May-Aug:Sa,Su,PH 09:00-20:30;Sep: Mo-Fr 08:00-19:30; Sep:Sa,Su,PH 09:00-19:30",
+              "datasource": {
+                "raw": {
+                  "opening_hours": "May-Aug: Mo-Fr 08:00-20:30; May-Aug:Sa,Su,PH 09:00-20:30;Sep: Mo-Fr 08:00-19:30; Sep:Sa,Su,PH 09:00-19:30"
+                }
+              },
+              "place_id": "paris-079",
+              "name": "Venue 157",
+              "formatted": "Address 155",
+              "country_code": "fr",
+              "categories": ["leisure", "leisure.park"]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.310380451178798, 48.85783694808832]
+            },
+            "properties": {
+              "place_id": "paris-139",
+              "name": "Venue 158",
+              "formatted": "Address 156",
+              "country_code": "fr",
+              "categories": ["leisure", "leisure.park"]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.3266625096300393, 48.86375635628602]
+            },
+            "properties": {
+              "opening_hours": "Mo-Su 07:30-21:00",
+              "datasource": {
+                "raw": {
+                  "opening_hours": "Mo-Su 07:30-21:00"
+                }
+              },
+              "place_id": "paris-166",
+              "name": "Venue 155",
+              "formatted": "Address 153",
+              "country_code": "fr",
+              "categories": [
+                "access",
+                "access.yes",
+                "heritage",
+                "leisure",
+                "leisure.park",
+                "wheelchair",
+                "wheelchair.yes"
+              ]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.3244465545382984, 48.85242658408631]
+            },
+            "properties": {
+              "place_id": "paris-169",
+              "name": "Venue 159",
+              "formatted": "Address 157",
+              "country_code": "fr",
+              "categories": ["leisure", "leisure.park"]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.31091598522617, 48.85447688608048]
+            },
+            "properties": {
+              "place_id": "paris-191",
+              "name": "Venue 160",
+              "formatted": "Address 158",
+              "country_code": "fr",
+              "categories": ["leisure", "leisure.park"]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.3280169481354642, 48.85276345018931]
+            },
+            "properties": {
+              "place_id": "paris-077",
+              "name": "Venue 161",
+              "formatted": "Address 159",
+              "country_code": "fr",
+              "categories": ["leisure", "leisure.park"]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.321411961293752, 48.85062916248535]
+            },
+            "properties": {
+              "place_id": "paris-031",
+              "name": "Venue 162",
+              "formatted": "Address 160",
+              "country_code": "fr",
+              "categories": ["leisure", "leisure.park"]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.3308510757112195, 48.85459737506335]
+            },
+            "properties": {
+              "place_id": "paris-102",
+              "name": "Venue 163",
+              "formatted": "Address 161",
+              "country_code": "fr",
+              "categories": ["leisure", "leisure.park"]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.313529909830976, 48.866105524044606]
+            },
+            "properties": {
+              "place_id": "paris-168",
+              "name": "Venue 164",
+              "formatted": "Address 162",
+              "country_code": "fr",
+              "categories": [
+                "leisure",
+                "leisure.park",
+                "tourism",
+                "tourism.attraction"
+              ]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.325781407896612, 48.85137839626657]
+            },
+            "properties": {
+              "place_id": "paris-110",
+              "name": "Venue 165",
+              "formatted": "Address 163",
+              "country_code": "fr",
+              "categories": ["leisure", "leisure.park"]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.3131887297688283, 48.85097613560481]
+            },
+            "properties": {
+              "place_id": "paris-176",
+              "name": "Venue 166",
+              "formatted": "Address 164",
+              "country_code": "fr",
+              "categories": ["leisure", "leisure.park"]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.313649570091495, 48.85031374628744]
+            },
+            "properties": {
+              "place_id": "paris-082",
+              "name": "Venue 167",
+              "formatted": "Address 165",
+              "country_code": "fr",
+              "categories": ["leisure", "leisure.park"]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.33393984072437, 48.854257686715584]
+            },
+            "properties": {
+              "place_id": "paris-200",
+              "name": "Venue 168",
+              "formatted": "Address 166",
+              "country_code": "fr",
+              "categories": ["leisure", "leisure.park"]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.3362392148449675, 48.857389388637]
+            },
+            "properties": {
+              "place_id": "paris-118",
+              "name": "Venue 169",
+              "formatted": "Address 167",
+              "country_code": "fr",
+              "categories": ["leisure", "leisure.park"]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.334609139002799, 48.853715309136845]
+            },
+            "properties": {
+              "place_id": "paris-127",
+              "name": "Venue 170",
+              "formatted": "Address 168",
+              "country_code": "fr",
+              "categories": [
+                "access",
+                "access.yes",
+                "internet_access",
+                "internet_access.free",
+                "leisure",
+                "leisure.park",
+                "no_dogs"
+              ]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.322098450375763, 48.84786865195703]
+            },
+            "properties": {
+              "place_id": "paris-060",
+              "name": "Venue 171",
+              "formatted": "Address 169",
+              "country_code": "fr",
+              "categories": ["leisure", "leisure.park"]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.3367989468712507, 48.856913621632785]
+            },
+            "properties": {
+              "place_id": "paris-041",
+              "name": "Venue 172",
+              "formatted": "Address 170",
+              "country_code": "fr",
+              "categories": [
+                "leisure",
+                "leisure.park",
+                "wheelchair",
+                "wheelchair.yes"
+              ]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.31581691973393, 48.84684977265872]
+            },
+            "properties": {
+              "place_id": "paris-192",
+              "name": "Venue 173",
+              "formatted": "Address 171",
+              "country_code": "fr",
+              "categories": ["leisure", "leisure.park"]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.332901657457773, 48.84951331666922]
+            },
+            "properties": {
+              "place_id": "paris-181",
+              "name": "Venue 174",
+              "formatted": "Address 172",
+              "country_code": "fr",
+              "categories": ["leisure", "leisure.park"]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "key": "/v2/places?categories=leisure.park%2Cnatural.protected_area&filter=circle%3A2.320041%2C48.8588897%2C5000&limit=20&offset=20&lang=en&conditions=named&bias=proximity%3A2.320041%2C48.8588897",
+      "expiresAt": 1796566992549,
+      "payload": {
+        "type": "FeatureCollection",
+        "features": [
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.3378097542680303, 48.86500702280545]
+            },
+            "properties": {
+              "opening_hours": "Mo-Su 08:00-22:30",
+              "datasource": {
+                "raw": {
+                  "opening_hours": "Mo-Su 08:00-22:30"
+                }
+              },
+              "place_id": "paris-185",
+              "name": "Venue 175",
+              "formatted": "Address 173",
+              "country_code": "fr",
+              "categories": [
+                "leisure",
+                "leisure.park",
+                "tourism",
+                "tourism.attraction",
+                "wheelchair",
+                "wheelchair.yes"
+              ]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.340278967097854, 48.857402063998286]
+            },
+            "properties": {
+              "opening_hours": "24/7",
+              "datasource": {
+                "raw": {
+                  "opening_hours": "24/7"
+                }
+              },
+              "place_id": "paris-133",
+              "name": "Venue 176",
+              "formatted": "Address 174",
+              "country_code": "fr",
+              "categories": ["leisure", "leisure.park"]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.3399247333333335, 48.86331666666666]
+            },
+            "properties": {
+              "place_id": "paris-058",
+              "name": "Venue 177",
+              "formatted": "Address 175",
+              "country_code": "fr",
+              "categories": ["leisure", "leisure.park"]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.3375728574557963, 48.867973536307176]
+            },
+            "properties": {
+              "place_id": "paris-167",
+              "name": "Venue 178",
+              "formatted": "Address 176",
+              "country_code": "fr",
+              "categories": ["leisure", "leisure.park"]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.338702815579605, 48.86708225283263]
+            },
+            "properties": {
+              "place_id": "paris-216",
+              "name": "Venue 179",
+              "formatted": "Address 177",
+              "country_code": "fr",
+              "categories": ["leisure", "leisure.park"]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.29792412106287, 48.85604515674457]
+            },
+            "properties": {
+              "opening_hours": "24/7",
+              "datasource": {
+                "raw": {
+                  "opening_hours": "24/7"
+                }
+              },
+              "place_id": "paris-131",
+              "name": "Venue 180",
+              "formatted": "Address 178",
+              "country_code": "fr",
+              "categories": [
+                "dogs",
+                "dogs.yes",
+                "internet_access",
+                "internet_access.free",
+                "leisure",
+                "leisure.park",
+                "tourism",
+                "tourism.attraction",
+                "wheelchair",
+                "wheelchair.yes"
+              ]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.337678456243821, 48.84952042157509]
+            },
+            "properties": {
+              "place_id": "paris-057",
+              "name": "Venue 181",
+              "formatted": "Address 179",
+              "country_code": "fr",
+              "categories": ["leisure", "leisure.park", "no_access"]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.3425677517853774, 48.85651338624441]
+            },
+            "properties": {
+              "place_id": "paris-190",
+              "name": "Venue 182",
+              "formatted": "Address 180",
+              "country_code": "fr",
+              "categories": ["leisure", "leisure.park"]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.323240248226872, 48.8738353758091]
+            },
+            "properties": {
+              "place_id": "paris-034",
+              "name": "Venue 183",
+              "formatted": "Address 181",
+              "country_code": "fr",
+              "categories": [
+                "internet_access",
+                "internet_access.free",
+                "leisure",
+                "leisure.park"
+              ]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.302509593348388, 48.84810070812137]
+            },
+            "properties": {
+              "place_id": "paris-165",
+              "name": "Venue 184",
+              "formatted": "Address 182",
+              "country_code": "fr",
+              "categories": ["leisure", "leisure.park"]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.3018597185452743, 48.848454579495176]
+            },
+            "properties": {
+              "place_id": "paris-171",
+              "name": "Venue 185",
+              "formatted": "Address 183",
+              "country_code": "fr",
+              "categories": ["leisure", "leisure.park"]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.3358729299724312, 48.846626625325584]
+            },
+            "properties": {
+              "opening_hours": "[redacted]",
+              "datasource": {
+                "raw": {
+                  "opening_hours": "[redacted]"
+                }
+              },
+              "place_id": "paris-009",
+              "name": "Venue 186",
+              "formatted": "Address 184",
+              "country_code": "fr",
+              "categories": [
+                "leisure",
+                "leisure.park",
+                "tourism",
+                "tourism.attraction",
+                "wheelchair",
+                "wheelchair.yes"
+              ]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.3274310413532127, 48.84333822124208]
+            },
+            "properties": {
+              "place_id": "paris-068",
+              "name": "Venue 187",
+              "formatted": "Address 185",
+              "country_code": "fr",
+              "categories": [
+                "internet_access",
+                "internet_access.free",
+                "leisure",
+                "leisure.park",
+                "no_dogs"
+              ]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.3446158666530517, 48.86250747755266]
+            },
+            "properties": {
+              "opening_hours": "24/7",
+              "datasource": {
+                "raw": {
+                  "opening_hours": "24/7"
+                }
+              },
+              "place_id": "paris-013",
+              "name": "Venue 188",
+              "formatted": "Address 186",
+              "country_code": "fr",
+              "categories": ["leisure", "leisure.park"]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.29669497665525, 48.86541396518441]
+            },
+            "properties": {
+              "place_id": "paris-094",
+              "name": "Venue 189",
+              "formatted": "Address 187",
+              "country_code": "fr",
+              "categories": ["leisure", "leisure.park"]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.3203834706924025, 48.87594773190304]
+            },
+            "properties": {
+              "place_id": "paris-047",
+              "name": "Venue 190",
+              "formatted": "Address 188",
+              "country_code": "fr",
+              "categories": ["leisure", "leisure.park"]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.318276381960348, 48.8765423780634]
+            },
+            "properties": {
+              "place_id": "paris-003",
+              "name": "Venue 191",
+              "formatted": "Address 189",
+              "country_code": "fr",
+              "categories": ["leisure", "leisure.park"]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.2957755968701945, 48.85120718821148]
+            },
+            "properties": {
+              "opening_hours": "08:00-17:45; PH,Sa,Su 08:00-09:00 off, Mar 01-Mar Su[-1] 17:45-19:00, Oct 01-Oct Su[-1] 17:45-19:30, Mar Su[-1]-Apr 30,Sep 17:45-20:30, May 01-Aug 31 17:45-21:30",
+              "datasource": {
+                "raw": {
+                  "opening_hours": "08:00-17:45; PH,Sa,Su 08:00-09:00 off, Mar 01-Mar Su[-1] 17:45-19:00, Oct 01-Oct Su[-1] 17:45-19:30, Mar Su[-1]-Apr 30,Sep 17:45-20:30, May 01-Aug 31 17:45-21:30"
+                }
+              },
+              "place_id": "paris-078",
+              "name": "Venue 192",
+              "formatted": "Address 190",
+              "country_code": "fr",
+              "categories": ["leisure", "leisure.park"]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.344081992206078, 48.85083136955638]
+            },
+            "properties": {
+              "place_id": "paris-070",
+              "name": "Venue 193",
+              "formatted": "Address 191",
+              "country_code": "fr",
+              "categories": ["leisure", "leisure.park"]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.2950535353391377, 48.851417489692615]
+            },
+            "properties": {
+              "place_id": "paris-089",
+              "name": "Venue 194",
+              "formatted": "Address 192",
+              "country_code": "fr",
+              "categories": ["leisure", "leisure.park"]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "key": "/v2/places?categories=tourism.sights.building%2Ctourism.sights.bridge%2Ctourism.sights.tower&filter=circle%3A2.320041%2C48.8588897%2C5000&limit=20&offset=0&lang=en&conditions=named&bias=proximity%3A2.320041%2C48.8588897",
+      "expiresAt": 1796566991015,
+      "payload": {
+        "type": "FeatureCollection",
+        "features": [
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.318563517626092, 48.8557463997281]
+            },
+            "properties": {
+              "place_id": "paris-202",
+              "name": "Venue 195",
+              "formatted": "Address 193",
+              "country_code": "fr",
+              "categories": [
+                "tourism",
+                "tourism.sights",
+                "tourism.sights.building"
+              ]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.3133430973102174, 48.85595364972804]
+            },
+            "properties": {
+              "place_id": "paris-099",
+              "name": "Venue 196",
+              "formatted": "Address 194",
+              "country_code": "fr",
+              "categories": [
+                "building",
+                "building.historic",
+                "building.tourism",
+                "tourism",
+                "tourism.attraction",
+                "tourism.sights",
+                "tourism.sights.building"
+              ]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.3306534350427484, 48.86671729972537]
+            },
+            "properties": {
+              "place_id": "paris-145",
+              "name": "Venue 197",
+              "formatted": "Address 195",
+              "country_code": "fr",
+              "categories": [
+                "building",
+                "building.historic",
+                "heritage",
+                "tourism",
+                "tourism.sights",
+                "tourism.sights.building"
+              ]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.3318562983739817, 48.86926574972473]
+            },
+            "properties": {
+              "place_id": "paris-030",
+              "name": "Venue 198",
+              "formatted": "Address 196",
+              "country_code": "fr",
+              "categories": [
+                "building",
+                "building.entertainment",
+                "building.historic",
+                "entertainment",
+                "entertainment.culture",
+                "entertainment.culture.theatre",
+                "heritage",
+                "tourism",
+                "tourism.sights",
+                "tourism.sights.building"
+              ]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.3408169254872853, 48.85652479972791]
+            },
+            "properties": {
+              "place_id": "paris-019",
+              "name": "Venue 199",
+              "formatted": "Address 197",
+              "country_code": "fr",
+              "categories": [
+                "man_made",
+                "man_made.bridge",
+                "tourism",
+                "tourism.attraction",
+                "tourism.sights",
+                "tourism.sights.bridge",
+                "wheelchair",
+                "wheelchair.yes"
+              ]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.3419199812499967, 48.857803099727576]
+            },
+            "properties": {
+              "place_id": "paris-136",
+              "name": "Venue 199",
+              "formatted": "Address 197",
+              "country_code": "fr",
+              "categories": [
+                "man_made",
+                "man_made.bridge",
+                "tourism",
+                "tourism.attraction",
+                "tourism.sights",
+                "tourism.sights.bridge"
+              ]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.328783, 48.873051999723806]
+            },
+            "properties": {
+              "place_id": "paris-142",
+              "name": "Venue 200",
+              "formatted": "Address 198",
+              "country_code": "fr",
+              "categories": [
+                "heritage",
+                "tourism",
+                "tourism.sights",
+                "tourism.sights.building"
+              ]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.3450512332601576, 48.85565734972812]
+            },
+            "properties": {
+              "place_id": "paris-211",
+              "name": "Venue 201",
+              "formatted": "Address 199",
+              "country_code": "fr",
+              "categories": [
+                "building",
+                "building.historic",
+                "building.public_and_civil",
+                "building.tourism",
+                "tourism",
+                "tourism.attraction",
+                "tourism.sights",
+                "tourism.sights.building"
+              ]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.342987967591567, 48.86252559972641]
+            },
+            "properties": {
+              "place_id": "paris-107",
+              "name": "Venue 202",
+              "formatted": "Address 200",
+              "country_code": "fr",
+              "categories": [
+                "building",
+                "building.historic",
+                "heritage",
+                "tourism",
+                "tourism.sights",
+                "tourism.sights.building"
+              ]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.2945006358633075, 48.858259899727486]
+            },
+            "properties": {
+              "opening_hours": "09:30-23:45; Jun 21-Sep 02: 09:00-00:45; Jul 14,Jul 15 off",
+              "datasource": {
+                "raw": {
+                  "opening_hours": "09:30-23:45; Jun 21-Sep 02: 09:00-00:45; Jul 14,Jul 15 off"
+                }
+              },
+              "place_id": "paris-008",
+              "name": "Venue 203",
+              "formatted": "Address 201",
+              "country_code": "fr",
+              "categories": [
+                "building",
+                "building.historic",
+                "building.tourism",
+                "fee",
+                "heritage",
+                "man_made",
+                "man_made.tower",
+                "tourism",
+                "tourism.attraction",
+                "tourism.sights",
+                "tourism.sights.memorial",
+                "tourism.sights.memorial.monument",
+                "tourism.sights.tower"
+              ]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.3219721236111086, 48.84210974973148]
+            },
+            "properties": {
+              "opening_hours": "Mo-Su 09:30-23:30",
+              "datasource": {
+                "raw": {
+                  "opening_hours": "Mo-Su 09:30-23:30"
+                }
+              },
+              "place_id": "paris-033",
+              "name": "Venue 204",
+              "formatted": "Address 202",
+              "country_code": "fr",
+              "categories": [
+                "building",
+                "building.tourism",
+                "tourism",
+                "tourism.attraction",
+                "tourism.sights.tower",
+                "wheelchair",
+                "wheelchair.yes"
+              ]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.346887102552686, 48.85684874972782]
+            },
+            "properties": {
+              "place_id": "paris-147",
+              "name": "Venue 205",
+              "formatted": "Address 203",
+              "country_code": "fr",
+              "categories": [
+                "man_made",
+                "man_made.bridge",
+                "tourism",
+                "tourism.attraction",
+                "tourism.sights",
+                "tourism.sights.bridge",
+                "wheelchair",
+                "wheelchair.yes"
+              ]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.3489217129013285, 48.85800319972755]
+            },
+            "properties": {
+              "opening_hours": "May 15-Nov 15: We-Su 10:00-18:00",
+              "datasource": {
+                "raw": {
+                  "opening_hours": "May 15-Nov 15: We-Su 10:00-18:00"
+                }
+              },
+              "place_id": "paris-053",
+              "name": "Venue 206",
+              "formatted": "Address 204",
+              "country_code": "fr",
+              "categories": [
+                "access",
+                "access.yes",
+                "building",
+                "building.historic",
+                "building.public_and_civil",
+                "building.tourism",
+                "fee",
+                "heritage",
+                "heritage.unesco",
+                "man_made",
+                "man_made.tower",
+                "tourism",
+                "tourism.attraction",
+                "tourism.sights",
+                "tourism.sights.tower"
+              ]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.3393798378465807, 48.843709199731094]
+            },
+            "properties": {
+              "place_id": "paris-088",
+              "name": "Venue 207",
+              "formatted": "Address 205",
+              "country_code": "fr",
+              "categories": [
+                "building",
+                "building.historic",
+                "tourism",
+                "tourism.sights",
+                "tourism.sights.building"
+              ]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.3491305139051453, 48.853115899728756]
+            },
+            "properties": {
+              "place_id": "paris-212",
+              "name": "Venue 208",
+              "formatted": "Address 206",
+              "country_code": "fr",
+              "categories": [
+                "man_made",
+                "man_made.tower",
+                "tourism",
+                "tourism.sights",
+                "tourism.sights.tower"
+              ]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.3492877285637945, 48.8533299997287]
+            },
+            "properties": {
+              "place_id": "paris-196",
+              "name": "Venue 209",
+              "formatted": "Address 207",
+              "country_code": "fr",
+              "categories": [
+                "man_made",
+                "man_made.tower",
+                "tourism",
+                "tourism.sights",
+                "tourism.sights.tower"
+              ]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.345530209267353, 48.87351174972369]
+            },
+            "properties": {
+              "place_id": "paris-146",
+              "name": "Venue 210",
+              "formatted": "Address 208",
+              "country_code": "fr",
+              "categories": [
+                "building",
+                "building.historic",
+                "heritage",
+                "tourism",
+                "tourism.sights",
+                "tourism.sights.building"
+              ]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.285856191097766, 48.86070749972687]
+            },
+            "properties": {
+              "place_id": "paris-001",
+              "name": "Venue 211",
+              "formatted": "Address 209",
+              "country_code": "fr",
+              "categories": [
+                "building",
+                "building.historic",
+                "building.residential",
+                "heritage",
+                "tourism",
+                "tourism.sights",
+                "tourism.sights.building"
+              ]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.3425379549999974, 48.87611314972304]
+            },
+            "properties": {
+              "place_id": "paris-197",
+              "name": "Venue 212",
+              "formatted": "Address 210",
+              "country_code": "fr",
+              "categories": [
+                "building",
+                "building.historic",
+                "building.place_of_worship",
+                "heritage",
+                "religion",
+                "religion.place_of_worship",
+                "religion.place_of_worship.judaism",
+                "tourism",
+                "tourism.sights",
+                "tourism.sights.building",
+                "tourism.sights.place_of_worship"
+              ]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.351982912150133, 48.84883414972981]
+            },
+            "properties": {
+              "opening_hours": "Mo-Sa 10:00-18:00; Su 14:00-18:00",
+              "datasource": {
+                "raw": {
+                  "opening_hours": "Mo-Sa 10:00-18:00; Su 14:00-18:00"
+                }
+              },
+              "place_id": "paris-056",
+              "name": "Venue 213",
+              "formatted": "Address 211",
+              "country_code": "fr",
+              "categories": [
+                "building",
+                "building.entertainment",
+                "building.historic",
+                "building.tourism",
+                "entertainment",
+                "entertainment.culture",
+                "entertainment.culture.arts_centre",
+                "tourism",
+                "tourism.attraction",
+                "tourism.sights",
+                "tourism.sights.building"
+              ]
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

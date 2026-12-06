@@ -30,6 +30,8 @@ interface TripSetupFormProps {
   onGenerateLive: () => void;
   onCancelLive: () => void;
   liveLoading: boolean;
+  liveProgress?: string;
+  planningError?: string | null;
   destination?: ReactNode;
   onExplore?: () => void;
   liveDisabledReason?: string;
@@ -61,6 +63,8 @@ export function TripSetupForm({
   onGenerateLive,
   onCancelLive,
   liveLoading,
+  liveProgress,
+  planningError,
   destination,
   onExplore,
   liveDisabledReason,
@@ -183,11 +187,16 @@ export function TripSetupForm({
         ))}
       </div>
       {liveDisabledReason && <p className="hero-text">{liveDisabledReason}</p>}
+      {planningError && (
+        <p className="error-banner" role="alert">
+          {planningError}
+        </p>
+      )}
       {liveLoading ? (
         <div>
           <p role="status">
-            Finding {liveWorldwide ? 'nearby' : 'Manhattan'} venues and checking
-            reported hours…
+            {liveProgress ||
+              `Finding ${liveWorldwide ? 'nearby' : 'Manhattan'} venues and checking reported hours…`}
           </p>
           <button type="button" className="ghost-button" onClick={onCancelLive}>
             Cancel live search

@@ -34,6 +34,7 @@ try {
     timezone: { name: 'Europe/Rome' },
   };
   const searchCalls = [];
+  let detailCalls = 0;
   let holdRome;
   await context.route('https://maps.geoapify.com/**', (route) => route.abort());
   await context.route('https://api.geoapify.com/**', async (route) => {
@@ -45,6 +46,7 @@ try {
         },
       });
     if (url.pathname.endsWith('/place-details')) {
+      detailCalls++;
       const id = url.searchParams.get('id');
       const opening_hours =
         id === 'Saturday Gallery'
@@ -170,6 +172,22 @@ try {
   );
 
   await context.setOffline(false);
+  const beforeRegeneration = await saved();
+  const callsBeforeRegeneration = [searchCalls.length, detailCalls];
+  await page.getByRole('button', { name: 'Plan another trip' }).click();
+  await choose('Paris', 'Paris, France');
+  const replacement = new Promise((resolve) =>
+    page.once('dialog', async (dialog) => {
+      const message = dialog.message();
+      await dialog.dismiss();
+      resolve(message);
+    }),
+  );
+  await live.click();
+  assert.match(await replacement, /Replace your saved itinerary/);
+  assert.deepEqual([searchCalls.length, detailCalls], callsBeforeRegeneration);
+  assert.deepEqual(await saved(), beforeRegeneration);
+  await page.getByRole('button', { name: 'Back to itinerary' }).click();
   assert.equal(
     searchCalls.filter((filter) => !filter.endsWith(',1800')).length,
     0,
@@ -292,12 +310,19 @@ try {
   );
   await live.click();
   await requestStarted;
+  await page
+    .getByRole('status')
+    .filter({ hasText: 'Searching nearby venues' })
+    .waitFor();
   await page.getByRole('button', { name: 'Relaxed', exact: true }).click();
   releaseRome();
   await live.waitFor();
   assert.deepEqual(await saved(), beforeFailure);
   await live.click();
-  await page.getByText(/Geoapify’s request limit was reached/).waitFor();
+  await page
+    .getByRole('alert')
+    .filter({ hasText: /Geoapify’s request limit was reached/ })
+    .waitFor();
   assert.deepEqual(await saved(), beforeFailure);
   await page.getByRole('button', { name: 'Back to itinerary' }).click();
   await page.getByText('YOUR ITINERARY · PARIS, FRANCE').waitFor();

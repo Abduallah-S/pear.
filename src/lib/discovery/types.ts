@@ -36,6 +36,8 @@ export interface DiscoveryPlace extends Coordinates, LocationMetadata {
   name: string;
   originalName?: string;
   address?: string;
+  openingHours?: string;
+  hoursExpireAt?: number;
   categories: Category[];
   source: { provider: 'geoapify'; placeId: string };
 }
@@ -64,9 +66,25 @@ export type NearbyResult =
         | 'invalid-response';
     };
 
+export type DiscoveryLookup = (
+  outcome: 'cache-hit' | 'cache-miss' | 'coalesced' | 'dispatch',
+) => void;
+
 export interface PlaceDiscovery {
-  searchNearby(query: NearbyQuery, signal?: AbortSignal): Promise<NearbyResult>;
-  placeHours(id: string, signal?: AbortSignal): Promise<PlaceHoursResult>;
+  searchNearby(
+    query: NearbyQuery,
+    signal?: AbortSignal,
+    observe?: DiscoveryLookup,
+  ): Promise<NearbyResult>;
+  placeHours(
+    id: string,
+    signal?: AbortSignal,
+    observe?: DiscoveryLookup,
+  ): Promise<PlaceHoursResult>;
+  readCachedPlaceHours?(
+    id: string,
+    signal?: AbortSignal,
+  ): Promise<ReportedPlaceHours | undefined>;
   searchLocations(text: string, signal?: AbortSignal): Promise<LocationResult>;
   reverseLocation(
     point: Coordinates,
@@ -92,6 +110,11 @@ export type LocationResult =
         | 'unavailable';
     };
 
+export interface ReportedPlaceHours {
+  kind: 'details';
+  openingHours: string | null;
+  hoursExpireAt?: number;
+}
+
 export type PlaceHoursResult =
-  | { kind: 'details'; openingHours: string | null }
-  | Exclude<LocationResult, { kind: 'results' }>;
+  ReportedPlaceHours | Exclude<LocationResult, { kind: 'results' }>;

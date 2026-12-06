@@ -284,6 +284,7 @@ it('reads only the default Details feature and handles reported hours nested in 
   expect(await discovery.placeHours('example')).toEqual({
     kind: 'details',
     openingHours: 'Mo-Su 10:00-17:00',
+    hoursExpireAt: expect.any(Number),
   });
   const url = fetcher.mock.calls[0][0] as URL;
   expect(url.pathname).toBe('/v2/place-details');
