@@ -141,7 +141,14 @@ try {
       await page.getByText(/Choose a Manhattan anchor/).waitFor();
       await input.fill('Flatiron');
       await page.getByRole('option', { name: 'Flatiron, Manhattan' }).click();
-      await page.getByRole('button', { name: '3 days', exact: true }).click();
+      await page.clock.setFixedTime(new Date('2026-03-10T12:00:00Z'));
+      await page.getByRole('button', { name: 'Start date' }).click();
+      await page
+        .getByRole('button', { name: 'Saturday, March 7, 2026' })
+        .click();
+      assert.equal(await liveButton.isEnabled(), false);
+      await page.getByRole('button', { name: 'End date' }).click();
+      await page.getByRole('button', { name: 'Monday, March 9, 2026' }).click();
       for (const name of ['History', 'Food', 'Nightlife', 'Relaxed'])
         await page.getByRole('button', { name, exact: true }).click();
       const beforeGeneration = generationCalls;
@@ -153,6 +160,7 @@ try {
         .flatMap((day) => day.stops)
         .filter((stop) => stop.venueId.startsWith('geoapify:'));
       assert.equal(expanded.days.length, 3);
+      assert.equal(expanded.startDate, '2026-03-07');
       assert.ok(liveStops.length > 0);
       assert.ok(
         liveStops.every(

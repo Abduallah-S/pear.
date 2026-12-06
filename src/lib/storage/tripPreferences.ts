@@ -1,4 +1,8 @@
-import type { Category, TripState } from '../../types/trip';
+import {
+  isTripDuration,
+  type Category,
+  type TripState,
+} from '../../types/trip';
 
 type TripPreferences = Pick<
   TripState,
@@ -36,8 +40,7 @@ export function restoreTripPreferences(
       ? inferred
       : ['History', 'Food'];
   return {
-    durationDays:
-      duration === 1 || duration === 2 || duration === 3 ? duration : 2,
+    durationDays: isTripDuration(duration) ? duration : 2,
     pacing:
       trip.pacing === 'Relaxed' || trip.pacing === 'Packed'
         ? trip.pacing

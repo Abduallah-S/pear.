@@ -676,6 +676,9 @@ try {
                           lat,
                           'leisure.park',
                         ),
+                        ...(france
+                          ? [feature('Paris Garden', lng, lat, 'leisure.park')]
+                          : []),
                       ]
                     : category.includes('heritage')
                       ? [feature('Paris Memorial', lng, lat, 'heritage')]
@@ -747,8 +750,8 @@ try {
             .getByRole('button', { name: 'Plan selected places' })
             .click();
           await tripDraft.getByLabel('Destination').selectOption('paris');
-          await tripDraft.getByLabel('Trip duration').selectOption('2');
-          await tripDraft.getByLabel('Day for Paris Bistro').selectOption('2');
+          await tripDraft.getByLabel('Trip duration').selectOption('7');
+          await tripDraft.getByLabel('Day for Paris Bistro').selectOption('7');
           await tripDraft
             .getByLabel('Meal for Paris Bistro')
             .selectOption('dinner');
@@ -798,7 +801,7 @@ try {
             .click();
           await tripDraft.waitFor({ state: 'hidden' });
           await page.getByText(/Europe\/Paris/).waitFor();
-          assert.equal((await saved()).days[1].stops[0].arrivalTime, '6:30 PM');
+          assert.equal((await saved()).days[6].stops[0].arrivalTime, '6:30 PM');
           await panel.getByText('Brooklyn Bistro', { exact: false }).waitFor();
 
           await pickLocation('Paris', /Paris, France/);
@@ -806,14 +809,14 @@ try {
           const parkRow = row('Paris Park');
           await parkRow
             .getByLabel('Itinerary day for Paris Park')
-            .selectOption('2');
+            .selectOption('7');
           await parkRow
             .getByRole('button', { name: 'Add Paris Park to day' })
             .click();
-          await explore.getByText('Paris Park added to Day 2.').waitFor();
+          await explore.getByText('Paris Park added to Day 7.').waitFor();
           await page.waitForFunction(
             () =>
-              JSON.parse(localStorage.getItem('active_trip')).days[1].stops
+              JSON.parse(localStorage.getItem('active_trip')).days[6].stops
                 .length === 2,
           );
           await parkRow
@@ -823,17 +826,91 @@ try {
             .getByRole('alert')
             .filter({ hasText: 'already in this trip' })
             .waitFor();
+          const daySeven = page.getByRole('button', { name: /^Day 7\b/ });
+          await daySeven.click();
+          const travelLeg = (from, to) =>
+            page.getByRole('group', { name: `Travel from ${from} to ${to}` });
+          const setBike = async (from, to) => {
+            const leg = travelLeg(from, to);
+            await leg.getByRole('button', { name: 'Edit travel' }).click();
+            await leg.getByLabel('Travel mode').selectOption('bike');
+            await leg.getByLabel('Travel time (minutes)').fill('25');
+            await leg
+              .getByRole('button', { name: 'Apply', exact: true })
+              .click();
+            await leg.getByText(/25 min entered/).waitFor();
+            await page.waitForFunction(() =>
+              Object.values(
+                JSON.parse(localStorage.getItem('active_trip'))
+                  .transportation ?? {},
+              ).some(({ mode, minutes }) => mode === 'bike' && minutes === 25),
+            );
+          };
+          const noTravelChoices = () =>
+            page.waitForFunction(
+              () =>
+                !JSON.parse(localStorage.getItem('active_trip')).transportation,
+            );
+          await setBike('Paris Park', 'Paris Bistro');
+          await showCategory('History');
+          const memorial = row('Paris Memorial');
+          await memorial
+            .getByLabel('Itinerary day for Paris Memorial')
+            .selectOption('7');
+          await memorial
+            .getByRole('button', { name: 'Add Paris Memorial to day' })
+            .click();
+          await explore.getByText('Paris Memorial added to Day 7.').waitFor();
+          await noTravelChoices();
+
+          await setBike('Paris Park', 'Paris Memorial');
+          const park = page
+            .locator('.timeline .stop-card')
+            .filter({ hasText: 'Paris Park' });
+          await park.getByRole('button', { name: 'Move stop down' }).click();
+          await travelLeg('Paris Memorial', 'Paris Park').waitFor();
+          await noTravelChoices();
+
+          await setBike('Paris Park', 'Paris Bistro');
+          await park.getByRole('button', { name: /Swap venue/ }).click();
+          const swap = page.locator('.swap-modal');
+          await swap
+            .locator('summary')
+            .filter({ hasText: 'Find places nearby' })
+            .click();
+          await swap.getByLabel('Focus category').selectOption('Nature');
+          await swap.getByRole('button', { name: 'Search nearby' }).click();
+          const gardenOption = swap.locator('li').filter({
+            has: page.getByRole('heading', {
+              name: 'Paris Garden',
+              exact: true,
+            }),
+          });
+          await gardenOption.getByText('Visit information').click();
+          await gardenOption
+            .getByRole('button', { name: 'Swap in Paris Garden' })
+            .click();
+          await swap.waitFor({ state: 'hidden' });
+          await noTravelChoices();
+          await setBike('Paris Garden', 'Paris Bistro');
+          const travel = travelLeg('Paris Garden', 'Paris Bistro');
           const beforeOffline = venueCalls.length;
           await context.setOffline(true);
           await page.reload();
           await page.getByText(/Europe\/Paris/).waitFor();
           await panel.getByText('Paris Gallery', { exact: false }).waitFor();
-          await page.getByRole('button', { name: /Day 2/ }).first().click();
-          const park = page
-            .locator('.stop-card')
-            .filter({ hasText: 'Paris Park' });
-          await park.getByRole('button', { name: /Remove stop/ }).click();
-          await park.waitFor({ state: 'hidden' });
+          await daySeven.click();
+          await travel.getByText(/25 min entered/).waitFor();
+          assert.equal(
+            (await saved()).days[6].stops.at(-1).arrivalTime,
+            '6:30 PM',
+          );
+          const garden = page
+            .locator('.timeline .stop-card')
+            .filter({ hasText: 'Paris Garden' });
+          await garden.getByRole('button', { name: /Remove stop/ }).click();
+          await garden.waitFor({ state: 'hidden' });
+          await noTravelChoices();
           assert.equal(venueCalls.length, beforeOffline);
           await page.getByRole('button', { name: 'New trip' }).click();
           await page

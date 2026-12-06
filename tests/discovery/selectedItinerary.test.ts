@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { recalculateEditedDay } from '../../src/engine/recalculate';
+import {
+  recalculateEditedDay,
+  recalculateTransportationDay,
+  transportLegKey,
+  transportScheduleOptions,
+  type TransportChoice,
+} from '../../src/engine/recalculate';
+import { validateSavedSchedule } from '../../src/engine/scheduleConstraints';
 import {
   createSelectedItinerary,
   draftStop,
@@ -69,7 +76,7 @@ describe('selected itineraries', () => {
       createSelectedItinerary(destination, [row], 1, 'trip', when, catalog),
     ).toThrow(/Neue Galerie.*closure/i);
   });
-  it.each([1, 2, 3] as const)(
+  it.each([1, 2, 3, 4, 5, 6, 7] as const)(
     'keeps every venue and day assignment for %i days',
     (duration) => {
       const trip = createSelectedItinerary(
@@ -222,5 +229,59 @@ describe('selected itineraries', () => {
         options,
       ),
     ).toThrow(/already in this trip/);
+  });
+
+  it('keeps a single dinner protected and rejects a repeat across a seven-day manual trip', () => {
+    const trip = createSelectedItinerary(
+      paris,
+      [
+        place('Gallery', 'Art'),
+        place('Park', 'Nature', 7),
+        place('Dinner', 'Food', 7, 'dinner'),
+      ],
+      7,
+      'trip',
+      when,
+    );
+    const day = trip.days[6];
+    const [park, dinner] = day.stops;
+    const gallery = trip.days[0].stops[0].venue;
+    const options = {
+      validationMode: 'manual' as const,
+      optionalMeals: true,
+      manualAvailability: Object.fromEntries(
+        [park.venue, dinner.venue, gallery].map((venue) => [
+          venue.id,
+          getManualVenueAvailability(venue),
+        ]),
+      ),
+    };
+    const choice: TransportChoice = { mode: 'bike', minutes: 25 };
+    const transportation = {
+      [transportLegKey(park.venue, dinner.venue, 7)]: choice,
+    };
+    const changed = recalculateTransportationDay(
+      day,
+      transportation,
+      options,
+      1,
+    );
+    expect(changed.stops[0]).toEqual(park);
+    expect(changed.stops[1].arrivalTime).toBe('6:30 PM');
+    expect(changed.stops[1].travelFromPrevious?.durationMinutes).toBe(25);
+    expect(
+      validateSavedSchedule(
+        changed,
+        transportScheduleOptions(options, transportation, 7),
+      ),
+    ).toBe(true);
+    expect(() =>
+      recalculateEditedDay(
+        trip,
+        7,
+        [draftStop(gallery, 7, 'repeat'), dinner],
+        options,
+      ),
+    ).toThrow('one trip');
   });
 });

@@ -10,8 +10,10 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { AlertCircle, RotateCcw, WifiOff, X } from 'lucide-react';
 import type {
   Category,
+  DaySchedule,
   PacingStyle,
   ScheduledStop,
+  TripDuration,
   TripState,
   Venue,
 } from './types/trip';
@@ -19,7 +21,16 @@ import {
   loadVenueCatalog,
   type VenueCatalog as LoadedVenueCatalog,
 } from './data/nycVenues';
-import { recalculateEditedDay } from './engine/recalculate';
+import {
+  recalculateEditedDay,
+  recalculateTransportationDay,
+  retainTransportation,
+  transportChoiceFor,
+  transportLegKey,
+  transportScheduleOptions,
+  venueDuplicateScope,
+  type TransportChoice,
+} from './engine/recalculate';
 import { generateTrip } from './engine/scheduler';
 import { ACTIVE_PLANNING_POLICY } from './engine/planningPolicy';
 import {
@@ -29,6 +40,11 @@ import {
 import { buildManualAvailability, formatVenueHour } from './lib/venueFilters';
 import { clearTrip, loadTrip, saveTrip } from './lib/storage/dexieStorage';
 import { restoreTripPreferences } from './lib/storage/tripPreferences';
+import {
+  tripDateAt,
+  tripDateDuration,
+  type TripDateRange,
+} from './lib/storage/tripDates';
 import { createSharedTrip, sharedTripUrl } from './lib/storage/sharedTrip';
 import { AuthModal } from './lib/storage/AuthModal';
 import { supabase } from './lib/storage/supabase';
@@ -92,7 +108,15 @@ function App() {
   const [catalogAttempt, setCatalogAttempt] = useState(0);
   const [planningError, setPlanningError] = useState<string | null>(null);
   const [planningNotice, setPlanningNotice] = useState('');
-  const [durationDays, setDurationDays] = useState<1 | 2 | 3>(2);
+  const [durationDays, setDurationDays] = useState<TripDuration>(2);
+  const [tripDates, setTripDates] = useState<TripDateRange>({
+    start: '',
+    end: '',
+  });
+  const datedDuration = tripDateDuration(tripDates.start, tripDates.end);
+  const invalidDateRange =
+    Boolean(tripDates.start || tripDates.end) && !datedDuration;
+  const plannedDuration = datedDuration ?? durationDays;
   const [discoveryAnchor, setDiscoveryAnchor] =
     useState<LocationSuggestion | null>(null);
   const [selectedPlaces, setSelectedPlaces] = useState<SelectedPlace[]>(() =>
@@ -117,7 +141,9 @@ function App() {
   const [shareError, setShareError] = useState<string | null>(null);
   const shared = useSharedTrip(offline);
   const hasEditLink = shared.linkId !== null;
-  const trip = hasEditLink ? (shared.snapshot?.trip ?? null) : localTrip;
+  const trip: LocalItinerary | null = hasEditLink
+    ? (shared.snapshot?.trip ?? null)
+    : localTrip;
   const selectedStop = selectedStopId
     ? trip?.days
         .flatMap((day) => day.stops)
@@ -194,6 +220,13 @@ function App() {
           const preferences = restoreTripPreferences(savedTrip);
           setLocalTrip({ ...savedTrip, ...preferences });
           setDurationDays(preferences.durationDays);
+          if (savedTrip.startDate) {
+            const end = tripDateAt(
+              savedTrip.startDate,
+              preferences.durationDays - 1,
+            );
+            if (end) setTripDates({ start: savedTrip.startDate, end });
+          }
           setPacing(preferences.pacing);
           setSelectedCategories(preferences.selectedCategories);
         }
@@ -306,6 +339,11 @@ function App() {
     [activeDay, trip],
   );
 
+  const existingStops =
+    trip && venueDuplicateScope(trip, manualOptions) === 'trip'
+      ? trip.days.flatMap((day) => day.stops)
+      : (activeSchedule?.stops ?? []);
+
   const swapIndex =
     activeSchedule?.stops.findIndex((stop) => stop.id === swappingStopId) ?? -1;
 
@@ -361,8 +399,13 @@ function App() {
     setLiveLoading(false);
   }
 
-  function showGeneratedTrip(nextTrip: LocalItinerary, notice = '') {
-    setLocalTrip(nextTrip);
+  function showGeneratedTrip(
+    nextTrip: LocalItinerary,
+    notice = '',
+    startDate?: string,
+  ) {
+    setLocalTrip(startDate ? { ...nextTrip, startDate } : nextTrip);
+    setDurationDays(nextTrip.durationDays);
     setPlanningError(null);
     setPlanningNotice('');
     setLiveGenerationNotice(notice);
@@ -379,16 +422,18 @@ function App() {
   });
 
   const generate = () => {
-    if (!catalog || liveRequest.current) return;
+    if (!catalog || liveRequest.current || invalidDateRange) return;
     try {
       showGeneratedTrip(
         generateTrip(
           catalog.venues,
-          durationDays,
+          plannedDuration,
           pacing,
           selectedCategories,
           generationContext(),
         ),
+        undefined,
+        datedDuration ? tripDates.start : undefined,
       );
     } catch (error) {
       console.error('Pear could not generate the itinerary.', error);
@@ -407,6 +452,7 @@ function App() {
       !catalog ||
       liveRequest.current ||
       liveDisabledReason ||
+      invalidDateRange ||
       !selectedCategories.length
     )
       return;
@@ -427,7 +473,7 @@ function App() {
       const result = generateFromLivePool(
         catalog.venues,
         pool.kind === 'ready' ? pool.venues : [],
-        durationDays,
+        plannedDuration,
         pacing,
         selectedCategories,
         context,
@@ -455,6 +501,7 @@ function App() {
         result.usedLive
           ? 'Generated with live Manhattan venues. Check provider-reported hours before visiting.'
           : `Generated from the curated catalog. ${reason}`,
+        datedDuration ? tripDates.start : undefined,
       );
     } catch {
       if (!controller.signal.aborted)
@@ -475,6 +522,7 @@ function App() {
       setStorageError('Failed to clear saved trip from storage.');
     }
     setLocalTrip(null);
+    setTripDates({ start: '', end: '' });
     setSelectedStopId(null);
     setSwappingStopId(null);
     setPlanningError(null);
@@ -520,6 +568,7 @@ function App() {
     await saveTrip(nextTrip);
     persistedTrip.current = nextTrip;
     showGeneratedTrip(nextTrip);
+    setTripDates({ start: '', end: '' });
     setSelectedStopId(null);
     setPlanningSelected(false);
   }
@@ -543,51 +592,90 @@ function App() {
 
   function applyDay(
     dayNumber: number,
-    edit: () => NonNullable<typeof activeSchedule>,
-  ) {
-    if (!trip) return false;
-    if (hasEditLink && offline) {
-      setPlanningError('Reconnect to the internet to edit this shared trip.');
-      return false;
-    }
+    edit: () => DaySchedule,
+    transportation = trip?.transportation,
+  ): string | undefined {
+    if (!trip) return planningMessage('edit');
+    if (hasEditLink && offline)
+      return 'Reconnect to the internet to edit this shared trip.';
     try {
       const recalculatedDay = edit();
       const days = trip.days.map((day) =>
         day.dayNumber === dayNumber ? recalculatedDay : day,
       );
+      const changes = {
+        days,
+        transportation: retainTransportation(days, transportation),
+        lastUpdated: new Date().toISOString(),
+      };
       if (hasEditLink && !('destination' in trip)) {
-        if (
-          !shared.commit({
-            ...trip,
-            days,
-            lastUpdated: new Date().toISOString(),
-          })
-        ) {
-          setPlanningError(
-            'Wait for the current shared edit to finish saving.',
-          );
-          return false;
-        }
+        if (!shared.commit({ ...trip, ...changes }))
+          return 'Wait for the current shared edit to finish saving.';
       } else {
-        setLocalTrip({ ...trip, days, lastUpdated: new Date().toISOString() });
+        setLocalTrip({ ...trip, ...changes });
         setPlanningNotice('Your itinerary has been updated.');
       }
       setPlanningError(null);
       setSelectedStopId(null);
-      return true;
     } catch (error) {
-      setPlanningError(
-        error instanceof Error ? error.message : planningMessage('edit'),
-      );
-      return false;
+      return error instanceof Error ? error.message : planningMessage('edit');
     }
   }
 
   const updateStops = (nextStops: ScheduledStop[]) => {
     if (!trip || !activeSchedule) return false;
     const day = activeSchedule.dayNumber;
-    return applyDay(day, () =>
-      recalculateEditedDay(trip, day, nextStops, optionsForStops(nextStops)),
+    const options = transportScheduleOptions(
+      optionsForStops(nextStops),
+      trip.transportation,
+      day,
+    );
+    const error = applyDay(day, () =>
+      recalculateEditedDay(trip, day, nextStops, options),
+    );
+    if (error) setPlanningError(error);
+    return !error;
+  };
+
+  const changeTransport = (
+    from: ScheduledStop,
+    to: ScheduledStop,
+    choice: TransportChoice,
+  ) => {
+    if (!trip || !activeSchedule)
+      return 'These stops have changed. Choose a current route.';
+    const index = activeSchedule.stops.indexOf(from);
+    if (index < 0 || activeSchedule.stops[index + 1] !== to)
+      return 'These stops have changed. Choose a current route.';
+
+    const day = activeSchedule.dayNumber;
+    const key = transportLegKey(from.venue, to.venue, day);
+    const transportation = { ...trip.transportation };
+    const legacyChoice = transportChoiceFor(
+      transportation,
+      from.venue,
+      to.venue,
+    );
+    if (
+      choice.mode === 'walk' &&
+      choice.minutes === undefined &&
+      !legacyChoice
+    ) {
+      delete transportation[key];
+    } else {
+      // A scoped walk overrides a legacy choice without changing other days.
+      transportation[key] = choice;
+    }
+    return applyDay(
+      day,
+      () =>
+        recalculateTransportationDay(
+          activeSchedule,
+          transportation,
+          manualOptions,
+          index + 1,
+        ),
+      transportation,
     );
   };
 
@@ -615,9 +703,16 @@ function App() {
       dayNumber,
       `${venue.id}-day-${dayNumber}-manual-${createIdSuffix()}`,
     );
-    return applyDay(dayNumber, () =>
-      insertSelectedVenue(trip, dayNumber, stop, optionsForStops([stop])),
+    const options = transportScheduleOptions(
+      optionsForStops([stop]),
+      trip.transportation,
+      dayNumber,
     );
+    const error = applyDay(dayNumber, () =>
+      insertSelectedVenue(trip, dayNumber, stop, options),
+    );
+    if (error) setPlanningError(error);
+    return !error;
   };
 
   function resolvePlace(place: DiscoveryPlace, category: Category) {
@@ -637,9 +732,7 @@ function App() {
   };
 
   const activeSwapStop = activeSchedule?.stops[swapIndex];
-  const existingStopIds = new Set(
-    trip?.days.flatMap((day) => day.stops.map((stop) => stop.venueId)) ?? [],
-  );
+  const existingStopIds = new Set(existingStops.map((stop) => stop.venueId));
 
   const alternativeVenues =
     catalog && activeSwapStop && trip && !('destination' in trip)
@@ -655,9 +748,7 @@ function App() {
       !activeSwapStop ||
       !activeSchedule ||
       (activeSwapStop.isMealSlot && newVenue.category !== 'Food') ||
-      trip?.days.some((day) =>
-        day.stops.some((stop) => sameVenue(stop.venue, newVenue)),
-      )
+      existingStops.some((stop) => sameVenue(stop.venue, newVenue))
     )
       return false;
     const nextStops = [...activeSchedule.stops];
@@ -750,7 +841,17 @@ function App() {
       )}
       {trip &&
         catalog &&
-        trip.days.some((day) => !validateSavedSchedule(day, manualOptions)) && (
+        trip.days.some(
+          (day) =>
+            !validateSavedSchedule(
+              day,
+              transportScheduleOptions(
+                manualOptions,
+                trip.transportation,
+                day.dayNumber,
+              ),
+            ),
+        ) && (
           <div className="error-banner" role="status">
             This saved itinerary needs attention. Your stops are preserved; edit
             a stop or start a new trip to refresh the schedule.
@@ -890,12 +991,18 @@ function App() {
           </section>
           {catalog ? (
             <TripSetupForm
-              durationDays={durationDays}
+              durationDays={plannedDuration}
+              tripDates={tripDates}
+              invalidDateRange={invalidDateRange}
               pacing={pacing}
               selectedCategories={selectedCategories}
               onDurationChange={(value) => {
                 cancelLiveGeneration();
                 setDurationDays(value);
+              }}
+              onDatesChange={(value) => {
+                cancelLiveGeneration();
+                setTripDates(value);
               }}
               onPacingChange={(value) => {
                 cancelLiveGeneration();
@@ -935,14 +1042,13 @@ function App() {
           onSelectStop={(stop) => setSelectedStopId(stop.id)}
           onMoveStop={moveStop}
           onRemoveStop={removeStop}
+          onChangeTransport={changeTransport}
           onSwapStop={(index) => {
             setPlanningError(null);
             setSwappingStopId(activeSchedule?.stops[index]?.id ?? null);
           }}
           venues={'destination' in trip ? [] : (catalog?.venues ?? [])}
-          visitedIds={trip.days.flatMap((day) =>
-            day.stops.map((stop) => stop.venueId),
-          )}
+          visitedIds={[...existingStopIds]}
           onAddVenue={addVenue}
           nearbyDiscovery={liveDiscovery(
             activeDay,

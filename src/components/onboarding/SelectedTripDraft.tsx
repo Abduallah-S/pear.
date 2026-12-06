@@ -5,7 +5,11 @@ import type {
 } from '../../lib/discovery/selectedItinerary';
 import type { LocationSuggestion } from '../../lib/discovery/types';
 import type { SelectedPlace } from '../../lib/storage/selectedPlaces';
-import type { TripState } from '../../types/trip';
+import {
+  isTripDuration,
+  TRIP_DURATIONS,
+  type TripState,
+} from '../../types/trip';
 
 interface SelectedTripDraftProps {
   selections: readonly SelectedPlace[];
@@ -123,7 +127,7 @@ export function SelectedTripDraft({
               value={duration}
               onChange={(event) => {
                 const days = Number(event.target.value);
-                if (days === 1 || days === 2 || days === 3) {
+                if (isTripDuration(days)) {
                   setDuration(days);
                   setRows((current) =>
                     current.map((row) =>
@@ -133,9 +137,11 @@ export function SelectedTripDraft({
                 }
               }}
             >
-              <option value="1">1 day</option>
-              <option value="2">2 days</option>
-              <option value="3">3 days</option>
+              {TRIP_DURATIONS.map((days) => (
+                <option key={days} value={days}>
+                  {days} {days === 1 ? 'day' : 'days'}
+                </option>
+              ))}
             </select>
           </label>
           {Array.from({ length: duration }, (_, day) => day + 1).map((day) => {

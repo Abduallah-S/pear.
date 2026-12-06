@@ -4,6 +4,8 @@ import { calculateDistanceMiles } from '../../engine/haversine';
 import {
   recalculateDaySchedule,
   recalculateEditedDay,
+  venueDuplicateScope,
+  type TripWithTransportation,
 } from '../../engine/recalculate';
 import {
   SchedulingError,
@@ -23,7 +25,9 @@ export interface SelectedItinerary extends Omit<TripState, 'city'> {
   destination: LocationSuggestion & { countryCode: string };
 }
 
-export type LocalItinerary = TripState | SelectedItinerary;
+export type LocalItinerary = TripWithTransportation<
+  TripState | SelectedItinerary
+>;
 
 export interface PlannedPlace extends SelectedPlace {
   day: number;
@@ -154,14 +158,18 @@ export function insertSelectedVenue(
   stop: ScheduledStop,
   options: ScheduleOptions,
 ) {
+  const schedule = trip.days.find(({ dayNumber }) => dayNumber === day);
+  if (!schedule) throw new SchedulingError('Choose an existing itinerary day.');
+  const duplicateScope = venueDuplicateScope(trip, options);
+  const daysToCheck = duplicateScope === 'day' ? [schedule] : trip.days;
   if (
-    trip.days.some(({ stops }) =>
+    daysToCheck.some(({ stops }) =>
       stops.some((existing) => sameVenue(existing.venue, stop.venue)),
     )
   )
-    throw new SchedulingError(`${stop.venue.name} is already in this trip.`);
-  const schedule = trip.days.find(({ dayNumber }) => dayNumber === day);
-  if (!schedule) throw new SchedulingError('Choose an existing itinerary day.');
+    throw new SchedulingError(
+      `${stop.venue.name} is already in this ${duplicateScope}.`,
+    );
   let reason = '';
   for (let index = schedule.stops.length; index >= 0; index--) {
     const nextStops = [
