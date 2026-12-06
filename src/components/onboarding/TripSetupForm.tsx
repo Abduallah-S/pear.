@@ -1,12 +1,24 @@
 import { AlertCircle, Sparkles } from 'lucide-react';
-import type { Category, PacingStyle } from '../../types/trip';
+import {
+  TRIP_DURATIONS,
+  type Category,
+  type PacingStyle,
+  type TripDuration,
+} from '../../types/trip';
+import {
+  tripDateAt,
+  tripDateDuration,
+  type TripDateRange,
+} from '../../lib/storage/tripDates';
+import { TripDatePicker } from './TripDatePicker';
 import './TripSetupForm.css';
 
 interface TripSetupFormProps {
-  durationDays: 1 | 2 | 3;
+  durationDays: TripDuration | undefined;
+  tripDates: TripDateRange;
   pacing: PacingStyle;
   selectedCategories: Category[];
-  onDurationChange: (duration: 1 | 2 | 3) => void;
+  onDatesChange: (dates: TripDateRange) => void;
   onPacingChange: (pacing: PacingStyle) => void;
   onCategoriesChange: (categories: Category[]) => void;
   onGenerate: () => void;
@@ -29,9 +41,10 @@ const paces: PacingStyle[] = ['Relaxed', 'Moderate', 'Packed'];
 
 export function TripSetupForm({
   durationDays,
+  tripDates,
   pacing,
   selectedCategories,
-  onDurationChange,
+  onDatesChange,
   onPacingChange,
   onCategoriesChange,
   onGenerate,
@@ -41,6 +54,12 @@ export function TripSetupForm({
   liveAnchorLabel,
   liveDisabledReason,
 }: TripSetupFormProps) {
+  const hasDates = Boolean(tripDates.start || tripDates.end);
+  const canGenerate = Boolean(durationDays && selectedCategories.length);
+  const changeStartDate = (start: string) => {
+    const end = tripDateDuration(start, tripDates.end) ? tripDates.end : '';
+    onDatesChange({ start, end });
+  };
   const toggleCategory = (category: Category) => {
     onCategoriesChange(
       selectedCategories.includes(category)
@@ -60,18 +79,46 @@ export function TripSetupForm({
         Destination
         <input value="New York City" disabled />
       </label>
-      <label>How many days?</label>
-      <div className="choice-row">
-        {([1, 2, 3] as const).map((days) => (
+      <fieldset className="mt-5 min-w-0">
+        <legend className="text-sm font-bold text-slate-900">Trip dates</legend>
+        <div className="grid min-w-0 gap-x-3 sm:grid-cols-2">
+          <TripDatePicker
+            label="Start date"
+            value={tripDates.start}
+            onChange={changeStartDate}
+          />
+          <TripDatePicker
+            key={tripDates.start}
+            label="End date"
+            value={tripDates.end}
+            range={{
+              start: tripDates.start,
+              end:
+                tripDateAt(tripDates.start, TRIP_DURATIONS.length - 1) ||
+                '9999-12-31',
+            }}
+            onChange={(end) => onDatesChange({ ...tripDates, end })}
+          />
+        </div>
+        {hasDates && (
           <button
-            key={days}
-            className={durationDays === days ? 'choice active' : 'choice'}
-            onClick={() => onDurationChange(days)}
+            type="button"
+            className="text-sm font-semibold text-slate-700 underline"
+            onClick={() => onDatesChange({ start: '', end: '' })}
           >
-            {days} day{days > 1 ? 's' : ''}
+            Clear dates
           </button>
-        ))}
-      </div>
+        )}
+      </fieldset>
+      {durationDays ? (
+        <p className="mt-2 text-sm text-slate-700" role="status">
+          {durationDays} {durationDays === 1 ? 'day' : 'days'} selected
+        </p>
+      ) : (
+        <p className="mt-2 text-sm text-slate-700">
+          Choose a start and end date for a trip of up to 7 days.
+        </p>
+      )}
       <label>What's your pace?</label>
       <div className="choice-row">
         {paces.map((pace) => (
@@ -108,7 +155,7 @@ export function TripSetupForm({
       </div>
       <button
         className="primary-button"
-        disabled={!selectedCategories.length || liveLoading}
+        disabled={!canGenerate || liveLoading}
         onClick={onGenerate}
       >
         Generate my itinerary <Sparkles size={18} />
@@ -136,7 +183,7 @@ export function TripSetupForm({
           type="button"
           className="ghost-button"
           aria-describedby="live-generation-hint"
-          disabled={!selectedCategories.length || Boolean(liveDisabledReason)}
+          disabled={!canGenerate || Boolean(liveDisabledReason)}
           onClick={onGenerateLive}
         >
           Generate with live venues

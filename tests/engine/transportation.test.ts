@@ -2,8 +2,10 @@ import { describe, expect, it } from 'vitest';
 import {
   estimateTransportMinutes,
   recalculateDaySchedule,
+  recalculateEditedDay,
   recalculateTransportationDay,
   retainTransportation,
+  transportChoiceFor,
   transportLegKey,
   transportScheduleOptions,
   type TransportChoice,
@@ -29,16 +31,22 @@ const options: ScheduleOptions = {
   }),
 };
 
-function createDay() {
+function createDay(dayNumber = 1) {
   return recalculateDaySchedule(
     {
-      dayNumber: 1,
+      dayNumber,
       stops: [
-        createStop(firstVenue),
-        createStop(secondVenue),
-        { ...createStop(lunch, 1, 'day-1-lunch'), isMealSlot: true },
-        createStop(thirdVenue),
-        { ...createStop(dinner, 1, 'day-1-dinner'), isMealSlot: true },
+        createStop(firstVenue, dayNumber, `day-${dayNumber}-first`),
+        createStop(secondVenue, dayNumber, `day-${dayNumber}-second`),
+        {
+          ...createStop(lunch, dayNumber, `day-${dayNumber}-lunch`),
+          isMealSlot: true,
+        },
+        createStop(thirdVenue, dayNumber, `day-${dayNumber}-third`),
+        {
+          ...createStop(dinner, dayNumber, `day-${dayNumber}-dinner`),
+          isMealSlot: true,
+        },
       ],
       totalWalkingMiles: 0,
       totalDwellHours: 0,
@@ -122,6 +130,76 @@ describe('transportation edits', () => {
       ),
     ).toEqual({ [dinnerLeg]: { mode: 'bike', minutes: 7 } });
   });
+
+  it('applies a choice only to the specified day when a later day repeats a leg', () => {
+    const firstDay = createDay();
+    const seventhDay = createDay(7);
+    const seventhDayLeg = transportLegKey(firstVenue, secondVenue, 7);
+    const transportation = {
+      [seventhDayLeg]: { mode: 'bike', minutes: 12 },
+      [dinnerLeg]: { mode: 'bus', minutes: 9 },
+    } as const;
+    const first = recalculateTransportationDay(
+      firstDay,
+      transportation,
+      options,
+    );
+    const seventh = recalculateTransportationDay(
+      seventhDay,
+      transportation,
+      options,
+    );
+
+    expect(first.stops[1].travelFromPrevious?.durationMinutes).toBe(10);
+    expect(seventh.stops[1].travelFromPrevious?.durationMinutes).toBe(12);
+    expect(
+      transportChoiceFor(transportation, firstVenue, secondVenue, 1),
+    ).toBeUndefined();
+    expect(transportChoiceFor(transportation, thirdVenue, dinner, 1)).toEqual(
+      transportation[dinnerLeg],
+    );
+    expect(
+      retainTransportation([firstDay, seventhDay], transportation),
+    ).toEqual(transportation);
+    expect(retainTransportation([firstDay], transportation)).toEqual({
+      [dinnerLeg]: transportation[dinnerLeg],
+    });
+  });
+
+  it.each([
+    [7, 'Relaxed'],
+    [2, 'Packed'],
+  ] as const)(
+    'allows separate-day revisits on %i-day %s trips',
+    (durationDays, pacing) => {
+      const days = Array.from({ length: durationDays }, (_, index) =>
+        createDay(index + 1),
+      );
+      const trip: TripWithTransportation = {
+        id: 'calendar-trip',
+        city: 'New York City',
+        durationDays,
+        pacing,
+        selectedCategories: ['History'],
+        days,
+        createdAt: '2026-12-05T00:00:00Z',
+        lastUpdated: '2026-12-05T00:00:00Z',
+      };
+      const lastDay = days[durationDays - 1];
+
+      expect(
+        recalculateEditedDay(trip, durationDays, lastDay.stops, options),
+      ).toEqual(lastDay);
+      expect(() =>
+        recalculateEditedDay(
+          trip,
+          durationDays,
+          [...lastDay.stops, lastDay.stops[0]],
+          options,
+        ),
+      ).toThrow('one day');
+    },
+  );
 
   it('preserves saved waiting time before the edited leg', () => {
     const day = createDay();

@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { chromium } from 'playwright';
+import { selectTripDates } from './trip-dates.mjs';
 
 // Run against a production preview so service-worker/offline checks are real.
 const baseUrl = process.env.PEAR_PREVIEW_URL ?? 'http://127.0.0.1:4180';
@@ -98,6 +99,7 @@ try {
       errors = [];
     page.on('pageerror', (error) => errors.push(error.message));
     await page.goto(baseUrl);
+    await selectTripDates(page, 2);
     await page.getByRole('button', { name: 'Generate my itinerary' }).click();
     await page.locator('.day-tab').first().waitFor();
     const original = await saved(page);
@@ -413,7 +415,7 @@ try {
   );
   const page = await context.newPage();
   await page.goto(baseUrl);
-  await page.getByRole('button', { name: '1 day', exact: true }).click();
+  await selectTripDates(page, 1);
   await page.getByRole('button', { name: 'Relaxed', exact: true }).click();
   await page.getByRole('button', { name: 'Food', exact: true }).click();
   await page.getByRole('button', { name: 'Generate my itinerary' }).click();

@@ -1,6 +1,7 @@
 import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
+import { selectTripDates } from './trip-dates.mjs';
 
 const browser = await chromium.launch({ channel: 'chrome', headless: true });
 const results = [];
@@ -21,12 +22,7 @@ try {
       await page
         .getByRole('button', { name: 'Generate my itinerary' })
         .waitFor();
-      await page
-        .getByRole('button', {
-          name: `${duration} day${duration === 1 ? '' : 's'}`,
-          exact: true,
-        })
-        .click();
+      await selectTripDates(page, duration);
       await page.getByRole('button', { name: pace, exact: true }).click();
       // Keep History/Food defaults and exercise four additional categories.
       for (const category of ['Art', 'Nature', 'Architecture', 'Nightlife'])

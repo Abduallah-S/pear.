@@ -12,6 +12,7 @@ import { VenueCatalog } from '../venues/VenueCatalog';
 import type { VenueCatalogHandle } from '../venues/VenueCatalog';
 import type { ManualVenueAvailability } from '../../lib/venueFilters';
 import { hasReportedHours, isLiveVenue } from '../../lib/discovery/liveVenue';
+import { tripDateAt } from '../../lib/storage/tripDates';
 import { LiveVenueAttribution } from '../venues/discovery/LiveVenueAttribution';
 import { PlanningAdjustments } from '../summary/PlanningAdjustments';
 import './TimelinePlanner.css';
@@ -38,6 +39,13 @@ interface TimelinePlannerProps {
   availabilityByVenue?: Record<string, ManualVenueAvailability>;
 }
 
+const dayDateFormatter = new Intl.DateTimeFormat('en-US', {
+  weekday: 'short',
+  month: 'short',
+  day: 'numeric',
+  timeZone: 'UTC',
+});
+
 export function TimelinePlanner({
   trip,
   activeDay,
@@ -55,6 +63,10 @@ export function TimelinePlanner({
   venueCatalogRef,
   availabilityByVenue,
 }: TimelinePlannerProps) {
+  const venueIds = trip.days.flatMap((day) =>
+    day.stops.map((stop) => stop.venueId),
+  );
+  const hasRevisits = new Set(venueIds).size < venueIds.length;
   const mealLabel = (stop: ScheduledStop) =>
     stop.timeBlock === 'Morning'
       ? 'Breakfast'
@@ -69,8 +81,9 @@ export function TimelinePlanner({
       trip.transportation,
       from.venue,
       to.venue,
+      to.dayNumber,
     );
-    const leg = transportLegKey(from.venue, to.venue);
+    const leg = transportLegKey(from.venue, to.venue, to.dayNumber);
     return (
       <TransitDivider
         key={`${leg}:${choice?.mode ?? 'walk'}:${choice?.minutes ?? ''}`}
@@ -93,6 +106,11 @@ export function TimelinePlanner({
             A {trip.pacing.toLowerCase()} {trip.durationDays}-day plan, tailored
             to your interests.
           </p>
+          {hasRevisits && (
+            <p className="hero-text">
+              Some venues appear on more than one day.
+            </p>
+          )}
         </div>
         <VenueCatalog
           nearbyDiscovery={nearbyDiscovery}
@@ -105,18 +123,27 @@ export function TimelinePlanner({
         />
       </section>
       <div className="day-tabs">
-        {trip.days.map((day) => (
-          <button
-            key={day.dayNumber}
-            className={
-              activeDay === day.dayNumber ? 'day-tab active' : 'day-tab'
-            }
-            onClick={() => onDayChange(day.dayNumber)}
-          >
-            Day {day.dayNumber}
-            <span>{day.stops.length} stops</span>
-          </button>
-        ))}
+        {trip.days.map((day) => {
+          const date =
+            trip.startDate && tripDateAt(trip.startDate, day.dayNumber - 1);
+          const isActive = activeDay === day.dayNumber;
+          return (
+            <button
+              key={day.dayNumber}
+              className={isActive ? 'day-tab active' : 'day-tab'}
+              aria-pressed={isActive}
+              onClick={() => onDayChange(day.dayNumber)}
+            >
+              Day {day.dayNumber}
+              {date && (
+                <time dateTime={date}>
+                  {dayDateFormatter.format(new Date(`${date}T00:00:00Z`))}
+                </time>
+              )}
+              <span>{day.stops.length} stops</span>
+            </button>
+          );
+        })}
       </div>
       {activeSchedule && (
         <section className="summary-row">

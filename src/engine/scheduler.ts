@@ -3,9 +3,11 @@ import type {
   DaySchedule,
   PacingStyle,
   ScheduledStop,
+  TripDuration,
   TripState,
   Venue,
 } from '../types/trip';
+import { isTripDuration } from '../types/trip';
 import { calculateDistanceMiles } from './haversine';
 import { calculateDayMetrics } from './metrics';
 import { validateGeography } from './geography';
@@ -29,6 +31,15 @@ export interface GenerationContext extends ScheduleOptions {
   timestamp?: string;
   onNotice?: (message: string) => void;
 }
+const DAY_SEARCH_LIMIT = 20_000;
+
+export function permitsVenueRevisits(
+  pacing: PacingStyle,
+  duration: TripDuration,
+) {
+  return duration > 3 || (pacing === 'Packed' && duration > 1);
+}
+
 function compareIds(first: Venue, second: Venue) {
   return first.id < second.id ? -1 : first.id > second.id ? 1 : 0;
 }
@@ -66,18 +77,114 @@ function attempt(
     return undefined;
   }
 }
+
+function fitsGeography(
+  stops: ScheduledStop[],
+  options: ScheduleOptions,
+): boolean {
+  try {
+    validateGeography(stops, options.policy);
+    return true;
+  } catch (error) {
+    if (!(error instanceof SchedulingError)) throw error;
+    return false;
+  }
+}
+
+interface PackedSearch {
+  day: number;
+  target: number;
+  primary: Venue[];
+  food: Venue[];
+  options: ScheduleOptions;
+  leavesFutureCapacity: (assigned: Set<string>) => boolean;
+  compareVisits: (a: Venue, b: Venue) => number;
+}
+
+function findPackedDay({
+  day,
+  target,
+  primary,
+  food,
+  options,
+  leavesFutureCapacity,
+  compareVisits,
+}: PackedSearch): ScheduledStop[] | undefined {
+  let attempts = 0;
+  function search(
+    prefix: ScheduledStop[],
+    activities: number,
+    meals: number,
+  ): ScheduledStop[] | undefined {
+    if (activities === target && meals === 2) return prefix;
+    if (attempts >= DAY_SEARCH_LIMIT) return undefined;
+
+    const previous = prefix.at(-1)?.venue;
+    const used = new Set(prefix.map((stop) => stop.venueId));
+    const compareRoute = (a: Venue, b: Venue) =>
+      previous
+        ? calculateDistanceMiles(previous, a) -
+          calculateDistanceMiles(previous, b)
+        : a.lng - b.lng;
+
+    function append(candidates: Venue[], meal?: 'lunch' | 'dinner') {
+      const ranked = candidates
+        .filter((venue) => !used.has(venue.id))
+        .sort(
+          (a, b) =>
+            compareVisits(a, b) || compareRoute(a, b) || compareIds(a, b),
+        );
+      for (const venue of ranked) {
+        if (attempts >= DAY_SEARCH_LIMIT) break;
+        if (!leavesFutureCapacity(new Set([...used, venue.id]))) continue;
+        attempts++;
+        const stops = attempt([...prefix, stopFor(venue, day, meal)], options);
+        // Appending leaves earlier arrival times and legs fixed. An invalid
+        // prefix therefore cannot become valid by adding later stops.
+        if (!stops || !fitsGeography(stops, options)) continue;
+        const completed = search(
+          stops,
+          activities + Number(!meal),
+          meals + Number(!!meal),
+        );
+        if (completed) return completed;
+      }
+    }
+
+    if (previous && meals < 2) {
+      const completed = append(food, meals === 0 ? 'lunch' : 'dinner');
+      if (completed) return completed;
+    }
+    return activities < target ? append(primary) : undefined;
+  }
+
+  return search([], 0, 0);
+}
+
+function repeatPackedDay(previous: DaySchedule, day: number): ScheduledStop[] {
+  return previous.stops.map((stop) => {
+    const meal = stop.isMealSlot
+      ? stop.id.endsWith('-lunch')
+        ? 'lunch'
+        : 'dinner'
+      : undefined;
+    return { ...stop, dayNumber: day, id: stopFor(stop.venue, day, meal).id };
+  });
+}
+
 /** Deterministic bounded search; failures do not prove that no arrangement exists. */
 function generateAtTarget(
   venues: Venue[],
-  durationDays: 1 | 2 | 3,
+  durationDays: TripDuration,
   pacing: PacingStyle,
   selectedCategories: Category[],
   context: GenerationContext,
   target: number,
+  allowRevisits: boolean,
 ): TripState {
   if (
     !selectedCategories.length ||
-    ![1, 2, 3].includes(durationDays) ||
+    !isTripDuration(durationDays) ||
     !PACE_ACTIVITY_TARGETS[pacing]
   )
     throw new SchedulingError('Choose valid trip preferences.');
@@ -88,30 +195,43 @@ function generateAtTarget(
     selectedCategories.includes(venue.category),
   );
   const food = sorted.filter((venue) => venue.category === 'Food');
-  const used = new Set<string>();
+  const visits = new Map<string, number>();
+  const available = (venue: Venue) => allowRevisits || !visits.has(venue.id);
+  const compareVisits = (a: Venue, b: Venue) =>
+    (visits.get(a.id) ?? 0) - (visits.get(b.id) ?? 0);
   const days: DaySchedule[] = [];
   const maxMealWalkingMiles = mealWalkingLimit(context.policy);
+  const hasCapacity = (assigned: Set<string>, remainingDays: number) => {
+    const remainingFood = food.filter(
+      (venue) => !visits.has(venue.id) && !assigned.has(venue.id),
+    ).length;
+    const remainingPrimary = primary.filter(
+      (venue) => !visits.has(venue.id) && !assigned.has(venue.id),
+    );
+    const foodActivities = remainingPrimary.filter(
+      (venue) => venue.category === 'Food',
+    ).length;
+    // Future meal venues cannot also be counted as future primary activities.
+    return (
+      remainingFood >= remainingDays * 2 &&
+      remainingPrimary.length -
+        foodActivities +
+        Math.min(foodActivities, remainingFood - remainingDays * 2) >=
+        remainingDays * target
+    );
+  };
+  if (
+    !allowRevisits &&
+    permitsVenueRevisits(pacing, durationDays) &&
+    !hasCapacity(new Set(), durationDays)
+  )
+    throw new SchedulingError(
+      'The catalog cannot fill this trip with unique venues.',
+    );
+
   for (let day = 1; day <= durationDays; day++) {
-    const futureDays = durationDays - day;
-    const leavesFutureCapacity = (assigned: Set<string>) => {
-      const remainingFood = food.filter(
-        (venue) => !used.has(venue.id) && !assigned.has(venue.id),
-      ).length;
-      const remainingPrimary = primary.filter(
-        (venue) => !used.has(venue.id) && !assigned.has(venue.id),
-      );
-      const foodActivities = remainingPrimary.filter(
-        (venue) => venue.category === 'Food',
-      ).length;
-      // Future meal venues cannot also be counted as future primary activities.
-      return (
-        remainingFood >= futureDays * 2 &&
-        remainingPrimary.length -
-          foodActivities +
-          Math.min(foodActivities, remainingFood - futureDays * 2) >=
-          futureDays * target
-      );
-    };
+    const leavesFutureCapacity = (assigned: Set<string>) =>
+      allowRevisits || hasCapacity(assigned, durationDays - day);
     let attempts = 0;
     const visited = new Set<string>();
     const completeDay = (
@@ -121,7 +241,7 @@ function generateAtTarget(
       const key = ordered.map((stop) => stop.id).join('|');
       if (visited.has(key)) return undefined;
       visited.add(key);
-      if (++attempts > 20000)
+      if (++attempts > DAY_SEARCH_LIMIT)
         throw new SchedulingError(
           `Day ${day}: deterministic search limit reached without a compliant ${pacing} plan. Try fewer days or more interests.`,
         );
@@ -129,20 +249,14 @@ function generateAtTarget(
       if (!result) return undefined;
       const activities = result.filter((stop) => !stop.isMealSlot);
       if (activities.length === target) {
-        try {
-          validateGeography(result, context.policy);
-          return result;
-        } catch (error) {
-          if (!(error instanceof SchedulingError)) throw error;
-          return undefined;
-        }
+        return fitsGeography(result, context) ? result : undefined;
       }
       const assigned = new Set(result.map((stop) => stop.venueId));
       const previous = activities.at(-1)!.venue;
       const ranked = primary
         .filter(
           (venue) =>
-            !used.has(venue.id) &&
+            available(venue) &&
             !assigned.has(venue.id) &&
             leavesFutureCapacity(new Set([...assigned, venue.id])),
         )
@@ -152,6 +266,7 @@ function generateAtTarget(
           return (
             Number(da > 2) - Number(db > 2) ||
             (da > 2 ? da - db : 0) ||
+            compareVisits(a, b) ||
             calculateDistanceMiles(previous, a) -
               calculateDistanceMiles(previous, b) ||
             compareIds(a, b)
@@ -171,22 +286,42 @@ function generateAtTarget(
         }
       }
     };
+    const availableActivities = primary.filter(available);
+    const previousDay = days.at(-1);
     let stops: ScheduledStop[] | undefined;
-    for (const candidate of primary.filter((venue) => !used.has(venue.id))) {
-      // Enumerate every unused meal pair. Acceptance uses each meal's actual
+    if (pacing === 'Packed') {
+      stops = findPackedDay({
+        day,
+        target,
+        primary: availableActivities,
+        food: food.filter(available),
+        options: context,
+        leavesFutureCapacity,
+        compareVisits,
+      });
+      // The earlier day already fits the same hours, travel, and meal rules.
+      if (!stops && allowRevisits && previousDay)
+        stops = repeatPackedDay(previousDay, day);
+    }
+    for (const candidate of stops
+      ? []
+      : availableActivities.sort(compareVisits)) {
+      // Enumerate every eligible meal pair. Acceptance uses each meal's actual
       // predecessor after timing/insertion, never its distance from the anchor.
       const estimate = context.estimateTravel ?? estimateWalkingTravel;
-      const meals = food.filter(
-        (venue) =>
-          !used.has(venue.id) &&
-          venue.id !== candidate.id &&
-          [...primary, ...food].some(
-            (previous) =>
-              previous.id !== venue.id &&
-              !used.has(previous.id) &&
-              estimate(previous, venue).distanceMiles <= maxMealWalkingMiles,
-          ),
-      );
+      const meals = food
+        .filter(
+          (venue) =>
+            available(venue) &&
+            venue.id !== candidate.id &&
+            [...primary, ...food].some(
+              (previous) =>
+                previous.id !== venue.id &&
+                available(previous) &&
+                estimate(previous, venue).distanceMiles <= maxMealWalkingMiles,
+            ),
+        )
+        .sort(compareVisits);
       for (const lunch of meals) {
         for (const dinner of meals) {
           if (
@@ -219,7 +354,9 @@ function generateAtTarget(
       throw new SchedulingError(
         `Day ${day}: no compliant ${pacing} plan found under the deterministic search policy. Required: ${target} matching activities, two distinct meals within ${maxMealWalkingMiles} estimated walking miles of their preceding stops, opening hours, meal windows, and block/leg limits. Try fewer days or more interests.`,
       );
-    stops.forEach((stop) => used.add(stop.venueId));
+    stops.forEach((stop) => {
+      visits.set(stop.venueId, (visits.get(stop.venueId) ?? 0) + 1);
+    });
     const metrics = calculateDayMetrics(stops);
     days.push({
       dayNumber: day,
@@ -244,7 +381,7 @@ function generateAtTarget(
 /** Try the requested pace first. Fallback is opt-in and never returns a partial trip. */
 export function generateTrip(
   venues: Venue[],
-  durationDays: 1 | 2 | 3,
+  durationDays: TripDuration,
   pacing: PacingStyle,
   selectedCategories: Category[],
   context: GenerationContext = {},
@@ -254,30 +391,52 @@ export function generateTrip(
   const policy = context.policy ?? STRICT_PLANNING_POLICY;
   const maxMealWalkingMiles = mealWalkingLimit(policy);
   const limits = mealWalkingAttempts(policy);
+  const targets = activityTargets(pacing, policy);
+  const revisitAttempts = permitsVenueRevisits(pacing, durationDays)
+    ? [false, true]
+    : [false];
   let lastFailure: SchedulingError | undefined;
-  for (const target of activityTargets(pacing, policy)) {
-    for (const limit of limits) {
-      let trip: TripState;
-      try {
-        trip = generateAtTarget(
-          venues,
-          durationDays,
-          pacing,
-          selectedCategories,
-          { ...context, policy: { ...policy, maxMealWalkingMiles: limit } },
-          target,
-        );
-      } catch (error) {
-        if (!(error instanceof SchedulingError)) throw error;
-        lastFailure = error;
-        continue;
+  for (const allowRevisits of revisitAttempts) {
+    for (const target of targets) {
+      let selected: TripState | undefined;
+      let mostDistinctVenues = 0;
+      for (const limit of limits) {
+        let trip: TripState;
+        try {
+          trip = generateAtTarget(
+            venues,
+            durationDays,
+            pacing,
+            selectedCategories,
+            { ...context, policy: { ...policy, maxMealWalkingMiles: limit } },
+            target,
+            allowRevisits,
+          );
+        } catch (error) {
+          if (!(error instanceof SchedulingError)) throw error;
+          lastFailure = error;
+          continue;
+        }
+        if (!allowRevisits || pacing !== 'Packed') {
+          selected = trip;
+          break;
+        }
+        // Prefer shorter meal walks when both limits offer the same variety.
+        const distinctVenues = new Set(
+          trip.days.flatMap((day) => day.stops.map((stop) => stop.venueId)),
+        ).size;
+        if (distinctVenues > mostDistinctVenues) {
+          mostDistinctVenues = distinctVenues;
+          selected = trip;
+        }
       }
+      if (!selected) continue;
       if (target < PACE_ACTIVITY_TARGETS[pacing])
         context.onNotice?.(
           `${pacing} fallback: ${target} matching activities per day instead of ${PACE_ACTIVITY_TARGETS[pacing]} so the complete trip fits.`,
         );
       if (
-        trip.days.some((day) =>
+        selected.days.some((day) =>
           day.stops.some(
             (stop) =>
               stop.isMealSlot &&
@@ -289,7 +448,7 @@ export function generateTrip(
         context.onNotice?.(
           `Meal-distance fallback: some meal walks exceed the preferred 0.5 miles, with a ${maxMealWalkingMiles}-mile maximum. Review the planning adjustments below.`,
         );
-      return trip;
+      return selected;
     }
   }
   throw lastFailure!;
