@@ -14,12 +14,10 @@ import { TripDatePicker } from './TripDatePicker';
 import './TripSetupForm.css';
 
 interface TripSetupFormProps {
-  durationDays: TripDuration;
+  durationDays: TripDuration | undefined;
   tripDates: TripDateRange;
-  invalidDateRange: boolean;
   pacing: PacingStyle;
   selectedCategories: Category[];
-  onDurationChange: (duration: TripDuration) => void;
   onDatesChange: (dates: TripDateRange) => void;
   onPacingChange: (pacing: PacingStyle) => void;
   onCategoriesChange: (categories: Category[]) => void;
@@ -44,10 +42,8 @@ const paces: PacingStyle[] = ['Relaxed', 'Moderate', 'Packed'];
 export function TripSetupForm({
   durationDays,
   tripDates,
-  invalidDateRange,
   pacing,
   selectedCategories,
-  onDurationChange,
   onDatesChange,
   onPacingChange,
   onCategoriesChange,
@@ -59,6 +55,7 @@ export function TripSetupForm({
   liveDisabledReason,
 }: TripSetupFormProps) {
   const hasDates = Boolean(tripDates.start || tripDates.end);
+  const canGenerate = Boolean(durationDays && selectedCategories.length);
   const changeStartDate = (start: string) => {
     const end = tripDateDuration(start, tripDates.end) ? tripDates.end : '';
     onDatesChange({ start, end });
@@ -83,9 +80,7 @@ export function TripSetupForm({
         <input value="New York City" disabled />
       </label>
       <fieldset className="mt-5 min-w-0">
-        <legend className="text-sm font-bold text-slate-900">
-          Trip dates (optional)
-        </legend>
+        <legend className="text-sm font-bold text-slate-900">Trip dates</legend>
         <div className="grid min-w-0 gap-x-3 sm:grid-cols-2">
           <TripDatePicker
             label="Start date"
@@ -115,34 +110,14 @@ export function TripSetupForm({
           </button>
         )}
       </fieldset>
-      {invalidDateRange && (
-        <p className="validation mt-2" role="alert">
-          <AlertCircle size={16} aria-hidden="true" />
-          {tripDates.start && tripDates.end
-            ? 'Choose an end date on or after the start date, with up to 7 days total.'
-            : 'Choose an end date to complete your trip dates.'}
-        </p>
-      )}
-      {hasDates && !invalidDateRange && (
+      {durationDays ? (
         <p className="mt-2 text-sm text-slate-700" role="status">
           {durationDays} {durationDays === 1 ? 'day' : 'days'} selected
         </p>
-      )}
-      {!hasDates && (
-        <>
-          <label>How many days?</label>
-          <div className="choice-row">
-            {TRIP_DURATIONS.map((days) => (
-              <button
-                key={days}
-                className={durationDays === days ? 'choice active' : 'choice'}
-                onClick={() => onDurationChange(days)}
-              >
-                {days} day{days > 1 ? 's' : ''}
-              </button>
-            ))}
-          </div>
-        </>
+      ) : (
+        <p className="mt-2 text-sm text-slate-700">
+          Choose a start and end date for a trip of up to 7 days.
+        </p>
       )}
       <label>What's your pace?</label>
       <div className="choice-row">
@@ -180,7 +155,7 @@ export function TripSetupForm({
       </div>
       <button
         className="primary-button"
-        disabled={!selectedCategories.length || liveLoading || invalidDateRange}
+        disabled={!canGenerate || liveLoading}
         onClick={onGenerate}
       >
         Generate my itinerary <Sparkles size={18} />
@@ -208,11 +183,7 @@ export function TripSetupForm({
           type="button"
           className="ghost-button"
           aria-describedby="live-generation-hint"
-          disabled={
-            !selectedCategories.length ||
-            invalidDateRange ||
-            Boolean(liveDisabledReason)
-          }
+          disabled={!canGenerate || Boolean(liveDisabledReason)}
           onClick={onGenerateLive}
         >
           Generate with live venues

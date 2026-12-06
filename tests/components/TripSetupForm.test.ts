@@ -5,12 +5,10 @@ import { TripSetupForm } from '../../src/components/onboarding/TripSetupForm';
 
 const noop = () => {};
 const setup: ComponentProps<typeof TripSetupForm> = {
-  durationDays: 2,
+  durationDays: undefined,
   tripDates: { start: '', end: '' },
-  invalidDateRange: false,
   pacing: 'Moderate',
   selectedCategories: ['History', 'Food'],
-  onDurationChange: noop,
   onDatesChange: noop,
   onPacingChange: noop,
   onCategoriesChange: noop,
@@ -45,7 +43,11 @@ const endCalendarLabel = 'role="dialog" aria-label="Choose an end date"';
 const setupWithStartDate = {
   ...setup,
   tripDates: { start: '2026-12-04', end: '' },
-  invalidDateRange: true,
+};
+const setupWithDates: ComponentProps<typeof TripSetupForm> = {
+  ...setupWithStartDate,
+  durationDays: 3,
+  tripDates: { ...setupWithStartDate.tripDates, end: '2026-12-06' },
 };
 
 describe('trip setup calendar choices', () => {
@@ -59,6 +61,8 @@ describe('trip setup calendar choices', () => {
     expect(endTrigger).toContain('aria-haspopup="dialog"');
     expect(endTrigger).toContain('disabled=""');
     expect(markup).toContain('mm/dd/yyyy');
+    expect(markup).toMatch(/<legend\b[^>]*>Trip dates<\/legend>/);
+    expect(markup).not.toContain('How many days?');
   });
 
   it('allows choosing a start date beyond the end-date calendar bounds', () => {
@@ -86,4 +90,26 @@ describe('trip setup calendar choices', () => {
     const endCalendar = markup.slice(markup.indexOf(endCalendarLabel));
     expect(enabledDecemberDays(endCalendar)).toEqual([4, 5, 6, 7, 8, 9, 10]);
   });
+
+  it.each([
+    { dateState: 'empty', props: setup, disabled: true },
+    { dateState: 'partial', props: setupWithStartDate, disabled: true },
+    { dateState: 'valid', props: setupWithDates, disabled: false },
+  ])(
+    'sets both Generate actions for $dateState dates',
+    ({ props, disabled }) => {
+      const markup = renderToStaticMarkup(createElement(TripSetupForm, props));
+
+      for (const label of [
+        'Generate my itinerary',
+        'Generate with live venues',
+      ]) {
+        const button = markup.match(
+          new RegExp(`<button\\b[^>]*>(?=\\s*${label}\\b)`),
+        )?.[0];
+        expect(button).toBeDefined();
+        expect(button?.includes(' disabled=""')).toBe(disabled);
+      }
+    },
+  );
 });

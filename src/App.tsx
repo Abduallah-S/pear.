@@ -13,7 +13,6 @@ import type {
   DaySchedule,
   PacingStyle,
   ScheduledStop,
-  TripDuration,
   TripState,
   Venue,
 } from './types/trip';
@@ -92,15 +91,11 @@ function App() {
   const [catalogAttempt, setCatalogAttempt] = useState(0);
   const [planningError, setPlanningError] = useState<string | null>(null);
   const [planningNotice, setPlanningNotice] = useState('');
-  const [durationDays, setDurationDays] = useState<TripDuration>(2);
   const [tripDates, setTripDates] = useState<TripDateRange>({
     start: '',
     end: '',
   });
-  const datedDuration = tripDateDuration(tripDates.start, tripDates.end);
-  const invalidDateRange =
-    Boolean(tripDates.start || tripDates.end) && !datedDuration;
-  const plannedDuration = datedDuration ?? durationDays;
+  const durationDays = tripDateDuration(tripDates.start, tripDates.end);
   const [discoveryAnchor, setDiscoveryAnchor] =
     useState<LocationSuggestion | null>(null);
   const [liveLoading, setLiveLoading] = useState(false);
@@ -158,7 +153,6 @@ function App() {
         if (savedTrip) {
           const preferences = restoreTripPreferences(savedTrip);
           setLocalTrip({ ...savedTrip, ...preferences });
-          setDurationDays(preferences.durationDays);
           if (savedTrip.startDate) {
             const end = tripDateAt(
               savedTrip.startDate,
@@ -339,10 +333,7 @@ function App() {
   }
 
   function showGeneratedTrip(nextTrip: TripState, notice = '') {
-    setLocalTrip(
-      datedDuration ? { ...nextTrip, startDate: tripDates.start } : nextTrip,
-    );
-    setDurationDays(nextTrip.durationDays);
+    setLocalTrip({ ...nextTrip, startDate: tripDates.start });
     setPlanningError(null);
     setPlanningNotice('');
     setLiveGenerationNotice(notice);
@@ -359,12 +350,12 @@ function App() {
   });
 
   const generate = () => {
-    if (!catalog || liveRequest.current || invalidDateRange) return;
+    if (!catalog || liveRequest.current || !durationDays) return;
     try {
       showGeneratedTrip(
         generateTrip(
           catalog.venues,
-          plannedDuration,
+          durationDays,
           pacing,
           selectedCategories,
           generationContext(),
@@ -387,7 +378,7 @@ function App() {
       !catalog ||
       liveRequest.current ||
       liveDisabledReason ||
-      invalidDateRange ||
+      !durationDays ||
       !selectedCategories.length
     )
       return;
@@ -408,7 +399,7 @@ function App() {
       const result = generateFromLivePool(
         catalog.venues,
         pool.kind === 'ready' ? pool.venues : [],
-        plannedDuration,
+        durationDays,
         pacing,
         selectedCategories,
         context,
@@ -875,15 +866,10 @@ function App() {
           </section>
           {catalog ? (
             <TripSetupForm
-              durationDays={plannedDuration}
+              durationDays={durationDays}
               tripDates={tripDates}
-              invalidDateRange={invalidDateRange}
               pacing={pacing}
               selectedCategories={selectedCategories}
-              onDurationChange={(value) => {
-                cancelLiveGeneration();
-                setDurationDays(value);
-              }}
               onDatesChange={(value) => {
                 cancelLiveGeneration();
                 setTripDates(value);

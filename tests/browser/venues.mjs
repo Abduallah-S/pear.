@@ -2,6 +2,7 @@ import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
+import { selectTripDates } from './trip-dates.mjs';
 
 const browser = await chromium.launch({ channel: 'chrome', headless: true });
 const output = new URL('../../artifacts/venue-checks/', import.meta.url);
@@ -32,7 +33,7 @@ try {
     await page.getByRole('button', { name: 'Generate my itinerary' }).waitFor();
     await overflow();
     await screenshot('setup');
-    await page.getByRole('button', { name: '3 days', exact: true }).click();
+    await selectTripDates(page, 3);
     await page.getByRole('button', { name: 'Generate my itinerary' }).click();
     await page.getByRole('button', { name: 'View details' }).first().waitFor();
     await overflow();
