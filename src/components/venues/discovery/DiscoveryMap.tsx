@@ -46,13 +46,17 @@ export default function DiscoveryMap({
   const programmatic = useRef(false);
   const [tileError, setTileError] = useState(false);
   const key = import.meta.env.VITE_GEOAPIFY_API_KEY?.trim();
+  const initialAnchor = useRef(anchor);
+  const anchorLat = anchor?.lat;
+  const anchorLng = anchor?.lng;
 
   useEffect(() => {
     if (!element.current) return;
-    const instance = L.map(element.current, { scrollWheelZoom: false }).setView(
-      [40.75, -73.98],
-      13,
-    );
+    const point = initialAnchor.current;
+    const instance = L.map(element.current, {
+      scrollWheelZoom: false,
+      minZoom: 2,
+    }).setView(point ? [point.lat, point.lng] : [20, 0], point ? 13 : 2);
     instance.attributionControl?.setPrefix(false);
     instance.attributionControl?.addAttribution(
       '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> · Powered by <a href="https://www.geoapify.com/">Geoapify</a>',
@@ -93,10 +97,10 @@ export default function DiscoveryMap({
       );
     }
     function pickAnchor(event: L.LeafletMouseEvent) {
-      const { lat, lng } = event.latlng;
+      const { lat, lng } = event.latlng.wrap();
       onSelectAnchor({
         id: `map:${lat},${lng}`,
-        label: 'Selected map location',
+        label: `${lat.toFixed(4)}, ${lng.toFixed(4)}`,
         lat,
         lng,
       });
@@ -110,12 +114,12 @@ export default function DiscoveryMap({
   useEffect(() => {
     const instance = map.current;
     if (!instance) return;
-    if (!anchor) {
+    if (anchorLat === undefined || anchorLng === undefined) {
       anchorMarker.current?.remove();
       anchorMarker.current = null;
       return;
     }
-    const point: L.LatLngTuple = [anchor.lat, anchor.lng];
+    const point: L.LatLngTuple = [anchorLat, anchorLng];
     if (!anchorMarker.current)
       anchorMarker.current = L.marker(point, {
         icon: anchorIcon,
@@ -128,7 +132,7 @@ export default function DiscoveryMap({
       animate: false,
     });
     programmatic.current = false;
-  }, [anchor]);
+  }, [anchorLat, anchorLng]);
 
   useEffect(() => {
     const instance = map.current;
@@ -141,31 +145,38 @@ export default function DiscoveryMap({
     }
     for (const place of places) {
       let marker = markers.current.get(place.id);
+      const lng =
+        place.lng +
+        360 * Math.round((instance.getCenter().lng - place.lng) / 360);
       if (!marker) {
         const label = document.createElement('span');
         label.textContent = place.name;
-        marker = L.marker([place.lat, place.lng], {
+        marker = L.marker([place.lat, lng], {
           icon: placeIcon,
           title: place.name,
         })
           .addTo(instance)
           .bindTooltip(label);
         markers.current.set(place.id, marker);
-      }
+      } else marker.setLatLng([place.lat, lng]);
       marker.off('click').on('click', () => onSelectPlace(place.id));
       marker.setZIndexOffset(place.id === selectedId ? 1000 : 0);
       marker
         .getElement()
         ?.classList.toggle('selected-marker', place.id === selectedId);
     }
+  }, [places, selectedId, onSelectPlace]);
+
+  useEffect(() => {
+    const instance = map.current;
     const selected = selectedId ? markers.current.get(selectedId) : undefined;
-    if (selected) {
+    if (instance && selected) {
       programmatic.current = true;
       instance.panTo(selected.getLatLng(), { animate: false });
       programmatic.current = false;
       selected.openTooltip();
     }
-  }, [places, selectedId, onSelectPlace]);
+  }, [selectedId]);
 
   return (
     <>
@@ -173,7 +184,7 @@ export default function DiscoveryMap({
         ref={element}
         className="discovery-map"
         role="application"
-        aria-label="Map of New York City places"
+        aria-label="Map of nearby places"
       />
       {tileError && (
         <p role="status">

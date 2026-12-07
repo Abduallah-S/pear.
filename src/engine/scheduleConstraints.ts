@@ -14,6 +14,19 @@ import type { ManualVenueAvailability } from '../lib/venueFilters';
 export { SchedulingError } from './schedulingError';
 
 export type OpeningInterval = [number, number];
+export const LUNCH_WINDOW: OpeningInterval = [720, 840];
+export const DINNER_WINDOW: OpeningInterval = [1110, 1260];
+
+export function fitsOpeningWindow(
+  intervals: readonly OpeningInterval[],
+  [earliest, latest]: OpeningInterval,
+  dwell: number,
+): boolean {
+  return intervals.some(
+    ([open, close]) =>
+      Math.max(open, earliest) + dwell <= Math.min(close, latest),
+  );
+}
 export interface ScheduleOptions {
   startMinutes?: number;
   endMinutes?: number;
@@ -21,6 +34,7 @@ export interface ScheduleOptions {
   estimateTravel?: TravelEstimator;
   policy?: PlanningPolicy;
   validationMode?: 'automatic' | 'manual';
+  optionalMeals?: boolean;
   manualAvailability?: Record<string, ManualVenueAvailability>;
 }
 export function formatTime(totalMinutes: number) {
@@ -125,7 +139,11 @@ export function scheduleOrderedStops(
             ? `${stop.venue.name}: protected lunch and dinner replacements must be Food venues.`
             : 'Invalid meal anchors.',
         );
-      const window = mealIndex++ === 0 ? [720, 840] : [1110, 1260];
+      const dinner = options.optionalMeals
+        ? stop.id.endsWith('-dinner')
+        : mealIndex === 1;
+      mealIndex++;
+      const window = dinner ? DINNER_WINDOW : LUNCH_WINDOW;
       earliest = Math.max(earliest, window[0]);
       latest = Math.min(latest, window[1]);
     }
@@ -177,7 +195,14 @@ export function validateSavedDay(
 ): boolean {
   if (!stops.length) return true;
   try {
-    if (stops.filter((stop) => stop.isMealSlot).length !== 2) return false;
+    const meals = stops.filter((stop) => stop.isMealSlot);
+    if (options.optionalMeals) {
+      const roles = meals.map((stop) => stop.id.match(/-(lunch|dinner)$/)?.[1]);
+      if (roles.includes(undefined) || new Set(roles).size !== meals.length)
+        return false;
+    } else if (meals.length !== 2) {
+      return false;
+    }
     const calculated = scheduleOrderedStops(stops, options);
     let previousDeparture = options.startMinutes ?? 540;
     let meal = 0;
@@ -186,6 +211,9 @@ export function validateSavedDay(
       const displayedDeparture = parseTime(stop.departureTime);
       const departure =
         displayedDeparture === 0 && arrival > 0 ? 1440 : displayedDeparture;
+      const dinner =
+        stop.isMealSlot &&
+        (options.optionalMeals ? stop.id.endsWith('-dinner') : meal++ === 1);
       const valid =
         arrival >= previousDeparture + calculated[index].transitBufferMinutes &&
         stop.transitBufferMinutes === calculated[index].transitBufferMinutes &&
@@ -205,9 +233,9 @@ export function validateSavedDay(
           ([open, close]) => arrival >= open && departure <= close,
         ) &&
         (!stop.isMealSlot ||
-          (meal++ === 0
-            ? arrival >= 720 && departure <= 840
-            : arrival >= 1110 && departure <= 1260));
+          (dinner
+            ? arrival >= 1110 && departure <= 1260
+            : arrival >= 720 && departure <= 840));
       previousDeparture = departure;
       return valid;
     });

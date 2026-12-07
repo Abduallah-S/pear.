@@ -20,7 +20,7 @@ const categories: Category[] = [
 
 /** Recover legacy preferences without changing saved stops or their times. */
 export function restoreTripPreferences(
-  trip: Partial<TripState>,
+  trip: Partial<Omit<TripState, 'city'>>,
 ): TripPreferences {
   const selected = Array.isArray(trip.selectedCategories)
     ? trip.selectedCategories.filter((category) =>

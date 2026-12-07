@@ -1,6 +1,6 @@
 import manhattan from './manhattanBoundary.json';
 import boundary from './nycBoundary.json';
-import type { Coordinates, NearbyArea } from './types';
+import type { Coordinates } from './types';
 
 export const NYC_BOUNDARY_ATTRIBUTION = {
   label: boundary.properties.attribution,
@@ -13,17 +13,6 @@ const west = Math.min(...vertices.map(([lng]) => lng));
 const east = Math.max(...vertices.map(([lng]) => lng));
 const south = Math.min(...vertices.map(([, lat]) => lat));
 const north = Math.max(...vertices.map(([, lat]) => lat));
-
-export function isCoordinate(lat: unknown, lng: unknown): boolean {
-  return (
-    typeof lat === 'number' &&
-    lat >= -90 &&
-    lat <= 90 &&
-    typeof lng === 'number' &&
-    lng >= -180 &&
-    lng <= 180
-  );
-}
 
 function inRing({ lat, lng }: Coordinates, ring: number[][]): boolean {
   let inside = false;
@@ -68,25 +57,5 @@ export function isInNewYorkCity(point: Coordinates): boolean {
       ([outline, ...holes]) =>
         inRing(point, outline) && !holes.some((hole) => inRing(point, hole)),
     )
-  );
-}
-
-export function isValidNearbyArea(area: NearbyArea): boolean {
-  if (area.kind === 'radius') {
-    return (
-      Number.isSafeInteger(area.radiusMeters) &&
-      area.radiusMeters > 0 &&
-      isInNewYorkCity(area.center)
-    );
-  }
-  return (
-    area.west < area.east &&
-    area.south < area.north &&
-    isCoordinate(area.south, area.west) &&
-    isCoordinate(area.north, area.east) &&
-    area.west < east &&
-    area.east > west &&
-    area.south < north &&
-    area.north > south
   );
 }

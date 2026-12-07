@@ -1,7 +1,9 @@
 import { expect, it } from 'vitest';
 import { createGeoapifyDiscovery } from '../../src/lib/discovery/geoapify';
+import { GEOAPIFY_CATEGORIES } from '../../src/lib/discovery/categories';
 import { isInNewYorkCity } from '../../src/lib/discovery/nycBoundary';
 import type { NearbyArea } from '../../src/lib/discovery/types';
+import type { Category } from '../../src/types/trip';
 
 const smoke = process.env.PEAR_GEOAPIFY_SMOKE === '1' ? it : it.skip;
 
@@ -53,7 +55,7 @@ const boroughs: [string, NearbyArea][] = [
 ];
 
 smoke(
-  'finds venues across NYC and checks the provider and local boundary filters',
+  'finds venues across NYC and accepts a nearby city in general discovery',
   async () => {
     const apiKey = import.meta.env.VITE_GEOAPIFY_API_KEY?.trim();
     expect(Boolean(apiKey), 'Geoapify key configured').toBe(true);
@@ -155,12 +157,133 @@ smoke(
         outcome: filtered.kind,
         count: filtered.kind === 'results' ? filtered.places.length : null,
       });
-      expect(filtered).toMatchObject({ kind: 'results', places: [] });
+      expect(filtered.kind).toBe('results');
+      expect(
+        filtered.kind === 'results' &&
+          filtered.places.some((place) => !isInNewYorkCity(place)),
+      ).toBe(true);
     } finally {
       console.info('Geoapify smoke usage', { attempts, successful });
     }
   },
   45_000,
+);
+
+const worldwideSmoke =
+  process.env.PEAR_GEOAPIFY_WORLDWIDE_SMOKE === '1' ? it : it.skip;
+
+const languageComparison =
+  process.env.PEAR_GEOAPIFY_LANGUAGE_COMPARE === '1' ? it : it.skip;
+
+languageComparison(
+  'compares English and Japanese autocomplete responses for a Japanese query',
+  async () => {
+    const apiKey = import.meta.env.VITE_GEOAPIFY_API_KEY?.trim();
+    expect(Boolean(apiKey), 'Geoapify key configured').toBe(true);
+    const english = createGeoapifyDiscovery({ apiKey });
+    const japanese = createGeoapifyDiscovery({
+      apiKey,
+      fetcher(input, init) {
+        const url = new URL(String(input));
+        url.searchParams.set('lang', 'ja');
+        return fetch(url, init);
+      },
+    });
+
+    const [englishResult, japaneseResult] = await Promise.all([
+      english.searchLocations('東京駅'),
+      japanese.searchLocations('東京駅'),
+    ]);
+    expect(englishResult.kind).toBe('results');
+    expect(japaneseResult.kind).toBe('results');
+    if (
+      englishResult.kind !== 'results' ||
+      japaneseResult.kind !== 'results'
+    )
+      return;
+    const comparison = {
+      english: englishResult.suggestions.slice(0, 3).map(({ label }) => label),
+      japanese: japaneseResult.suggestions
+        .slice(0, 3)
+        .map(({ label }) => label),
+    };
+    console.info('Geoapify language comparison', comparison);
+    expect(comparison.english.length).toBeGreaterThan(0);
+    expect(comparison.japanese.length).toBeGreaterThan(0);
+    expect(comparison.english).not.toEqual(comparison.japanese);
+  },
+  20_000,
+);
+
+worldwideSmoke(
+  'finds Paris and searches all six categories with eight requests',
+  async () => {
+    const apiKey = import.meta.env.VITE_GEOAPIFY_API_KEY?.trim();
+    expect(Boolean(apiKey), 'Geoapify key configured').toBe(true);
+    let attempts = 0;
+    const statuses: number[] = [];
+    const discovery = createGeoapifyDiscovery({
+      apiKey,
+      async fetcher(input, init) {
+        attempts++;
+        try {
+          const response = await fetch(input, init);
+          statuses.push(response.status);
+          return response;
+        } catch {
+          throw new Error('Geoapify connection failed');
+        }
+      },
+    });
+    try {
+      const suggestions = await discovery.searchLocations('Paris, France');
+      expect(suggestions.kind).toBe('results');
+      const paris =
+        suggestions.kind === 'results' &&
+        suggestions.suggestions.find(
+          (suggestion) =>
+            suggestion.countryCode === 'FR' && suggestion.city === 'Paris',
+        );
+      expect(paris).toMatchObject({
+        countryCode: 'FR',
+        timeZone: 'Europe/Paris',
+      });
+      if (!paris) return;
+      const center = { lat: 48.8566, lng: 2.3522 };
+      const reverse = await discovery.reverseLocation(center);
+      const categories = Object.keys(GEOAPIFY_CATEGORIES) as Category[];
+      const area = { kind: 'radius', center, radiusMeters: 500 } as const;
+      const counts = await Promise.all(
+        categories.map(async (category) => {
+          const result = await discovery.searchNearby({ area, category });
+          return [
+            category,
+            result.kind === 'results' ? result.places.length : result.kind,
+          ] as const;
+        }),
+      );
+      console.info('Paris discovery', {
+        reverse: reverse.kind,
+        counts: Object.fromEntries(counts),
+      });
+      expect(reverse).toMatchObject({
+        kind: 'results',
+        suggestions: [
+          { city: 'Paris', countryCode: 'FR', timeZone: 'Europe/Paris' },
+        ],
+      });
+      expect(
+        counts.every(([, count]) => typeof count === 'number' && count <= 20),
+      ).toBe(true);
+      expect(
+        counts.some(([, count]) => typeof count === 'number' && count > 0),
+      ).toBe(true);
+      expect(attempts).toBe(8);
+    } finally {
+      console.info('Geoapify worldwide smoke usage', { attempts, statuses });
+    }
+  },
+  30_000,
 );
 
 const autocompleteSmoke =

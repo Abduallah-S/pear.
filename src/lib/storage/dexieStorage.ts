@@ -1,23 +1,39 @@
 import Dexie, { type Table } from 'dexie';
-import type { TripState } from '../../types/trip';
+import type { LocalItinerary } from '../discovery/selectedItinerary';
 
 export const ACTIVE_TRIP_KEY = 'active_trip';
 export const LEGACY_STORAGE_KEY = 'pear-active-trip';
 
 export interface StoredTripRecord {
   id: string;
-  trip: TripState;
+  trip: LocalItinerary;
   updatedAt: string;
+  revision?: number;
 }
+
+interface LocalTripSnapshot {
+  trip: LocalItinerary;
+  revision: number;
+}
+
+export interface DiscoveryCacheEntry {
+  key: string;
+  expiresAt: number;
+  payload: unknown;
+}
+
+const DISCOVERY_CACHE_LIMIT = 256;
 
 export class PearDatabase extends Dexie {
   trips!: Table<StoredTripRecord, string>;
+  discoveryCache!: Table<DiscoveryCacheEntry, string>;
 
   constructor() {
     super('PearDB');
     this.version(1).stores({
       trips: 'id, updatedAt',
     });
+    this.version(2).stores({ discoveryCache: 'key, expiresAt' });
   }
 }
 
@@ -36,12 +52,52 @@ export function isIndexedDBSupported(): boolean {
   }
 }
 
-function saveToLocalStorage(trip: TripState): boolean {
-  if (typeof window === 'undefined' || !window.localStorage) return false;
+export async function readDiscoveryCache(key: string) {
+  if (!isIndexedDBSupported()) return;
   try {
-    const serialized = JSON.stringify(trip);
-    window.localStorage.setItem(ACTIVE_TRIP_KEY, serialized);
-    window.localStorage.setItem(LEGACY_STORAGE_KEY, serialized);
+    const entry = await db.discoveryCache.get(key);
+    if (entry && entry.expiresAt > Date.now()) return entry;
+  } catch {
+    // The provider can use its in-memory cache when IndexedDB is unavailable.
+  }
+}
+
+export async function writeDiscoveryCache(entry: DiscoveryCacheEntry) {
+  if (!isIndexedDBSupported()) return;
+  try {
+    await db.transaction('rw', db.discoveryCache, async () => {
+      await db.discoveryCache
+        .where('expiresAt')
+        .belowOrEqual(Date.now())
+        .delete();
+      await db.discoveryCache.put(entry);
+      const excess = (await db.discoveryCache.count()) - DISCOVERY_CACHE_LIMIT;
+      if (excess > 0) {
+        const keys = await db.discoveryCache
+          .orderBy('expiresAt')
+          .limit(excess)
+          .primaryKeys();
+        await db.discoveryCache.bulkDelete(keys);
+      }
+    });
+  } catch {
+    // Caching must not block discovery or trip persistence.
+  }
+}
+
+function saveToLocalStorage(trip: LocalItinerary, revision: number): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    const storage = window.localStorage;
+    storage.setItem(
+      ACTIVE_TRIP_KEY,
+      JSON.stringify({ ...trip, _pearRevision: revision }),
+    );
+    try {
+      storage.setItem(LEGACY_STORAGE_KEY, JSON.stringify(trip));
+    } catch {
+      // The active key has already been written.
+    }
     return true;
   } catch (error) {
     console.error('Pear failed to save trip to localStorage:', error);
@@ -49,14 +105,20 @@ function saveToLocalStorage(trip: TripState): boolean {
   }
 }
 
-function loadFromLocalStorage(): TripState | null {
-  if (typeof window === 'undefined' || !window.localStorage) return null;
+function loadFromLocalStorage(): LocalTripSnapshot | null {
+  if (typeof window === 'undefined') return null;
   try {
+    const storage = window.localStorage;
     const raw =
-      window.localStorage.getItem(ACTIVE_TRIP_KEY) ??
-      window.localStorage.getItem(LEGACY_STORAGE_KEY);
+      storage.getItem(ACTIVE_TRIP_KEY) ?? storage.getItem(LEGACY_STORAGE_KEY);
     if (!raw) return null;
-    return JSON.parse(raw) as TripState;
+    const { _pearRevision, ...trip } = JSON.parse(raw) as LocalItinerary & {
+      _pearRevision?: number;
+    };
+    return {
+      trip,
+      revision: Number.isSafeInteger(_pearRevision) ? (_pearRevision ?? 0) : 0,
+    };
   } catch (error) {
     console.error('Pear failed to parse trip from localStorage:', error);
     return null;
@@ -64,7 +126,7 @@ function loadFromLocalStorage(): TripState | null {
 }
 
 function clearLocalStorage(): void {
-  if (typeof window === 'undefined' || !window.localStorage) return;
+  if (typeof window === 'undefined') return;
   try {
     window.localStorage.removeItem(ACTIVE_TRIP_KEY);
     window.localStorage.removeItem(LEGACY_STORAGE_KEY);
@@ -73,8 +135,31 @@ function clearLocalStorage(): void {
   }
 }
 
-export async function saveTrip(trip: TripState): Promise<void> {
-  const localSaved = saveToLocalStorage(trip);
+let pendingSave = Promise.resolve();
+let latestRevision = 0;
+
+async function readIndexedTrip(): Promise<StoredTripRecord | undefined> {
+  if (!isIndexedDBSupported()) return;
+  try {
+    return await db.trips.get(ACTIVE_TRIP_KEY);
+  } catch {
+    // The local copy can still be read or updated.
+  }
+}
+
+export function saveTrip(trip: LocalItinerary): Promise<void> {
+  const save = pendingSave.then(() => writeTrip(trip));
+  pendingSave = save.catch(() => {});
+  return save;
+}
+
+async function writeTrip(trip: LocalItinerary): Promise<void> {
+  const indexed = await readIndexedTrip();
+  const local = loadFromLocalStorage();
+  const revision =
+    Math.max(latestRevision, indexed?.revision ?? 0, local?.revision ?? 0) + 1;
+  latestRevision = revision;
+  const localSaved = saveToLocalStorage(trip, revision);
 
   if (!isIndexedDBSupported()) {
     if (!localSaved) {
@@ -90,6 +175,7 @@ export async function saveTrip(trip: TripState): Promise<void> {
       id: ACTIVE_TRIP_KEY,
       trip,
       updatedAt: trip.lastUpdated || new Date().toISOString(),
+      revision,
     });
   } catch (idbError) {
     console.warn(
@@ -104,48 +190,42 @@ export async function saveTrip(trip: TripState): Promise<void> {
   }
 }
 
-export async function loadTrip(): Promise<TripState | null> {
-  let tripFromDb: TripState | null = null;
-
-  if (isIndexedDBSupported()) {
-    try {
-      const record = await db.trips.get(ACTIVE_TRIP_KEY);
-      if (record?.trip) {
-        tripFromDb = record.trip;
-      }
-    } catch (idbError) {
-      console.warn(
-        'Pear could not read from IndexedDB; checking localStorage fallback.',
-        idbError,
-      );
-    }
+export async function loadTrip(): Promise<LocalItinerary | null> {
+  const indexed = await readIndexedTrip();
+  const local = loadFromLocalStorage();
+  const indexedRevision = indexed?.revision ?? 0;
+  if (
+    indexed &&
+    (!local ||
+      indexedRevision > local.revision ||
+      (indexedRevision === local.revision &&
+        indexed.trip.lastUpdated >= local.trip.lastUpdated))
+  ) {
+    return indexed.trip;
   }
 
-  if (tripFromDb) {
-    return tripFromDb;
-  }
-
-  const tripFromStorage = loadFromLocalStorage();
-  if (tripFromStorage) {
+  if (local) {
     // Opportunistically migrate legacy/localStorage trip into IndexedDB
     if (isIndexedDBSupported()) {
       try {
         await db.trips.put({
           id: ACTIVE_TRIP_KEY,
-          trip: tripFromStorage,
-          updatedAt: tripFromStorage.lastUpdated || new Date().toISOString(),
+          trip: local.trip,
+          updatedAt: local.trip.lastUpdated || new Date().toISOString(),
+          revision: local.revision,
         });
       } catch {
         // Migration failure should not block loading from localStorage
       }
     }
-    return tripFromStorage;
+    return local.trip;
   }
 
   return null;
 }
 
 export async function clearTrip(): Promise<void> {
+  await pendingSave;
   clearLocalStorage();
 
   if (isIndexedDBSupported()) {

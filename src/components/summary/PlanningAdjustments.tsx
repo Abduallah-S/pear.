@@ -5,9 +5,10 @@ import {
 } from '../../engine/planningPolicy';
 import { manualGeographyWarnings } from '../../engine/geography';
 import type { ManualVenueAvailability } from '../../lib/venueFilters';
+import { reportedAvailability } from '../../lib/discovery/reportedHours';
 
 interface PlanningAdjustmentsProps {
-  trip: TripState;
+  trip: Pick<TripState, 'days' | 'pacing' | 'startDate'>;
   availabilityByVenue?: Record<string, ManualVenueAvailability>;
 }
 
@@ -36,7 +37,9 @@ export function PlanningAdjustments({
       );
     details.push(...manualGeographyWarnings(day.stops));
     for (const stop of day.stops) {
-      const availability = availabilityByVenue?.[stop.venueId];
+      const availability =
+        reportedAvailability(stop.venue, trip.startDate, day.dayNumber) ??
+        availabilityByVenue?.[stop.venueId];
       if (availability && availability.status !== 'published')
         details.push(
           `${stop.venue.name}: ${availability.label}. ${availability.message}`,

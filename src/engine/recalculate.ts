@@ -36,9 +36,21 @@ export interface TransportChoice {
 
 type Transportation = Record<string, TransportChoice>;
 
-export type TripWithTransportation = TripState & {
+export type TripWithTransportation<Trip = TripState> = Trip & {
   transportation?: Transportation;
 };
+
+type TripEditContext = Pick<TripState, 'days' | 'pacing' | 'durationDays'>;
+
+export function venueDuplicateScope(
+  trip: Pick<TripEditContext, 'pacing' | 'durationDays'>,
+  options: Pick<ScheduleOptions, 'optionalMeals'>,
+): 'day' | 'trip' {
+  return !options.optionalMeals &&
+    permitsVenueRevisits(trip.pacing, trip.durationDays)
+    ? 'day'
+    : 'trip';
+}
 
 export function transportLegKey(
   from: Venue,
@@ -162,10 +174,21 @@ export function recalculateStops(
       validateGeography(result, context.policy);
     return result;
   }
-  if (meals.length !== 2)
+  if (!options.optionalMeals && meals.length !== 2)
     throw new SchedulingError('Both meal anchors are required.');
-  const lunch = meals.find((stop) => stop.id.endsWith('-lunch')) ?? meals[0];
-  const dinner = meals.find((stop) => stop.id.endsWith('-dinner')) ?? meals[1];
+  const lunch =
+    meals.find((stop) => stop.id.endsWith('-lunch')) ??
+    (options.optionalMeals ? undefined : meals[0]);
+  const dinner =
+    meals.find((stop) => stop.id.endsWith('-dinner')) ??
+    (options.optionalMeals ? undefined : meals[1]);
+  if (
+    options.optionalMeals &&
+    Number(Boolean(lunch)) + Number(Boolean(dinner)) !== meals.length
+  )
+    throw new SchedulingError(
+      'Assign at most one lunch and one dinner per day.',
+    );
   const activities = stops.filter((stop) => !stop.isMealSlot);
   const failures = new Set<string>();
   // Keep meals chronological and retain the requested primary activity order.
@@ -186,9 +209,9 @@ export function recalculateStops(
       ) {
         const ordered = [
           ...activities.slice(0, lunchIndex),
-          lunch,
+          ...(lunch ? [lunch] : []),
           ...activities.slice(lunchIndex, dinnerIndex),
-          dinner,
+          ...(dinner ? [dinner] : []),
           ...activities.slice(dinnerIndex),
         ];
         try {
@@ -272,7 +295,7 @@ function withDayMetrics(day: DaySchedule, stops: ScheduledStop[]): DaySchedule {
 
 /** Validate a proposed edit completely before the caller commits any trip state. */
 export function recalculateEditedDay(
-  trip: TripState,
+  trip: TripEditContext,
   dayNumber: number,
   nextStops: ScheduledStop[],
   options: ScheduleOptions = {},
@@ -287,7 +310,11 @@ export function recalculateEditedDay(
       'Regenerate this saved itinerary before editing so meals, opening hours and geography can be protected.',
     );
   const meals = day.stops.filter((stop) => stop.isMealSlot);
-  if (options.validationMode === 'manual' && meals.length !== 2)
+  if (
+    options.validationMode === 'manual' &&
+    !options.optionalMeals &&
+    meals.length !== 2
+  )
     throw new SchedulingError(
       'Regenerate this itinerary to restore its protected lunch and dinner before editing.',
     );
@@ -308,21 +335,22 @@ export function recalculateEditedDay(
     throw new SchedulingError(
       'Lunch and dinner are protected. Remove an activity instead.',
     );
-  const permitsRevisits = permitsVenueRevisits(trip.pacing, trip.durationDays);
-  const stopsToCheck = permitsRevisits
-    ? nextStops
-    : [
-        ...trip.days
-          .filter((candidate) => candidate !== day)
-          .flatMap((day) => day.stops),
-        ...nextStops,
-      ];
+  const duplicateScope = venueDuplicateScope(trip, options);
+  const stopsToCheck =
+    duplicateScope === 'day'
+      ? nextStops
+      : [
+          ...trip.days
+            .filter((candidate) => candidate !== day)
+            .flatMap((day) => day.stops),
+          ...nextStops,
+        ];
   if (
     new Set(stopsToCheck.map((stop) => stop.venueId)).size !==
     stopsToCheck.length
   )
     throw new SchedulingError(
-      `A venue cannot appear twice in one ${permitsRevisits ? 'day' : 'trip'}.`,
+      `A venue cannot appear twice in one ${duplicateScope}.`,
     );
   return recalculateDaySchedule(
     { ...day, stops: nextStops },

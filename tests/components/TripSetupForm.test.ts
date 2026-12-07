@@ -5,10 +5,11 @@ import { TripSetupForm } from '../../src/components/onboarding/TripSetupForm';
 
 const noop = () => {};
 const setup: ComponentProps<typeof TripSetupForm> = {
-  durationDays: undefined,
+  durationDays: 2,
   tripDates: { start: '', end: '' },
   pacing: 'Moderate',
   selectedCategories: ['History', 'Food'],
+  onDurationChange: noop,
   onDatesChange: noop,
   onPacingChange: noop,
   onCategoriesChange: noop,
@@ -16,7 +17,6 @@ const setup: ComponentProps<typeof TripSetupForm> = {
   onGenerateLive: noop,
   onCancelLive: noop,
   liveLoading: false,
-  liveAnchorLabel: 'the Flatiron District',
 };
 
 function dateTrigger(markup: string, label: 'Start date' | 'End date') {
@@ -42,6 +42,7 @@ const startCalendarLabel = 'role="dialog" aria-label="Choose a start date"';
 const endCalendarLabel = 'role="dialog" aria-label="Choose an end date"';
 const setupWithStartDate = {
   ...setup,
+  durationDays: undefined,
   tripDates: { start: '2026-12-04', end: '' },
 };
 const setupWithDates: ComponentProps<typeof TripSetupForm> = {
@@ -61,8 +62,8 @@ describe('trip setup calendar choices', () => {
     expect(endTrigger).toContain('aria-haspopup="dialog"');
     expect(endTrigger).toContain('disabled=""');
     expect(markup).toContain('mm/dd/yyyy');
-    expect(markup).toMatch(/<legend\b[^>]*>Trip dates<\/legend>/);
-    expect(markup).not.toContain('How many days?');
+    expect(markup).toContain('Trip dates (optional)');
+    expect(markup).toContain('How many days?');
   });
 
   it('allows choosing a start date beyond the end-date calendar bounds', () => {
@@ -92,7 +93,7 @@ describe('trip setup calendar choices', () => {
   });
 
   it.each([
-    { dateState: 'empty', props: setup, disabled: true },
+    { dateState: 'empty', props: setup, disabled: false },
     { dateState: 'partial', props: setupWithStartDate, disabled: true },
     { dateState: 'valid', props: setupWithDates, disabled: false },
   ])(
@@ -102,7 +103,7 @@ describe('trip setup calendar choices', () => {
 
       for (const label of [
         'Generate my itinerary',
-        'Generate with live venues',
+        'Generate NYC from the offline catalog',
       ]) {
         const button = markup.match(
           new RegExp(`<button\\b[^>]*>(?=\\s*${label}\\b)`),
@@ -110,6 +111,7 @@ describe('trip setup calendar choices', () => {
         expect(button).toBeDefined();
         expect(button?.includes(' disabled=""')).toBe(disabled);
       }
+      if (props.tripDates.start) expect(markup).not.toContain('How many days?');
     },
   );
 });

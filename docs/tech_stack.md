@@ -24,6 +24,6 @@ Pear is built as a local-first, mobile-responsive Single-Page Application (SPA) 
 
 ## Architectural Characteristics
 
-- **Local-First Architecture:** 100% client-side execution with no backend server, remote database, or microservices.
-- **Offline Durability:** Persistent IndexedDB storage via Dexie.js ensuring full functionality without network access.
-- **Pre-Seeded Curated Datasets:** Local Point-of-Interest (POI) data bundled as static JSON (`public/data/nyc_venues.json`), eliminating external API keys and rate limits.
+- **Local-first planning.** The browser runs discovery orchestration and scheduling. The scheduler receives venue data from the curated catalog or Geoapify and has no storage dependency.
+- **Offline persistence.** Dexie stores the active itinerary in IndexedDB with a localStorage fallback. Saved stops include full venue snapshots. Selected places persist separately in localStorage. The production service worker precaches the app and NYC catalog. Geoapify results and map tiles require network access.
+- **Storage boundary.** Optional Supabase sharing uses the existing legacy trip contract. Worldwide selected-place itineraries remain local. A future Supabase selection store needs asynchronous reads and a way for the application to supply the store, while discovery and scheduling can keep their existing interfaces.

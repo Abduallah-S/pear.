@@ -99,7 +99,6 @@ try {
       errors = [];
     page.on('pageerror', (error) => errors.push(error.message));
     await page.goto(baseUrl);
-    await selectTripDates(page, 2);
     await page.getByRole('button', { name: 'Generate my itinerary' }).click();
     await page.locator('.day-tab').first().waitFor();
     const original = await saved(page);

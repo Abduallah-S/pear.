@@ -5,7 +5,6 @@ import {
   transportChoiceFor,
   transportLegKey,
   type TransportChoice,
-  type TripWithTransportation,
 } from '../../engine/recalculate';
 import { TransitDivider } from './TransitDivider';
 import { VenueCatalog } from '../venues/VenueCatalog';
@@ -17,8 +16,10 @@ import { LiveVenueAttribution } from '../venues/discovery/LiveVenueAttribution';
 import { PlanningAdjustments } from '../summary/PlanningAdjustments';
 import './TimelinePlanner.css';
 
+import type { LocalItinerary } from '../../lib/discovery/selectedItinerary';
+
 interface TimelinePlannerProps {
-  trip: TripWithTransportation;
+  trip: LocalItinerary;
   activeDay: number;
   activeSchedule: DaySchedule | undefined;
   onDayChange: (day: number) => void;
@@ -63,16 +64,29 @@ export function TimelinePlanner({
   venueCatalogRef,
   availabilityByVenue,
 }: TimelinePlannerProps) {
-  const venueIds = trip.days.flatMap((day) =>
-    day.stops.map((stop) => stop.venueId),
-  );
-  const hasRevisits = new Set(venueIds).size < venueIds.length;
+  const visits = new Map<string, { name: string; days: number[] }>();
+  for (const day of trip.days) {
+    for (const stop of day.stops) {
+      const visit = visits.get(stop.venueId);
+      if (visit) visit.days.push(day.dayNumber);
+      else
+        visits.set(stop.venueId, {
+          name: stop.venue.name,
+          days: [day.dayNumber],
+        });
+    }
+  }
+  const repeats = [...visits].filter(([, { days }]) => days.length > 1);
   const mealLabel = (stop: ScheduledStop) =>
-    stop.timeBlock === 'Morning'
-      ? 'Breakfast'
-      : stop.timeBlock === 'Afternoon'
+    'destination' in trip
+      ? stop.id.endsWith('-lunch')
         ? 'Lunch'
-        : 'Dinner';
+        : 'Dinner'
+      : stop.timeBlock === 'Morning'
+        ? 'Breakfast'
+        : stop.timeBlock === 'Afternoon'
+          ? 'Lunch'
+          : 'Dinner';
 
   function renderTravelLeg(from: ScheduledStop | undefined, to: ScheduledStop) {
     if (!from) return null;
@@ -103,13 +117,21 @@ export function TimelinePlanner({
           <p className="eyebrow">YOUR ITINERARY · {trip.city.toUpperCase()}</p>
           <h1>A little more living.</h1>
           <p className="hero-text">
-            A {trip.pacing.toLowerCase()} {trip.durationDays}-day plan, tailored
-            to your interests.
+            {'destination' in trip
+              ? `${trip.durationDays}-day plan · ${trip.destination.timeZone ?? 'Destination local time (time zone unverified)'}`
+              : `A ${trip.pacing.toLowerCase()} ${trip.durationDays}-day plan, tailored to your interests.`}
           </p>
-          {hasRevisits && (
-            <p className="hero-text">
-              Some venues appear on more than one day.
-            </p>
+          {repeats.length > 0 && (
+            <details className="hero-text">
+              <summary>Repeated venues</summary>
+              <ul>
+                {repeats.map(([id, { name, days }]) => (
+                  <li key={id}>
+                    {name} · Days {days.join(', ')}
+                  </li>
+                ))}
+              </ul>
+            </details>
           )}
         </div>
         <VenueCatalog
@@ -167,8 +189,9 @@ export function TimelinePlanner({
       )}
       {activeSchedule?.stops.some((stop) => isLiveVenue(stop.venue)) && (
         <p className="hero-text">
-          Check cross-borough walking estimates against bridge access, waterways
-          and ferry routes. <LiveVenueAttribution />
+          {!('destination' in trip) &&
+            'Check cross-borough walking estimates against bridge access, waterways and ferry routes. '}
+          <LiveVenueAttribution />
         </p>
       )}
       <PlanningAdjustments
@@ -209,7 +232,8 @@ export function TimelinePlanner({
                 </p>
                 {isLiveVenue(stop.venue) && (
                   <p>
-                    {hasReportedHours(stop.venue)
+                    {hasReportedHours(stop.venue) ||
+                    availabilityByVenue?.[stop.venueId]?.status === 'reported'
                       ? 'Provider-reported hours'
                       : 'Hours unverified'}{' '}
                     · Estimated visit {stop.venue.dwellTimeMinutes} min
