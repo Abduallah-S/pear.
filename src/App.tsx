@@ -123,15 +123,14 @@ function App() {
   const [catalogAttempt, setCatalogAttempt] = useState(0);
   const [planningError, setPlanningError] = useState<string | null>(null);
   const [planningNotice, setPlanningNotice] = useState('');
-  const [durationDays, setDurationDays] = useState<TripDuration>(2);
+  const [undatedDuration, setUndatedDuration] = useState<TripDuration>(2);
   const [tripDates, setTripDates] = useState<TripDateRange>({
     start: '',
     end: '',
   });
   const datedDuration = tripDateDuration(tripDates.start, tripDates.end);
-  const invalidDateRange =
-    Boolean(tripDates.start || tripDates.end) && !datedDuration;
-  const plannedDuration = datedDuration ?? durationDays;
+  const plannedDuration =
+    tripDates.start || tripDates.end ? datedDuration : undatedDuration;
   const [discoveryAnchor, setDiscoveryAnchor] =
     useState<LocationSuggestion | null>(null);
   const [liveDestinationPending, setLiveDestinationPending] = useState(false);
@@ -243,13 +242,14 @@ function App() {
         if (savedTrip) {
           const preferences = restoreTripPreferences(savedTrip);
           setLocalTrip({ ...savedTrip, ...preferences });
-          setDurationDays(preferences.durationDays);
           if (savedTrip.startDate) {
             const end = tripDateAt(
               savedTrip.startDate,
               preferences.durationDays - 1,
             );
             if (end) setTripDates({ start: savedTrip.startDate, end });
+          } else {
+            setUndatedDuration(preferences.durationDays);
           }
           setPacing(preferences.pacing);
           setSelectedCategories(preferences.selectedCategories);
@@ -438,7 +438,7 @@ function App() {
 
   function showGeneratedTrip(nextTrip: LocalItinerary, notice = '') {
     setLocalTrip(nextTrip);
-    setDurationDays(nextTrip.durationDays);
+    if (!nextTrip.startDate) setUndatedDuration(nextTrip.durationDays);
     setPlanningReplacement(false);
     setExplore('unopened');
     setSelectedStopId(null);
@@ -481,7 +481,7 @@ function App() {
   });
 
   const generate = async () => {
-    if (!catalog || liveRequest.current || invalidDateRange) return;
+    if (!catalog || liveRequest.current || !plannedDuration) return;
     try {
       await saveGeneratedTrip(
         generateTrip(
@@ -522,7 +522,7 @@ function App() {
     if (
       liveRequest.current ||
       liveDisabledReason ||
-      invalidDateRange ||
+      !plannedDuration ||
       !selectedCategories.length
     )
       return;
@@ -1288,12 +1288,11 @@ function App() {
             liveWorldwide={Boolean(worldwideDestination)}
             durationDays={plannedDuration}
             tripDates={tripDates}
-            invalidDateRange={invalidDateRange}
             pacing={pacing}
             selectedCategories={selectedCategories}
             onDurationChange={(value) => {
               cancelLiveGeneration();
-              setDurationDays(value);
+              setUndatedDuration(value);
             }}
             onDatesChange={(value) => {
               cancelLiveGeneration();

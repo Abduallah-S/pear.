@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
+import { selectTripDates } from './trip-dates.mjs';
 
 // Run against the production preview built with a fixture Geoapify key.
 const baseUrl = process.env.PEAR_PREVIEW_URL ?? 'http://127.0.0.1:4181';
@@ -98,7 +99,9 @@ try {
       await liveButton.waitFor();
     };
     try {
+      await page.clock.setFixedTime(new Date('2026-03-10T12:00:00Z'));
       await page.goto(baseUrl);
+      await selectTripDates(page, 2);
       await liveButton.click();
       await page
         .getByText(/Generated from the curated catalog. Geoapify/)
@@ -112,6 +115,7 @@ try {
       );
       await newTrip();
       await page.reload(); // Clear the in-memory provider quota window before the next independent scenario.
+      await selectTripDates(page, 2);
       mode = 'held';
       const started = page.waitForRequest(
         (request) => new URL(request.url()).pathname === '/v2/places',
@@ -121,7 +125,7 @@ try {
         button.click();
       });
       await started;
-      await page.getByRole('button', { name: '1 day', exact: true }).click();
+      await selectTripDates(page, 1, { keepStart: true });
       release();
       await liveButton.waitFor();
       assert.equal(calls, 2);
@@ -141,7 +145,6 @@ try {
       await page.getByText(/Choose a verified destination/).waitFor();
       await input.fill('Flatiron');
       await page.getByRole('option', { name: 'Flatiron, Manhattan' }).click();
-      await page.clock.setFixedTime(new Date('2026-03-10T12:00:00Z'));
       await page.getByRole('button', { name: 'Start date' }).click();
       await page
         .getByRole('button', { name: 'Saturday, March 7, 2026' })

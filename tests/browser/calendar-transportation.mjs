@@ -30,16 +30,43 @@ try {
           })
           .waitFor();
       }
-      await page.getByRole('button', { name: 'Start date' }).click();
-      await page
-        .getByRole('button', { name: 'Thursday, March 5, 2026' })
-        .click();
       await page.getByText('Other ways to plan', { exact: true }).click();
       const generate = page.getByRole('button', {
         name: /Generate NYC from the offline catalog/,
       });
+      const startDate = page.getByRole('button', { name: 'Start date' });
+      const endDate = page.getByRole('button', { name: 'End date' });
+      const march5 = page.getByRole('button', {
+        name: 'Thursday, March 5, 2026',
+      });
+      const undatedDuration = page.getByRole('button', {
+        name: '3 days',
+        exact: true,
+      });
+      await undatedDuration.click();
+      await startDate.click();
+      await march5.click();
       assert.equal(await generate.isEnabled(), false);
-      await page.getByRole('button', { name: 'End date' }).click();
+      await endDate.click();
+      await march5.click();
+      await page.getByText('1 day selected').waitFor();
+      assert.equal(await generate.isEnabled(), true);
+      await startDate.click();
+      await page.getByRole('button', { name: 'Friday, March 6, 2026' }).click();
+      assert.equal(await generate.isEnabled(), false);
+      await page.getByRole('button', { name: 'Clear dates' }).click();
+      assert.match(await undatedDuration.getAttribute('class'), /\bactive\b/);
+      assert.equal(await generate.isEnabled(), true);
+
+      await startDate.click();
+      await march5.click();
+      await endDate.click();
+      assert.equal(
+        await page
+          .getByRole('button', { name: 'Wednesday, March 4, 2026' })
+          .isEnabled(),
+        false,
+      );
       assert.equal(
         await page
           .getByRole('button', { name: 'Thursday, March 12, 2026' })
@@ -59,6 +86,7 @@ try {
         page.evaluate(() => JSON.parse(localStorage.getItem('active_trip')));
       const trip = await readTrip();
       assert.equal(trip.startDate, '2026-03-05');
+      assert.equal(trip.durationDays, 7);
       assert.equal(trip.days.length, 7);
       assert.ok(
         trip.days.every(

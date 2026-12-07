@@ -17,9 +17,8 @@ import './TripSetupForm.css';
 interface TripSetupFormProps {
   curatedAvailable?: boolean;
   liveWorldwide?: boolean;
-  durationDays: TripDuration;
+  durationDays: TripDuration | undefined;
   tripDates: TripDateRange;
-  invalidDateRange: boolean;
   pacing: PacingStyle;
   selectedCategories: Category[];
   onDurationChange: (duration: TripDuration) => void;
@@ -52,7 +51,6 @@ export function TripSetupForm({
   liveWorldwide = false,
   durationDays,
   tripDates,
-  invalidDateRange,
   pacing,
   selectedCategories,
   onDurationChange,
@@ -70,6 +68,7 @@ export function TripSetupForm({
   liveDisabledReason,
 }: TripSetupFormProps) {
   const hasDates = Boolean(tripDates.start || tripDates.end);
+  const canGenerate = Boolean(durationDays && selectedCategories.length);
   const changeStartDate = (start: string) => {
     const end = tripDateDuration(start, tripDates.end) ? tripDates.end : '';
     onDatesChange({ start, end });
@@ -123,7 +122,7 @@ export function TripSetupForm({
           </button>
         )}
       </fieldset>
-      {invalidDateRange && (
+      {hasDates && !durationDays && (
         <p className="validation mt-2" role="alert">
           <AlertCircle size={16} aria-hidden="true" />
           {tripDates.start && tripDates.end
@@ -131,7 +130,7 @@ export function TripSetupForm({
             : 'Choose an end date to complete your trip dates.'}
         </p>
       )}
-      {hasDates && !invalidDateRange && (
+      {hasDates && durationDays && (
         <p className="mt-2 text-sm text-slate-700" role="status">
           {durationDays} {durationDays === 1 ? 'day' : 'days'} selected
         </p>
@@ -206,11 +205,7 @@ export function TripSetupForm({
         <button
           type="button"
           className="primary-button"
-          disabled={
-            !selectedCategories.length ||
-            invalidDateRange ||
-            Boolean(liveDisabledReason)
-          }
+          disabled={!canGenerate || Boolean(liveDisabledReason)}
           onClick={onGenerateLive}
         >
           Generate my itinerary <Sparkles size={18} />
@@ -221,12 +216,7 @@ export function TripSetupForm({
         <button
           type="button"
           className="ghost-button"
-          disabled={
-            !curatedAvailable ||
-            !selectedCategories.length ||
-            liveLoading ||
-            invalidDateRange
-          }
+          disabled={!curatedAvailable || !canGenerate || liveLoading}
           onClick={onGenerate}
         >
           Generate NYC from the offline catalog

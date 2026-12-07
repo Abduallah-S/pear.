@@ -135,6 +135,7 @@ try {
   );
   const generated = await saved();
   assert.equal(generated.startDate, '2026-03-28');
+  assert.equal(generated.durationDays, 2);
   assert.deepEqual(
     generated.days.map((day) => day.stops[0].arrivalTime),
     ['9:00 AM', '10:15 AM'],
@@ -175,16 +176,15 @@ try {
   const beforeRegeneration = await saved();
   const callsBeforeRegeneration = [searchCalls.length, detailCalls];
   await page.getByRole('button', { name: 'Plan another trip' }).click();
+  await page.getByText('2 days selected').waitFor();
   await choose('Paris', 'Paris, France');
-  const replacement = new Promise((resolve) =>
-    page.once('dialog', async (dialog) => {
-      const message = dialog.message();
-      await dialog.dismiss();
-      resolve(message);
-    }),
-  );
-  await live.click();
-  assert.match(await replacement, /Replace your saved itinerary/);
+  const replacement = page.waitForEvent('dialog').then(async (dialog) => {
+    const message = dialog.message();
+    await dialog.dismiss();
+    return message;
+  });
+  const [message] = await Promise.all([replacement, live.click()]);
+  assert.match(message, /Replace your saved itinerary/);
   assert.deepEqual([searchCalls.length, detailCalls], callsBeforeRegeneration);
   assert.deepEqual(await saved(), beforeRegeneration);
   await page.getByRole('button', { name: 'Back to itinerary' }).click();
@@ -329,6 +329,7 @@ try {
   await page.getByRole('button', { name: 'Plan another trip' }).click();
   await page.getByRole('button', { name: 'Clear dates' }).click();
   await page.getByRole('button', { name: '1 day', exact: true }).click();
+  assert.deepEqual(await saved(), beforeFailure);
   for (const name of ['History', 'Food', 'Art'])
     await page.getByRole('button', { name, exact: true }).click();
   await page.getByText('Other ways to plan', { exact: true }).click();
@@ -366,7 +367,10 @@ try {
   page.once('dialog', (dialog) => dialog.accept());
   await curated.click();
   await page.getByText('YOUR ITINERARY · NEW YORK CITY').waitFor();
-  assert.equal((await saved()).city, 'New York City');
+  const undated = await saved();
+  assert.equal(undated.city, 'New York City');
+  assert.equal(undated.durationDays, 1);
+  assert.equal(undated.startDate, undefined);
   console.log(
     'PASS worldwide dated generation, repeat disclosure, offline hours and travel, Add/Swap/Move/Remove, cancellation and quota rollback',
   );

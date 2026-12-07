@@ -3,6 +3,7 @@ import { mkdtemp } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { chromium } from 'playwright';
+import { selectTripDates } from './trip-dates.mjs';
 
 // Build with VITE_GEOAPIFY_API_KEY=pear-browser-fixture before running the preview.
 const baseUrl = process.env.PEAR_PREVIEW_URL ?? 'http://127.0.0.1:4180';
@@ -186,12 +187,18 @@ try {
       if (process.env.PEAR_DISCOVERY_MISSING_KEY === '1') {
         await input.fill('Brooklyn');
         await page.getByText(/Location search is not configured/).waitFor();
+        await selectTripDates(page, 2);
         await page
           .getByRole('button', {
             name: 'Generate NYC from the offline catalog',
           })
           .click();
         await page.getByRole('button', { name: 'Add a stop' }).waitFor();
+        const saved = await page.evaluate(() =>
+          JSON.parse(localStorage.getItem('active_trip')),
+        );
+        assert.equal(saved.durationDays, 2);
+        assert.ok(saved.startDate);
         assert.equal(requests.length, 0);
         console.log(`PASS discovery without key ${width}px`);
         continue;
