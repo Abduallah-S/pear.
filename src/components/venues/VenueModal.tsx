@@ -1,5 +1,4 @@
 import { hasReportedHours, isLiveVenue } from '../../lib/discovery/liveVenue';
-import { LiveVenueAttribution } from './discovery/LiveVenueAttribution';
 import { MapPin, X } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
@@ -149,7 +148,6 @@ export function VenueModal({ stop, onClose, availability }: VenueModalProps) {
           {isLiveVenue(stop.venue) ? 'Price unknown' : stop.venue.costTier}
         </span>
       </div>
-      {isLiveVenue(stop.venue) && <LiveVenueAttribution />}
       <a
         className="primary-button map-link"
         href={getVenueMapUrl(stop.venue)}

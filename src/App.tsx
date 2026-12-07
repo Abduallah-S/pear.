@@ -13,7 +13,7 @@ import {
 } from './lib/discovery/reportedHours';
 import type { LocationSuggestion } from './lib/discovery/types';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AlertCircle, RotateCcw, WifiOff, X } from 'lucide-react';
+import { AlertCircle, WifiOff, X } from 'lucide-react';
 import type {
   Category,
   DaySchedule,
@@ -141,7 +141,6 @@ function App() {
   const selectedPlacesChanged = useRef(false);
   const [liveLoading, setLiveLoading] = useState(false);
   const [liveProgress, setLiveProgress] = useState('');
-  const [liveGenerationNotice, setLiveGenerationNotice] = useState('');
   const liveRequest = useRef<AbortController | null>(null);
   const liveEditRequest = useRef<AbortController | null>(null);
   const [pacing, setPacing] = useState<PacingStyle>('Moderate');
@@ -156,6 +155,10 @@ function App() {
   const [shareDialogOpen, setShareDialogOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
   const [savingToAccount, setSavingToAccount] = useState(false);
+  const [accountSavedSnapshot, setAccountSavedSnapshot] = useState<{
+    userId: string;
+    itinerary: LocalItinerary;
+  } | null>(null);
   const [creatingShare, setCreatingShare] = useState(false);
   const [shareError, setShareError] = useState<string | null>(null);
   const shared = useSharedTrip(offline);
@@ -163,6 +166,12 @@ function App() {
   const trip: LocalItinerary | null = hasEditLink
     ? (shared.snapshot?.trip ?? null)
     : localTrip;
+  const accountTripIsSaved = Boolean(
+    trip &&
+      shared.session &&
+      accountSavedSnapshot?.userId === shared.session.user.id &&
+      accountSavedSnapshot.itinerary === trip,
+  );
   const worldwideAutomatic =
     trip && 'destination' in trip && trip.planningMode === 'automatic'
       ? trip
@@ -319,9 +328,7 @@ function App() {
     const { data } = supabase.auth.onAuthStateChange((event, session) => {
       if (event !== 'SIGNED_IN' || !session) return;
 
-      const userLabel = session.user.email?.split('@')[0] ?? 'traveler';
       setAccountOpen(false);
-      setPlanningNotice(`Welcome, ${userLabel}!`);
     });
 
     return () => data.subscription.unsubscribe();
@@ -420,8 +427,10 @@ function App() {
   }
 
   async function saveCurrentTripToAccount() {
-    if (!trip) return;
-    if (!supabase || !shared.session) {
+    const tripToSave = trip;
+    const session = shared.session;
+    if (!tripToSave) return;
+    if (!supabase || !session) {
       setPlanningNotice('Sign in to save this itinerary to your account.');
       setAccountOpen(true);
       return;
@@ -431,7 +440,11 @@ function App() {
     setSavingToAccount(true);
     setPlanningError(null);
     try {
-      await saveAccountItinerary(supabase, shared.session.user.id, trip);
+      await saveAccountItinerary(supabase, session.user.id, tripToSave);
+      setAccountSavedSnapshot({
+        userId: session.user.id,
+        itinerary: tripToSave,
+      });
       setPlanningNotice('Itinerary saved to your account.');
     } catch (error) {
       console.error('Pear could not save the itinerary to Supabase.', error);
@@ -460,7 +473,7 @@ function App() {
     setLiveProgress('');
   }
 
-  function showGeneratedTrip(nextTrip: LocalItinerary, notice = '') {
+  function showGeneratedTrip(nextTrip: LocalItinerary) {
     setLocalTrip(nextTrip);
     if (!nextTrip.startDate) setUndatedDuration(nextTrip.durationDays);
     setPlanningReplacement(false);
@@ -468,7 +481,6 @@ function App() {
     setSelectedStopId(null);
     setPlanningError(null);
     setPlanningNotice('');
-    setLiveGenerationNotice(notice);
     setActiveDay(1);
     setSwappingStopId(null);
     window.scrollTo(0, 0);
@@ -476,7 +488,6 @@ function App() {
 
   async function saveGeneratedTrip(
     nextTrip: LocalItinerary,
-    notice?: string,
     startDate?: string,
   ) {
     if (
@@ -489,7 +500,7 @@ function App() {
     try {
       await saveTrip(candidate);
       persistedTrip.current = candidate;
-      showGeneratedTrip(candidate, notice);
+      showGeneratedTrip(candidate);
     } catch {
       setPlanningError('Pear could not save the new itinerary. Try again.');
     } finally {
@@ -515,7 +526,6 @@ function App() {
           selectedCategories,
           generationContext(),
         ),
-        undefined,
         datedDuration ? tripDates.start : undefined,
       );
     } catch (error) {
@@ -602,39 +612,7 @@ function App() {
         )
           return;
         if (result.kind === 'generated') {
-          const searchNotice = {
-            finished: '',
-            'quality-target-met':
-              'Pear ended the search after finding a complete itinerary with distinct stops.',
-            'diminishing-returns':
-              'Pear ended the search after finding no additional venues with hours that fit this itinerary.',
-            'generation-timeout':
-              'The search reached its time limit. This is the best itinerary Pear found within that time.',
-            'rate-limited':
-              'Geoapify reached its request limit before Pear could finish searching.',
-            'credit-limit':
-              'Pear reached its search budget before it could check all available venues.',
-            'provider-incomplete': result.measurements.failedDetails
-              ? 'Some venue details could not be checked during this search.'
-              : '',
-            'search-limit':
-              'Pear reached its scheduling search limit while looking for a better itinerary.',
-          }[result.searchEnd];
-          await saveGeneratedTrip(
-            result.trip,
-            [
-              'Check provider-reported hours before visiting.',
-              searchNotice,
-              result.repeats > 0 &&
-                `${result.repeats} itinerary stops revisit places from earlier days.`,
-              result.measurements.incompleteCategories.length > 0 &&
-                `Some search results could not be retrieved for ${result.measurements.incompleteCategories.join(', ')}.`,
-              result.unrepresentedInterests.length > 0 &&
-                `The venues checked could not provide a schedulable activity for ${result.unrepresentedInterests.join(', ')} at this pace. Try other dates or interests for more variety.`,
-            ]
-              .filter(Boolean)
-              .join(' '),
-          );
+          await saveGeneratedTrip(result.trip);
         } else {
           const reasons = {
             'missing-key':
@@ -709,23 +687,8 @@ function App() {
         );
         return;
       }
-      const reason =
-        pool.kind === 'missing-key'
-          ? 'Live search is not configured.'
-          : pool.kind === 'rate-limited'
-            ? 'Geoapify’s request limit was reached.'
-            : pool.kind === 'timed-out'
-              ? 'Live search timed out.'
-              : pool.kind !== 'ready'
-                ? 'Live venue data was unavailable.'
-                : pool.venues.length === 0
-                  ? 'No live venues had usable reported hours.'
-                  : 'Live candidates did not improve the feasible itinerary.';
       await saveGeneratedTrip(
         result.trip,
-        result.usedLive
-          ? 'Generated with live Manhattan venues. Check provider-reported hours before visiting.'
-          : `Generated from the curated catalog. ${reason}`,
         datedDuration ? tripDates.start : undefined,
       );
     } catch {
@@ -1119,12 +1082,7 @@ function App() {
           {planningError}
         </div>
       )}
-      {trip && liveGenerationNotice && (
-        <p className="planning-notice" role="status">
-          {liveGenerationNotice}
-        </p>
-      )}
-      {planningNotice && (
+      {planningNotice && !planningNotice.startsWith('Welcome,') && (
         <div className="planning-toast" role="status" aria-live="polite">
           {planningNotice}
         </div>
@@ -1187,97 +1145,122 @@ function App() {
         <div className="brand">
           <img className="brand-logo" src={logoUrl} alt="Pear" />
         </div>
-        <div className="absolute right-6 flex items-center gap-2">
-          <button
-            type="button"
-            className="ghost-button"
-            style={{ position: 'static' }}
-            aria-current={accountOpen ? 'page' : undefined}
-            onClick={() => {
-              cancelLiveGeneration();
-              setAccountOpen((open) => !open);
-            }}
-          >
-            {accountOpen
-              ? 'Back'
-              : shared.session
-                ? `Welcome, ${shared.session.user.email?.split('@')[0] ?? 'traveler'}`
-                : 'Sign up / Sign in'}
-          </button>
-          {trip && !hasEditLink && (
-            <button
-              type="button"
-              className="ghost-button"
-              style={{ position: 'static' }}
-              onClick={() => {
-                cancelLiveGeneration();
-                setPlanningError(null);
-                setExplore('unopened');
-                setPlanningReplacement(!planningReplacement);
-              }}
-            >
-              {planningReplacement ? 'Back to itinerary' : 'Plan another trip'}
-            </button>
-          )}
-          {trip && (
-            <button
-              className="ghost-button"
-              style={{ position: 'static' }}
-              onClick={hasEditLink ? leaveSharedTrip : reset}
-            >
-              {hasEditLink ? (
-                'Leave trip'
-              ) : (
-                <>
-                  <RotateCcw size={16} /> Clear saved trip
-                </>
-              )}
-            </button>
-          )}
-        </div>
+        <button
+          type="button"
+          className="ghost-button"
+          aria-current={accountOpen ? 'page' : undefined}
+          onClick={() => {
+            cancelLiveGeneration();
+            setAccountOpen((open) => !open);
+          }}
+        >
+          {accountOpen
+            ? 'Back'
+            : shared.session
+              ? `Welcome, ${shared.session.user.email?.split('@')[0] ?? 'traveler'}`
+              : 'Sign up / Sign in'}
+        </button>
       </header>
 
       {trip && !accountOpen && (
-        <div className="mx-auto mt-4 flex w-[calc(100%-2rem)] max-w-[1080px] flex-wrap items-center justify-end gap-x-3 gap-y-2">
-          {hasEditLink && (
-            <p role="status" className="mr-auto text-sm text-slate-700">
+        <div className="mx-auto mt-4 flex w-[calc(100%-2rem)] max-w-[1080px] flex-wrap items-center justify-between gap-x-3 gap-y-2">
+          {hasEditLink ? (
+            <p role="status" className="text-sm text-slate-700">
               {offline
                 ? 'Shared trip · Reconnect to edit'
                 : shared.saving
                   ? 'Saving shared changes…'
                   : shared.notice || 'Shared trip · Live edits'}
             </p>
-          )}
-          {'destination' in trip ? (
-            <p className="text-sm text-slate-700">Saved on this device</p>
+          ) : 'destination' in trip ? (
+            <span
+              className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-600"
+              title="Stored in this browser and available offline"
+            >
+              Saved locally
+            </span>
           ) : (
-            <ShareTripButton onClick={openShareDialog} />
+            null
           )}
-          <button
-            type="button"
-            className="ghost-button"
-            disabled={offline || savingToAccount}
-            onClick={() => void saveCurrentTripToAccount()}
-          >
-            {savingToAccount
-              ? 'Saving…'
-              : shared.session
-                ? 'Save to account'
-                : 'Sign in to save'}
-          </button>
-          {!planningReplacement && (
+          <div className="flex flex-wrap items-center justify-end gap-2">
             <button
               type="button"
               className="ghost-button"
-              aria-expanded={explore === 'open'}
-              aria-controls="explore-places"
-              onClick={() =>
-                setExplore(explore === 'open' ? 'collapsed' : 'open')
+              disabled={offline || savingToAccount || accountTripIsSaved}
+              title={
+                accountTripIsSaved
+                  ? 'Saved to your account'
+                  : shared.session
+                    ? 'Save a copy to your account'
+                    : undefined
               }
+              onClick={() => void saveCurrentTripToAccount()}
             >
-              Explore places
+              {savingToAccount
+                ? 'Saving…'
+                : accountTripIsSaved
+                  ? 'Saved'
+                  : shared.session
+                    ? 'Save'
+                    : 'Sign in to save'}
             </button>
-          )}
+            {!planningReplacement && (
+              <button
+                type="button"
+                className="ghost-button"
+                aria-expanded={explore === 'open'}
+                aria-controls="explore-places"
+                onClick={() =>
+                  setExplore(explore === 'open' ? 'collapsed' : 'open')
+                }
+              >
+                Explore
+              </button>
+            )}
+            {!hasEditLink && (
+              <button
+                type="button"
+                className="ghost-button"
+                onClick={() => {
+                  cancelLiveGeneration();
+                  setPlanningError(null);
+                  setExplore('unopened');
+                  setPlanningReplacement(!planningReplacement);
+                }}
+              >
+                {planningReplacement ? 'Back to itinerary' : 'New trip'}
+              </button>
+            )}
+            {!('destination' in trip) && (
+              <ShareTripButton onClick={openShareDialog} />
+            )}
+            <button
+              type="button"
+              className="ghost-button"
+              style={
+                hasEditLink
+                  ? undefined
+                  : {
+                      color: '#b91c1c',
+                      backgroundColor: '#fef2f2',
+                      border: '1px solid #fecaca',
+                    }
+              }
+              onClick={() => {
+                if (hasEditLink) {
+                  leaveSharedTrip();
+                } else if (
+                  window.confirm(
+                    'Delete this saved trip from this device and return to setup?',
+                  )
+                ) {
+                  void reset();
+                }
+              }}
+            >
+              {hasEditLink ? 'Leave trip' : 'Delete trip'}
+            </button>
+          </div>
         </div>
       )}
       {accountOpen ? (

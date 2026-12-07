@@ -8,24 +8,288 @@
 
 .transit-line {
   flex: 1;
+  min-width: 8px;
   height: 1px;
   background: #dfe5dc;
 }
 
-.transit-badge {
-  display: inline-flex;
+.transit-control {
+  position: relative;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: min(100%, 560px);
+}
+
+.transit-pill {
+  display: flex;
   flex-wrap: wrap;
   justify-content: center;
   align-items: center;
-  gap: 5px;
-  padding: 6px 10px;
+  gap: 4px 5px;
+  max-width: 100%;
+  padding: 6px 11px;
   border: 1px solid #dfe5dc;
-  border-radius: 99px;
-  color: #55705c;
-  background: #f7faf6;
-  font-size: 0.72rem;
-  min-width: 0;
+  border-radius: 999px;
+  color: #334155;
+  background: #fff;
+  box-shadow: 0 1px 2px rgb(15 23 42 / 5%);
+  font-size: 0.75rem;
+  line-height: 1.35;
   text-align: center;
+}
+
+.transit-pill-segment {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  white-space: nowrap;
+}
+
+.transit-separator {
+  color: #94a3b8;
+  font-size: 0.9rem;
+}
+
+.transit-mode-control {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: #365b42;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.transit-mode-dropdown {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.transit-mode-trigger {
+  display: inline-flex;
+  min-height: 28px;
+  align-items: center;
+  gap: 2px;
+  padding: 0;
+  border: 0;
+  color: inherit;
+  background: transparent;
+  font: inherit;
+  cursor: pointer;
+}
+
+.transit-mode-trigger:focus-visible,
+.transit-time-button:focus-visible,
+.transit-directions:focus-visible {
+  outline: 2px solid #39734b;
+  outline-offset: 2px;
+}
+
+.transit-mode-menu {
+  position: absolute;
+  z-index: 30;
+  top: calc(100% + 6px);
+  left: -8px;
+  display: grid;
+  min-width: 144px;
+  gap: 2px;
+  padding: 4px;
+  border: 1px solid #dbe3dc;
+  border-radius: 10px;
+  background: #fff;
+  box-shadow: 0 8px 20px rgb(15 23 42 / 14%);
+  text-align: left;
+}
+
+.transit-mode-menu[hidden] {
+  display: none;
+}
+
+.transit-mode-option {
+  display: flex;
+  min-height: 36px;
+  align-items: center;
+  gap: 8px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 6px;
+  color: #334155;
+  background: #fff;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.transit-mode-option:hover,
+.transit-mode-option:focus-visible {
+  outline: none;
+  background: #f1f5f9;
+}
+
+.transit-mode-option.is-selected {
+  color: #285a39;
+  background: #f0f7f1;
+  font-weight: 650;
+}
+
+.transit-time-control,
+.transit-detail {
+  white-space: nowrap;
+}
+
+.transit-time-button {
+  min-height: 28px;
+  padding: 0;
+  border: 0;
+  border-bottom: 1px dotted #64748b;
+  color: inherit;
+  background: transparent;
+  font: inherit;
+  cursor: pointer;
+}
+
+.transit-directions {
+  display: inline-flex;
+  min-height: 28px;
+  align-items: center;
+  gap: 4px;
+  color: #245d3e;
+  font-weight: 650;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  white-space: nowrap;
+}
+
+.transit-time-editor {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 8px);
+  left: 50%;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  width: max-content;
+  max-width: calc(100vw - 24px);
+  padding: 8px;
+  transform: translateX(-50%);
+  border: 1px solid #dbe3dc;
+  border-radius: 12px;
+  color: #0f172a;
+  background: #fff;
+  box-shadow: 0 10px 24px rgb(15 23 42 / 14%);
+  text-align: left;
+}
+
+.transit-time-editor[hidden] {
+  display: none;
+}
+
+.transit-minute-input {
+  display: flex;
+  width: 96px;
+  min-width: 88px;
+  height: 34px;
+  min-height: 34px;
+  flex: 0 0 96px;
+  align-items: center;
+  gap: 4px;
+  padding: 0 7px;
+  border: 1px solid #cbd5e1;
+  border-radius: 7px;
+  color: #475569;
+  background: #fff;
+  font-weight: 400;
+}
+
+.transit-minute-input input {
+  width: 5ch;
+  min-width: 0;
+  height: 100%;
+  min-height: 0;
+  flex: 1 1 5ch;
+  border: 0;
+  outline: 0;
+  color: #0f172a;
+  background: transparent;
+  font: inherit;
+  line-height: 1;
+  padding: 0;
+  appearance: textfield;
+  border-radius: 0;
+}
+
+.transit-minute-input input::-webkit-inner-spin-button,
+.transit-minute-input input::-webkit-outer-spin-button {
+  margin: 0;
+  appearance: none;
+}
+
+.transit-minute-input input::placeholder {
+  color: #64748b;
+  opacity: 1;
+}
+
+.transit-minute-input:focus-within {
+  outline: 2px solid #39734b;
+  outline-offset: 1px;
+}
+
+.transit-time-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.transit-time-actions {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 4px;
+}
+
+.transit-time-actions button {
+  display: inline-flex;
+  height: 34px;
+  min-height: 34px;
+  align-items: center;
+  justify-content: center;
+  padding: 0 7px;
+  border-radius: 6px;
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.transit-cancel {
+  border: 1px solid #cbd5e1;
+  color: #334155;
+  background: #fff;
+}
+
+.transit-apply {
+  border: 1px solid #285a39;
+  color: #fff;
+  background: #285a39;
+}
+
+.transit-time-help,
+.transit-error {
+  flex: 0 0 auto;
+  max-width: 100%;
+  margin: 0;
+  font-size: 0.75rem;
+  line-height: 1.4;
+}
+
+.transit-time-help {
+  color: #64748b;
+}
+
+.transit-error {
+  color: #b42318;
 }
 
 .transit-warning {
@@ -47,11 +311,28 @@
 
 @media (max-width: 720px) {
   .transit-divider {
+    gap: 7px;
     margin: 14px 12px;
+  }
+
+  .transit-pill {
+    max-width: calc(100vw - 56px);
+    padding: 6px 9px;
   }
 
   .transit-warning {
     margin-right: 12px;
     margin-left: 12px;
+  }
+}
+
+@media (max-width: 380px) {
+  .transit-pill {
+    gap: 4px 4px;
+    font-size: 0.7rem;
+  }
+
+  .transit-pill-segment {
+    gap: 5px;
   }
 }

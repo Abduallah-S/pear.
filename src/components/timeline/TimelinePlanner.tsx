@@ -13,7 +13,6 @@ import type { ManualVenueAvailability } from '../../lib/venueFilters';
 import { hasReportedHours, isLiveVenue } from '../../lib/discovery/liveVenue';
 import { tripDateAt } from '../../lib/storage/tripDates';
 import { LiveVenueAttribution } from '../venues/discovery/LiveVenueAttribution';
-import { PlanningAdjustments } from '../summary/PlanningAdjustments';
 import './TimelinePlanner.css';
 
 import type { LocalItinerary } from '../../lib/discovery/selectedItinerary';
@@ -100,7 +99,7 @@ export function TimelinePlanner({
     const leg = transportLegKey(from.venue, to.venue, to.dayNumber);
     return (
       <TransitDivider
-        key={`${leg}:${choice?.mode ?? 'walk'}:${choice?.minutes ?? ''}`}
+        key={leg}
         from={from}
         to={to}
         estimate={to.travelFromPrevious}
@@ -116,11 +115,7 @@ export function TimelinePlanner({
         <div>
           <p className="eyebrow">YOUR ITINERARY · {trip.city.toUpperCase()}</p>
           <h1>A little more living.</h1>
-          <p className="hero-text">
-            {'destination' in trip
-              ? `${trip.durationDays}-day plan · ${trip.destination.timeZone ?? 'Destination local time (time zone unverified)'}`
-              : `A ${trip.pacing.toLowerCase()} ${trip.durationDays}-day plan, tailored to your interests.`}
-          </p>
+          <p className="hero-text">{trip.durationDays}-day plan</p>
           {repeats.length > 0 && (
             <details className="hero-text">
               <summary>Repeated venues</summary>
@@ -187,17 +182,13 @@ export function TimelinePlanner({
           </div>
         </section>
       )}
-      {activeSchedule?.stops.some((stop) => isLiveVenue(stop.venue)) && (
-        <p className="hero-text">
-          {!('destination' in trip) &&
-            'Check cross-borough walking estimates against bridge access, waterways and ferry routes. '}
-          <LiveVenueAttribution />
-        </p>
-      )}
-      <PlanningAdjustments
-        trip={trip}
-        availabilityByVenue={availabilityByVenue}
-      />
+      {activeSchedule?.stops.some((stop) => isLiveVenue(stop.venue)) &&
+        !('destination' in trip) && (
+          <p className="hero-text">
+            Check cross-borough walking estimates against bridge access,
+            waterways and ferry routes.
+          </p>
+        )}
       <section className="timeline">
         {activeSchedule?.stops.map((stop, index) => (
           <div key={stop.id}>
@@ -296,6 +287,13 @@ export function TimelinePlanner({
           </div>
         )}
       </section>
+      {trip.days.some((day) =>
+        day.stops.some((stop) => isLiveVenue(stop.venue)),
+      ) && (
+        <footer className="mt-4 text-slate-600">
+          <LiveVenueAttribution />
+        </footer>
+      )}
     </main>
   );
 }
