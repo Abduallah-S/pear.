@@ -2,12 +2,13 @@ import {
   Bike,
   BusFront,
   CarFront,
+  ChevronDown,
   ExternalLink,
   Footprints,
   TrainFront,
   TriangleAlert,
 } from 'lucide-react';
-import { useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import {
   estimateTransportMinutes,
@@ -59,40 +60,89 @@ export function TransitDivider({
   onApply,
 }: TransitDividerProps) {
   const editorId = useId();
-  const [draftMode, setDraftMode] = useState<TransportChoice['mode'] | null>(
-    null,
-  );
-  const [draftMinutes, setDraftMinutes] = useState(
-    choice?.minutes?.toString() ?? '',
-  );
+  const modeMenuId = useId();
+  const modeButtonRef = useRef<HTMLButtonElement>(null);
+  const timeButtonRef = useRef<HTMLButtonElement>(null);
+  const timeEditorRef = useRef<HTMLFormElement>(null);
+  const [isModeMenuOpen, setIsModeMenuOpen] = useState(false);
+  const [isEditingTime, setIsEditingTime] = useState(false);
+  const [draftMinutes, setDraftMinutes] = useState('');
   const [error, setError] = useState<string>();
   const mode = choice?.mode ?? 'walk';
-  const selectedMode = draftMode ?? mode;
-  const isEditing = draftMode !== null;
   const route = from && to ? { from: from.venue, to: to.venue } : undefined;
-  const directions = route && directionsUrl(route.from, route.to, selectedMode);
+  const directions = route && directionsUrl(route.from, route.to, mode);
   const minutes =
     choice?.minutes ??
     estimate?.durationMinutes ??
     (route && estimateTransportMinutes(route.from, route.to, mode));
 
+  useEffect(() => {
+    if (!isEditingTime) return;
+
+    function closeOnOutsideClick(event: PointerEvent) {
+      const target = event.target;
+      if (
+        target instanceof Node &&
+        !timeEditorRef.current?.contains(target) &&
+        !timeButtonRef.current?.contains(target)
+      ) {
+        setIsEditingTime(false);
+        setError(undefined);
+      }
+    }
+
+    function closeOnEscape(event: KeyboardEvent) {
+      if (event.key === 'Escape') {
+        setIsEditingTime(false);
+        setError(undefined);
+        timeButtonRef.current?.focus();
+      }
+    }
+
+    document.addEventListener('pointerdown', closeOnOutsideClick);
+    document.addEventListener('keydown', closeOnEscape);
+    return () => {
+      document.removeEventListener('pointerdown', closeOnOutsideClick);
+      document.removeEventListener('keydown', closeOnEscape);
+    };
+  }, [isEditingTime]);
+
   if (minutes === undefined) return null;
 
-  function toggleEditor() {
+  function changeMode(nextMode: TransportChoice['mode']) {
+    if (!onApply) return;
+    const failure = onApply({ mode: nextMode });
+    setError(failure);
+    if (!failure) {
+      setIsModeMenuOpen(false);
+      setIsEditingTime(false);
+      setDraftMinutes('');
+      modeButtonRef.current?.focus();
+    }
+  }
+
+  function toggleTimeEditor() {
+    setIsModeMenuOpen(false);
     setError(undefined);
-    setDraftMinutes(choice?.minutes?.toString() ?? '');
-    setDraftMode(isEditing ? null : mode);
+    setDraftMinutes('');
+    setIsEditingTime((wasEditing) => !wasEditing);
+  }
+
+  function toggleModeMenu() {
+    setIsEditingTime(false);
+    setError(undefined);
+    setIsModeMenuOpen((wasOpen) => !wasOpen);
   }
 
   function applyTravel(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!onApply) return;
     const failure = onApply({
-      mode: selectedMode,
+      mode,
       minutes: draftMinutes === '' ? undefined : Number(draftMinutes),
     });
     setError(failure);
-    if (!failure) setDraftMode(null);
+    if (!failure) setIsEditingTime(false);
   }
 
   const ModeIcon = modes[mode].icon;
@@ -104,116 +154,180 @@ export function TransitDivider({
     >
       <div className="transit-divider">
         <span className="transit-line" />
-        <div className="flex min-w-0 flex-wrap items-center justify-center gap-2">
-          <span className="transit-badge">
-            <ModeIcon aria-hidden="true" size={14} />
-            {modes[mode].label} · {formatTravelDuration(minutes)}{' '}
-            {choice?.minutes === undefined ? 'estimated' : 'entered'}
-            {mode === 'walk' &&
-              estimate &&
-              ` · ${estimate.distanceMiles.toFixed(1)} mi`}
-            {' · 15 min buffer'}
-          </span>
-          {directions && (
-            <a
-              className="inline-flex min-h-9 items-center gap-1 rounded border border-slate-300 bg-white px-2 text-sm font-medium text-slate-900 hover:bg-slate-100"
-              href={directions}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Directions <ExternalLink aria-hidden="true" size={13} />
-            </a>
-          )}
+        <div className="transit-control">
+          <div className="transit-pill">
+            <div className="transit-pill-segment">
+              <span className="transit-mode-control">
+                <ModeIcon aria-hidden="true" size={15} />
+                {route && onApply ? (
+                  <span className="transit-mode-dropdown">
+                    <button
+                      ref={modeButtonRef}
+                      type="button"
+                      className="transit-mode-trigger"
+                      aria-controls={modeMenuId}
+                      aria-expanded={isModeMenuOpen}
+                      aria-label={`Travel mode: ${modes[mode].label}`}
+                      onClick={toggleModeMenu}
+                    >
+                      {modes[mode].label}
+                      <ChevronDown aria-hidden="true" size={13} />
+                    </button>
+                    <div
+                      id={modeMenuId}
+                      className="transit-mode-menu"
+                      role="group"
+                      aria-label="Choose travel mode"
+                      hidden={!isModeMenuOpen}
+                      onKeyDown={(event) => {
+                        if (event.key === 'Escape') {
+                          setIsModeMenuOpen(false);
+                          modeButtonRef.current?.focus();
+                        }
+                      }}
+                    >
+                      {Object.entries(modes).map(([value, details]) => {
+                        const OptionIcon = details.icon;
+                        return (
+                          <button
+                            key={value}
+                            type="button"
+                            className={`transit-mode-option${mode === value ? ' is-selected' : ''}`}
+                            aria-pressed={mode === value}
+                            onClick={() =>
+                              changeMode(value as TransportChoice['mode'])
+                            }
+                          >
+                            <OptionIcon aria-hidden="true" size={14} />
+                            {details.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </span>
+                ) : (
+                  <span>{modes[mode].label}</span>
+                )}
+              </span>
+            </div>
+            <div className="transit-pill-segment">
+              <span className="transit-separator" aria-hidden="true">
+                ·
+              </span>
+              <span className="transit-time-control">
+                {route && onApply ? (
+                  <button
+                    ref={timeButtonRef}
+                    type="button"
+                    className="transit-time-button"
+                    aria-controls={editorId}
+                    aria-expanded={isEditingTime}
+                    aria-label={`Edit travel time: ${formatTravelDuration(minutes)} ${choice?.minutes === undefined ? 'estimated' : 'entered'}`}
+                    onClick={toggleTimeEditor}
+                  >
+                    {formatTravelDuration(minutes)}{' '}
+                    {choice?.minutes === undefined ? 'estimated' : 'entered'}
+                  </button>
+                ) : (
+                  <span>
+                    {formatTravelDuration(minutes)}{' '}
+                    {choice?.minutes === undefined ? 'estimated' : 'entered'}
+                  </span>
+                )}
+              </span>
+            </div>
+            {mode === 'walk' && estimate && (
+              <div className="transit-pill-segment">
+                <span className="transit-separator" aria-hidden="true">
+                  ·
+                </span>
+                <span className="transit-detail">
+                  {estimate.distanceMiles.toFixed(1)} mi
+                </span>
+              </div>
+            )}
+            <div className="transit-pill-segment">
+              <span className="transit-separator" aria-hidden="true">
+                ·
+              </span>
+              <span className="transit-detail">15 min buffer</span>
+            </div>
+            {directions && (
+              <div className="transit-pill-segment">
+                <span className="transit-separator" aria-hidden="true">
+                  ·
+                </span>
+                <a
+                  className="transit-directions"
+                  href={directions}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  Directions <ExternalLink aria-hidden="true" size={13} />
+                </a>
+              </div>
+            )}
+          </div>
           {route && onApply && (
-            <button
-              type="button"
-              className="min-h-9 rounded border border-slate-300 bg-white px-2 text-sm font-medium text-slate-900 hover:bg-slate-100"
-              aria-controls={editorId}
-              aria-expanded={isEditing}
-              onClick={toggleEditor}
+            <form
+              ref={timeEditorRef}
+              id={editorId}
+              className="transit-time-editor"
+              hidden={!isEditingTime}
+              onSubmit={applyTravel}
             >
-              {isEditing ? 'Cancel' : 'Edit travel'}
-            </button>
+              <div className="transit-time-row">
+                <span className="transit-minute-input">
+                  <input
+                    aria-label="Travel time in minutes"
+                    aria-describedby={`${editorId}-help`}
+                    type="number"
+                    inputMode="numeric"
+                    min="0"
+                    max="1440"
+                    step="1"
+                    value={draftMinutes}
+                    placeholder={String(
+                      estimateTransportMinutes(route.from, route.to, mode),
+                    )}
+                    onChange={(event) => {
+                      setDraftMinutes(event.target.value);
+                      setError(undefined);
+                    }}
+                  />
+                  <span>min</span>
+                </span>
+                <div className="transit-time-actions">
+                  <button
+                    type="button"
+                    className="transit-cancel"
+                    onClick={toggleTimeEditor}
+                  >
+                    Cancel
+                  </button>
+                  <button type="submit" className="transit-apply">
+                    Apply
+                  </button>
+                </div>
+              </div>
+              <p id={`${editorId}-help`} className="transit-time-help">
+                Leave blank to use the estimate.
+              </p>
+              {isEditingTime && error && (
+                <p role="alert" className="transit-error">
+                  {error}
+                </p>
+              )}
+            </form>
+          )}
+          {!isEditingTime && error && (
+            <p role="alert" className="transit-error">
+              {error}
+            </p>
           )}
         </div>
         <span className="transit-line" />
       </div>
-      {route && onApply && (
-        <div id={editorId} hidden={!isEditing}>
-          <form
-            className="mx-3 mb-3 flex flex-wrap items-end gap-3 rounded-lg border border-slate-200 bg-white p-3 text-slate-900 sm:mx-8"
-            onSubmit={applyTravel}
-          >
-            <label className="flex grow flex-col gap-1 text-sm font-medium">
-              Travel mode
-              <select
-                className="min-h-10 rounded border border-slate-400 bg-white px-2"
-                value={selectedMode}
-                onChange={(event) => {
-                  const nextMode = event.target
-                    .value as TransportChoice['mode'];
-                  setDraftMode(nextMode);
-                  setDraftMinutes(
-                    nextMode === mode
-                      ? (choice?.minutes?.toString() ?? '')
-                      : '',
-                  );
-                  setError(undefined);
-                }}
-              >
-                {Object.entries(modes).map(([value, details]) => (
-                  <option key={value} value={value}>
-                    {details.label}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="flex grow flex-col gap-1 text-sm font-medium">
-              Travel time (minutes)
-              <input
-                aria-describedby={`${editorId}-help`}
-                className="min-h-10 w-full min-w-0 rounded border border-slate-400 px-2"
-                type="number"
-                inputMode="numeric"
-                min="0"
-                max="1440"
-                step="1"
-                value={draftMinutes}
-                placeholder={String(
-                  estimateTransportMinutes(route.from, route.to, selectedMode),
-                )}
-                onChange={(event) => {
-                  setDraftMinutes(event.target.value);
-                  setError(undefined);
-                }}
-              />
-            </label>
-            <button
-              type="submit"
-              className="primary-button compact mb-0! min-h-10"
-            >
-              Apply
-            </button>
-            <p
-              id={`${editorId}-help`}
-              className="w-full text-sm text-slate-600"
-            >
-              Leave blank to use Pear’s rough estimate. Enter a time from
-              Directions to use it in your schedule.
-              {modes[selectedMode].maps === 'transit' &&
-                ' Google Maps may suggest multiple transit options.'}
-            </p>
-            {error && (
-              <p
-                role="alert"
-                className="w-full text-sm font-medium text-red-800"
-              >
-                {error}
-              </p>
-            )}
-          </form>
-        </div>
-      )}
       {mode === 'walk' && minutes > 45 && (
         <p className="transit-warning">
           <TriangleAlert aria-hidden="true" size={15} />

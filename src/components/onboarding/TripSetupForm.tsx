@@ -213,19 +213,21 @@ export function TripSetupForm({
       )}
       <details className="mt-3">
         <summary>Other ways to plan</summary>
-        <button
-          type="button"
-          className="ghost-button"
-          disabled={!curatedAvailable || !canGenerate || liveLoading}
-          onClick={onGenerate}
-        >
-          Generate NYC from the offline catalog
-        </button>
-        {onExplore && (
-          <button type="button" className="ghost-button" onClick={onExplore}>
-            Explore and plan selected places
+        <div className="flex flex-wrap gap-3">
+          <button
+            type="button"
+            className="ghost-button"
+            disabled={!curatedAvailable || !canGenerate || liveLoading}
+            onClick={onGenerate}
+          >
+            Generate NYC from the offline catalog
           </button>
-        )}
+          {onExplore && (
+            <button type="button" className="ghost-button" onClick={onExplore}>
+              Explore and plan selected places
+            </button>
+          )}
+        </div>
       </details>
     </section>
   );
