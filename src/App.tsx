@@ -52,6 +52,7 @@ import {
   type TripDateRange,
 } from './lib/storage/tripDates';
 import { createSharedTrip, sharedTripUrl } from './lib/storage/sharedTrip';
+import { saveAccountItinerary } from './lib/storage/accountItineraries';
 import { AuthModal } from './lib/storage/AuthModal';
 import { supabase } from './lib/storage/supabase';
 import { useSharedTrip } from './lib/storage/useSharedTrip';
@@ -154,6 +155,7 @@ function App() {
   const [swappingStopId, setSwappingStopId] = useState<string | null>(null);
   const [shareDialogOpen, setShareDialogOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
+  const [savingToAccount, setSavingToAccount] = useState(false);
   const [creatingShare, setCreatingShare] = useState(false);
   const [shareError, setShareError] = useState<string | null>(null);
   const shared = useSharedTrip(offline);
@@ -414,6 +416,28 @@ function App() {
       );
     } finally {
       setCreatingShare(false);
+    }
+  }
+
+  async function saveCurrentTripToAccount() {
+    if (!trip) return;
+    if (!supabase || !shared.session) {
+      setPlanningNotice('Sign in to save this itinerary to your account.');
+      setAccountOpen(true);
+      return;
+    }
+    if (offline || savingToAccount) return;
+
+    setSavingToAccount(true);
+    setPlanningError(null);
+    try {
+      await saveAccountItinerary(supabase, shared.session.user.id, trip);
+      setPlanningNotice('Itinerary saved to your account.');
+    } catch (error) {
+      console.error('Pear could not save the itinerary to Supabase.', error);
+      setPlanningError('Could not save to your account. Please try again.');
+    } finally {
+      setSavingToAccount(false);
     }
   }
 
@@ -1229,6 +1253,18 @@ function App() {
           ) : (
             <ShareTripButton onClick={openShareDialog} />
           )}
+          <button
+            type="button"
+            className="ghost-button"
+            disabled={offline || savingToAccount}
+            onClick={() => void saveCurrentTripToAccount()}
+          >
+            {savingToAccount
+              ? 'Saving…'
+              : shared.session
+                ? 'Save to account'
+                : 'Sign in to save'}
+          </button>
           {!planningReplacement && (
             <button
               type="button"
