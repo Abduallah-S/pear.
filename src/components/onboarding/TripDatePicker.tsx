@@ -167,7 +167,7 @@ export function TripDatePicker({
         }
       }}
     >
-      <label htmlFor={fieldId}>Trip dates</label>
+      <label htmlFor={fieldId}>Trip dates (optional)</label>
       <div className="flex flex-wrap items-center gap-2.5">
         <button
           id={fieldId}

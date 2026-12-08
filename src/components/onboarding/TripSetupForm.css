@@ -171,3 +171,63 @@
 .setup-secondary .choice-row {
   padding-top: 5px;
 }
+
+.resume-trip {
+  margin-bottom: 17px;
+  padding: 12px 14px;
+  border: 1px solid var(--pear-border);
+  border-radius: 12px;
+  background: var(--pear-surface);
+}
+
+.resume-trip h2 {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0 0 9px;
+  color: var(--pear-muted);
+  font-size: 0.83rem;
+}
+
+.resume-trip h2 svg {
+  color: var(--pear-forest);
+}
+
+.resume-trip-row {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 9px;
+}
+
+.resume-trip-row strong {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.resume-trip-row p {
+  margin: 2px 0 0;
+  color: var(--pear-muted);
+  font-size: 0.8rem;
+}
+
+.resume-trip-pin {
+  display: grid;
+  width: 40px;
+  height: 40px;
+  place-items: center;
+  border-radius: var(--pear-radius-control);
+  background: var(--pear-sage);
+  color: var(--pear-forest);
+}
+
+.resume-trip-row button {
+  white-space: nowrap;
+}
+
+.new-trip-heading {
+  margin: 0 0 9px;
+  color: var(--pear-ink);
+  font-size: 1rem;
+  font-weight: 650;
+}

@@ -1,11 +1,13 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import * as L from 'leaflet';
 import pearPin from '../../assets/branding/pear-map-pin.svg';
 import { MapCanvas } from '../maps/MapCanvas';
 import type { LocationSuggestion } from '../../lib/discovery/types';
 import {
+  instantMapView,
   useGeoapifyTiles,
   useLeafletMap,
+  useMapViewport,
   crossesMapSeam,
   mapLongitude,
   showWorldOverview,
@@ -31,33 +33,33 @@ export default function DestinationMap({
   const map = useLeafletMap(element, shifted);
   const [tileError, setTileError] = useState(false);
 
+  const label = destination?.label;
   const lat = destination?.lat;
   const lng = destination ? mapLongitude(destination.lng, shifted) : undefined;
-  const zoom = destination?.city ? 12 : 10;
-
-  function recenter() {
-    const instance = map.current;
-    if (!instance) return;
-    if (lat === undefined || lng === undefined) showWorldOverview(instance);
-    else instance.setView([lat, lng], zoom, { animate: false });
-  }
+  const pointResult =
+    destination?.resultType === 'building' ||
+    destination?.resultType === 'amenity' ||
+    destination?.resultType === 'street';
+  const zoom = pointResult ? 15 : destination?.city ? 12 : 10;
+  const focusDestination = useCallback(
+    (instance: L.Map) => {
+      if (lat === undefined || lng === undefined) showWorldOverview(instance);
+      else instance.setView([lat, lng], zoom, instantMapView);
+    },
+    [lat, lng, zoom],
+  );
+  useMapViewport(map, focusDestination);
 
   useEffect(() => {
     const instance = map.current;
-    if (!instance) return;
-    if (lat === undefined || lng === undefined) {
-      showWorldOverview(instance);
-      return;
-    }
-
+    if (!instance || lat === undefined || lng === undefined) return;
     const point: L.LatLngTuple = [lat, lng];
     const name = document.createElement('span');
-    name.textContent = destination?.label ?? '';
-    instance.setView(point, zoom, { animate: false });
+    name.textContent = label ?? '';
     const marker = L.marker(point, {
       icon: destinationIcon,
-      alt: destination?.label,
-      title: destination?.label,
+      alt: label,
+      title: label,
     })
       .addTo(instance)
       .bindTooltip(name, { direction: 'top' })
@@ -65,7 +67,7 @@ export default function DestinationMap({
     return () => {
       marker.remove();
     };
-  }, [destination, lat, lng, map, zoom]);
+  }, [label, lat, lng, map]);
 
   useGeoapifyTiles(
     map,
@@ -79,7 +81,9 @@ export default function DestinationMap({
       <MapCanvas
         element={element}
         label="Destination map"
-        recenter={recenter}
+        recenter={() => {
+          if (map.current) focusDestination(map.current);
+        }}
       />
       <figcaption>
         <strong>

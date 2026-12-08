@@ -22,7 +22,14 @@ export function AppHeader({
 }: AppHeaderProps) {
   return (
     <header className="topbar">
-      <PearBrand />
+      <button
+        type="button"
+        className="brand-home"
+        aria-label="Pear home"
+        onClick={onPlan}
+      >
+        <PearBrand />
+      </button>
       {view !== 'shared' && (
         <nav aria-label="Primary" className="workspace-nav">
           <button

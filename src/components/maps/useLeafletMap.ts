@@ -15,6 +15,9 @@ const worldGeometry: MultiPolygon = {
 
 const mercatorLimit = 85.05112878;
 
+// Leaflet 1.9 accepts reset in setView even though its types omit it.
+export const instantMapView = { animate: false, reset: true };
+
 export function crossesMapSeam(longitude: number) {
   return Math.abs(mapLongitude(longitude, false)) > 150;
 }
@@ -29,7 +32,7 @@ export function showWorldOverview(map: L.Map) {
   const bounds = map.options.maxBounds;
   const longitude =
     bounds instanceof L.LatLngBounds ? bounds.getCenter().lng : 0;
-  map.setView([y < x ? 24 : 31, longitude], map.getMinZoom(), {
+  map.setView([y / x > 0.69 ? 32 : 24, longitude], map.getMinZoom(), {
     animate: false,
   });
 }
@@ -49,6 +52,7 @@ export function useLeafletMap(
     const animate = mapAnimationAllowed();
     const instance = L.map(element.current, {
       scrollWheelZoom: false,
+      trackResize: false,
       minZoom: 0,
       maxZoom: 19,
       zoomSnap: 0,
@@ -94,13 +98,29 @@ export function useLeafletMap(
     function resize() {
       if (!instance || !container?.clientWidth || !container.clientHeight)
         return;
-      const atMinimum = instance.getZoom() <= instance.getMinZoom() + 0.08;
+      const { clientWidth, clientHeight } = container;
+      const size = instance.getSize();
+      const minimum = Math.max(
+        0,
+        Math.log2(Math.max(clientWidth, clientHeight) / 256),
+      );
+      if (
+        size.x === clientWidth &&
+        size.y === clientHeight &&
+        minimum === instance.getMinZoom()
+      )
+        return;
+
+      const center = instance.getCenter();
+      const zoom = instance.getZoom();
+      const atMinimum = zoom <= instance.getMinZoom() + 0.08;
       instance.invalidateSize({ pan: false });
-      const { x, y } = instance.getSize();
-      const minimum = Math.max(0, Math.log2(Math.max(x, y) / 256));
       instance.setMinZoom(minimum);
-      if (atMinimum) showWorldOverview(instance);
-      else instance.panInsideBounds(bounds, { animate: false });
+      instance.setView(
+        center,
+        atMinimum ? minimum : Math.max(zoom, minimum),
+        instantMapView,
+      );
     }
     resize();
     const observer = new ResizeObserver(resize);
@@ -112,6 +132,37 @@ export function useLeafletMap(
   }, [element, shifted]);
 
   return map;
+}
+
+export function useMapViewport(
+  map: RefObject<L.Map | null>,
+  fit: (instance: L.Map) => void,
+  padding = 0,
+) {
+  useEffect(() => {
+    const instance = map.current;
+    if (!instance) return;
+    const container = instance.getContainer();
+
+    const scheduleFit = () => {
+      if (
+        container.clientWidth <= padding * 2 ||
+        container.clientHeight <= padding * 2
+      )
+        return;
+      observer.disconnect();
+      frame = requestAnimationFrame(() => {
+        fit(instance);
+      });
+    };
+    let frame = 0;
+    const observer = new ResizeObserver(scheduleFit);
+    observer.observe(container);
+    return () => {
+      observer.disconnect();
+      cancelAnimationFrame(frame);
+    };
+  }, [fit, map, padding]);
 }
 
 export function useGeoapifyTiles(

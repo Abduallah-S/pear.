@@ -12,6 +12,8 @@ import {
   showWorldOverview,
 } from '../maps/useLeafletMap';
 
+const stopPadding = 42;
+
 interface ItineraryMapProps {
   destination?: Coordinates;
   stops: readonly ScheduledStop[];
@@ -76,11 +78,11 @@ export default function ItineraryMap({
 
   const fitDay = useCallback(
     (instance: L.Map) => {
-      instance.invalidateSize({ pan: false });
+      instance.invalidateSize({ animate: false });
       if (visits.length) {
         instance.fitBounds(L.latLngBounds(visits.map(({ point }) => point)), {
           animate: false,
-          padding: [42, 42],
+          padding: [stopPadding, stopPadding],
           maxZoom: 15,
         });
       } else if (destinationLat !== undefined && destinationLng !== undefined) {
@@ -103,7 +105,13 @@ export default function ItineraryMap({
       destinationLng,
     ]);
     function fitWhenVisible() {
-      if (!container?.clientWidth || previousView.current === view) return;
+      if (
+        !container ||
+        container.clientWidth <= stopPadding * 2 ||
+        container.clientHeight <= stopPadding * 2 ||
+        previousView.current === view
+      )
+        return;
       previousView.current = view;
       if (instance) fitDay(instance);
     }

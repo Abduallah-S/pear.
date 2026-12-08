@@ -333,6 +333,7 @@ export function useSharedTrip(offline: boolean) {
       setAttempt((value) => value + 1);
     },
     openCreatedTrip,
+    closeLink: () => navigateToLink(null),
     leave,
     commit,
   };

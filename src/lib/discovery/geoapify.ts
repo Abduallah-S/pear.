@@ -258,8 +258,10 @@ function parseLocations(payload: unknown): LocationResult {
       nonempty(raw?.['formatted:local']) ??
       nonempty(raw?.name) ??
       nonempty(entry.name);
+    const resultType = nonempty(entry.result_type);
     suggestions.set(id, {
       id,
+      ...(resultType && { resultType }),
       label,
       ...(originalLabel && originalLabel !== label && { originalLabel }),
       lat,

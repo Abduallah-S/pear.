@@ -12,6 +12,8 @@ import { TripDatePicker } from './TripDatePicker';
 import './TripSetupForm.css';
 
 interface TripSetupFormProps {
+  resumeTrip?: ReactNode;
+  editingPreferences?: boolean;
   curatedAvailable?: boolean;
   durationDays: TripDuration | undefined;
   tripDates: TripDateRange;
@@ -48,6 +50,8 @@ const paces: { pace: PacingStyle; description: string }[] = [
 ];
 
 export function TripSetupForm({
+  resumeTrip,
+  editingPreferences,
   curatedAvailable = true,
   durationDays,
   tripDates,
@@ -90,7 +94,15 @@ export function TripSetupForm({
   return (
     <section className="setup-card">
       <p className="setup-tagline">Good trips grow here.</p>
-      <h1 className="editorial-heading">Where to next?</h1>
+      <h1 className="editorial-heading">
+        {editingPreferences ? 'Edit trip preferences' : 'Where to next?'}
+      </h1>
+      {resumeTrip && (
+        <>
+          {resumeTrip}
+          <h2 className="new-trip-heading">Plan a new adventure</h2>
+        </>
+      )}
       {destination}
       <div className="setup-section">
         <TripDatePicker

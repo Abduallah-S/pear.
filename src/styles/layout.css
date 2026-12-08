@@ -176,3 +176,17 @@
     align-items: flex-start;
   }
 }
+
+.brand-home {
+  width: fit-content;
+  min-height: 44px;
+  border-radius: var(--pear-radius-control);
+  cursor: pointer;
+}
+
+@media (min-width: 900px) {
+  .setup-layout .destination-map,
+  .setup-map-loading {
+    height: clamp(425px, min(79svh, 49vw), 720px);
+  }
+}

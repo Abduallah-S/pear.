@@ -22,7 +22,7 @@ const setup: ComponentProps<typeof TripSetupForm> = {
 
 function dateTrigger(markup: string) {
   const fieldId = markup.match(
-    /<label\b[^>]* for="([^"]+)"[^>]*>Trip dates<\/label>/,
+    /<label\b[^>]* for="([^"]+)"[^>]*>Trip dates \(optional\)<\/label>/,
   )?.[1];
   return markup
     .match(/<button\b[^>]*>/g)
@@ -60,7 +60,7 @@ describe('trip setup single calendar choices', () => {
     expect(trigger).not.toContain('disabled=""');
     expect(markup).toContain('Select dates');
     expect(markup).toContain('Trip dates');
-    expect(markup).not.toContain('Trip dates (optional)');
+    expect(markup).toContain('Trip dates (optional)');
     expect(markup).toContain('Trip length');
     expect(markup.match(/class="sr-only">[1-7] days?<\/span>/g)).toHaveLength(
       7,

@@ -8,6 +8,7 @@ import type {
 import {
   useGeoapifyTiles,
   useLeafletMap,
+  useMapViewport,
   crossesMapSeam,
   mapLongitude,
   showWorldOverview,
@@ -29,6 +30,8 @@ interface DiscoveryMapProps {
     movedByUser: boolean,
   ) => void;
 }
+
+const searchPadding = 18;
 
 const anchorIcon = L.divIcon({
   className: 'discovery-anchor-marker',
@@ -87,7 +90,7 @@ export default function DiscoveryMap({
           {
             maxZoom: 15,
             animate: false,
-            padding: [18, 18],
+            padding: [searchPadding, searchPadding],
           },
         );
       } else if (anchorLat !== undefined && anchorLng !== undefined) {
@@ -148,9 +151,7 @@ export default function DiscoveryMap({
     else anchorMarker.current.setLatLng(point);
   }, [anchorLat, anchorLng, map]);
 
-  useEffect(() => {
-    if (map.current) fitSearchArea(map.current);
-  }, [fitSearchArea, map]);
+  useMapViewport(map, fitSearchArea, searchPadding);
 
   useGeoapifyTiles(
     map,

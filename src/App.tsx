@@ -86,6 +86,7 @@ import { useSharedTrip } from './lib/storage/useSharedTrip';
 import { ActionMenu } from './components/shell/ActionMenu';
 import { AppHeader } from './components/shell/AppHeader';
 import { PearBrand } from './components/shell/PearBrand';
+import { ResumeTrip } from './components/onboarding/ResumeTrip';
 import { TripSetupForm } from './components/onboarding/TripSetupForm';
 import {
   LeaveSharedTripDialog,
@@ -172,7 +173,8 @@ function App() {
     status: 'saved' | 'failed';
   }>();
   const [planningSelected, setPlanningSelected] = useState(false);
-  const [planningReplacement, setPlanningReplacement] = useState(false);
+  const [showLocalItinerary, setShowLocalItinerary] = useState(false);
+  const [editingPreferences, setEditingPreferences] = useState(false);
   const [explore, setExplore] = useState<'unopened' | 'open' | 'collapsed'>(
     'unopened',
   );
@@ -241,6 +243,7 @@ function App() {
   const [shareError, setShareError] = useState<string | null>(null);
   const shared = useSharedTrip(offline);
   const hasEditLink = shared.linkId !== null;
+  const viewingItinerary = hasEditLink || showLocalItinerary;
   const sharedStatus = hasEditLink
     ? describeSharedStatus({
         offline,
@@ -346,9 +349,9 @@ function App() {
         if (savedTrip) {
           const preferences = restoreTripPreferences(savedTrip);
           const restored = { ...savedTrip, ...preferences };
+          persistedTrip.current = restored;
           setLocalTrip(restored);
           setLocalSave({ trip: restored, status: 'saved' });
-          restoreDraft(restored);
         }
       })
       .catch((error) => {
@@ -475,7 +478,7 @@ function App() {
 
   useEffect(
     () => () => liveEditRequest.current?.abort(),
-    [trip, activeDay, swappingStopId, planningReplacement, accountOpen],
+    [trip, activeDay, swappingStopId, viewingItinerary, accountOpen],
   );
 
   const existingStops =
@@ -679,7 +682,7 @@ function App() {
     shared.leave();
     setShareDialogOpen(false);
     setLeaveDialogOpen(false);
-    setPlanningReplacement(false);
+    setShowLocalItinerary(Boolean(localTrip));
     setSelectedStopId(null);
     setSwappingStopId(null);
     setPlanningError(null);
@@ -718,34 +721,53 @@ function App() {
     setSelectedCategories(savedTrip.selectedCategories);
   }
 
-  function showPlan() {
-    cancelLiveGeneration();
-    setAccountOpen(false);
-    setPlanningReplacement(Boolean(trip));
-    setExplore((current) => (current === 'open' ? 'collapsed' : current));
-    setPlanningError(null);
-  }
-
-  function startNewTrip() {
-    showPlan();
-    setExplore('unopened');
+  function resetDraft() {
     setTripDates(emptyDates);
     setUndatedDuration(undefined);
     setDiscoveryAnchor(null);
     setPacing(null);
     setSelectedCategories([]);
+    setEditingPreferences(false);
+  }
+
+  function showPlan() {
+    cancelLiveGeneration();
+    if (hasEditLink) shared.closeLink();
+    if (editingPreferences) resetDraft();
+    setAccountOpen(false);
+    setShowLocalItinerary(false);
+    setExplore((current) => (current === 'open' ? 'collapsed' : current));
+    setPlanningError(null);
+    setPlanningNotice('');
+    setSelectedStopId(null);
+    setSwappingStopId(null);
+    window.scrollTo(0, 0);
+  }
+
+  function startNewTrip() {
+    showPlan();
+    setExplore('unopened');
+    resetDraft();
+  }
+
+  function editTripPreferences() {
+    if (!trip) return;
+    showPlan();
+    setExplore('unopened');
+    restoreDraft(trip);
+    setEditingPreferences(true);
   }
 
   function showItinerary() {
     cancelLiveGeneration();
     setAccountOpen(false);
-    setPlanningReplacement(false);
+    setShowLocalItinerary(true);
     setExplore('unopened');
     setPlanningError(null);
   }
 
   function openExplore() {
-    if (trip && !planningReplacement) {
+    if (trip && viewingItinerary) {
       if (accountOpen) {
         showPlan();
         setExplore('open');
@@ -764,8 +786,8 @@ function App() {
     setLeaveDialogOpen(false);
     setLocalTrip(nextTrip);
     setLocalSave({ trip: nextTrip, status: 'saved' });
-    restoreDraft(nextTrip);
-    setPlanningReplacement(false);
+    resetDraft();
+    setShowLocalItinerary(true);
     setExplore('unopened');
     setSelectedStopId(null);
     setPlanningError(null);
@@ -1304,7 +1326,7 @@ function App() {
   }
 
   const showSetup =
-    !accountOpen && !(hasEditLink && !trip) && (!trip || planningReplacement);
+    !accountOpen && !hasEditLink && (!trip || !viewingItinerary);
   const app = (
     <div
       inert={savingGenerated}
@@ -1562,12 +1584,23 @@ function App() {
           onRetry={shared.retry}
           onClose={leaveSharedTrip}
         />
-      ) : !trip || planningReplacement ? (
+      ) : !trip || !viewingItinerary ? (
         <main
           className="setup-layout workspace-width"
           hidden={explore === 'open'}
         >
           <TripSetupForm
+            editingPreferences={editingPreferences}
+            resumeTrip={
+              localTrip && !editingPreferences ? (
+                <ResumeTrip
+                  destination={localTrip.city}
+                  days={localTrip.durationDays}
+                  status={localStatus}
+                  onResume={showItinerary}
+                />
+              ) : undefined
+            }
             curatedAvailable={Boolean(catalog)}
             hasDestination={Boolean(discoveryAnchor)}
             durationDays={plannedDuration}
@@ -1679,6 +1712,9 @@ function App() {
                   <ActionMenu label="Trip actions">
                     <button type="button" onClick={startNewTrip}>
                       <Plus size={15} aria-hidden="true" /> New trip
+                    </button>
+                    <button type="button" onClick={editTripPreferences}>
+                      Edit trip preferences
                     </button>
                     {hasEditLink && (
                       <button

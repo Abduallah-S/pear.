@@ -32,6 +32,14 @@ const rome = {
   country_code: 'it',
   timezone: { name: 'Europe/Rome' },
 };
+const landmark = {
+  ...paris,
+  place_id: 'tower',
+  formatted: 'Eiffel Tower, Paris',
+  lat: 48.8584,
+  lon: 2.2945,
+  result_type: 'amenity',
+};
 const taveuni = {
   ...paris,
   place_id: 'taveuni',
@@ -53,7 +61,26 @@ async function serve(name, configured) {
     : '';
   process.env.VITE_SUPABASE_ANON_KEY = configured ? 'pear-test-key' : '';
   const outDir = join(scratch, name);
-  await build({ build: { outDir, emptyOutDir: true }, logLevel: 'warn' });
+  await build({
+    build: { outDir, emptyOutDir: true },
+    logLevel: 'warn',
+    // Expose Leaflet's public camera getters to the browser check build only.
+    plugins: [
+      {
+        name: 'pear-browser-map-camera',
+        transform(code, id) {
+          if (!id.endsWith('/src/components/maps/useLeafletMap.ts')) return;
+          return code.replace(
+            'map.current = instance;',
+            `
+          map.current = instance;
+          (globalThis.__pearTestMaps ??= new WeakMap()).set(instance.getContainer(), instance);
+        `,
+          );
+        },
+      },
+    ],
+  });
   return preview({
     build: { outDir },
     preview: { host: '127.0.0.1', port: 0, strictPort: false },
@@ -70,7 +97,9 @@ function apiPayload(url) {
   if (url.pathname.endsWith('/autocomplete')) {
     return {
       results: [
-        { Rome: rome, Taveuni: taveuni }[url.searchParams.get('text')] ?? paris,
+        { Rome: rome, Taveuni: taveuni, Eiffel: landmark }[
+          url.searchParams.get('text')
+        ] ?? paris,
       ],
     };
   }
@@ -297,16 +326,87 @@ async function chooseDestination(page, query, label) {
       .getAttribute('title'),
     label,
   );
-  const mapBounds = await destinationMap(page).boundingBox();
-  const markerBounds = await destinationMap(page)
-    .locator('.destination-marker')
-    .boundingBox();
-  assert.ok(
-    Math.abs(
-      mapBounds.x +
-        mapBounds.width / 2 -
-        (markerBounds.x + markerBounds.width / 2),
-    ) < 25,
+  const destination = [paris, rome, taveuni, landmark].find(
+    ({ formatted }) => label === formatted,
+  );
+  assert.ok(destination);
+  const zoom = destination === landmark ? 15 : 12;
+  await assertCamera(destinationMap(page), {
+    latitude: destination.lat,
+    longitude: destination.lon,
+    minZoom: zoom - 0.1,
+    maxZoom: zoom + 0.1,
+  });
+}
+
+async function mapCamera(map) {
+  return map.evaluate((element) => {
+    const instance = globalThis.__pearTestMaps?.get(element);
+    if (!instance) return null;
+    const center = instance.getCenter();
+    return {
+      latitude: center.lat,
+      longitude: center.lng,
+      zoom: instance.getZoom(),
+    };
+  });
+}
+
+async function assertCamera(
+  map,
+  { latitude, longitude, minZoom, maxZoom = 19, tolerance = 0.007 },
+) {
+  let actual;
+  for (let attempt = 0; attempt < 120; attempt++) {
+    actual = await mapCamera(map);
+    if (
+      actual &&
+      actual.zoom >= minZoom &&
+      actual.zoom <= maxZoom &&
+      Math.abs(actual.latitude - latitude) < tolerance &&
+      Math.abs(actual.longitude - longitude) < tolerance
+    )
+      return actual;
+    await map.page().waitForTimeout(25);
+  }
+  assert.fail(
+    `Unexpected map camera ${JSON.stringify(actual)}. Expected zoom ${minZoom}–${maxZoom} near ${latitude}, ${longitude}.`,
+  );
+}
+
+function centerOfDay(trip, day) {
+  const venues = trip.days
+    .find(({ dayNumber }) => dayNumber === day)
+    .stops.map(({ venue }) => venue);
+  const midpoint = (points) => (Math.min(...points) + Math.max(...points)) / 2;
+  return {
+    latitude: midpoint(venues.map(({ lat }) => lat)),
+    longitude: midpoint(venues.map(({ lng }) => lng)),
+    minZoom: 12,
+    maxZoom: 15.1,
+  };
+}
+
+async function assertBlankPlan(page) {
+  const setup = page.locator('.setup-layout');
+  await setup.getByRole('heading', { name: 'Where to next?' }).waitFor();
+  assert.equal(
+    await setup.getByRole('combobox', { name: 'Destination' }).inputValue(),
+    '',
+  );
+  assert.equal(await setup.locator('[aria-pressed="true"]').count(), 0);
+  assert.equal(
+    await setup
+      .getByRole('button', { name: 'Trip dates (optional)' })
+      .innerText(),
+    'Select dates',
+  );
+  assert.equal(await setup.locator('.destination-marker').count(), 0);
+  assert.equal(
+    await setup
+      .getByRole('button', { name: 'Generate my itinerary' })
+      .isEnabled(),
+    false,
   );
 }
 
@@ -445,6 +545,8 @@ try {
     );
     await page.getByText('Saved locally', { exact: true }).waitFor();
     await page.reload();
+    await assertBlankPlan(page);
+    await page.getByRole('button', { name: 'Resume trip' }).click();
     await dayTab(page, 2).click();
     await leg.getByRole('button', { name: /8 min entered/ }).waitFor();
     await markers(page).first().waitFor();
@@ -487,6 +589,12 @@ try {
     );
     try {
       const workspace = page.locator('.setup-layout');
+      if (seed) {
+        await assertBlankPlan(page);
+        assert.equal((await readTrip(page)).id, seed.id);
+        assert.deepEqual(requests, []);
+        await page.getByRole('button', { name: 'Resume trip' }).click();
+      }
       if (width === desktop || width === mobile || !parisTrip) {
         await page.getByRole('heading', { name: 'Where to next?' }).waitFor();
         await destinationMap(page)
@@ -514,7 +622,11 @@ try {
           await page
             .locator('header.topbar')
             .screenshot({ path: join(review, '00-header-logo.png') });
-          await shot(page, '01-world-desktop');
+          assert.equal(
+            await page.getByRole('button', { name: 'Resume trip' }).count(),
+            0,
+          );
+          await shot(page, '01-fresh-home');
           await chooseDestination(page, 'Taveuni', 'Taveuni, Fiji');
           await destinationMap(page)
             .locator('.leaflet-tile-loaded')
@@ -530,6 +642,13 @@ try {
             await resizedMap.locator('.destination-marker').isVisible(),
           );
           await page.setViewportSize({ width: desktop, height: 980 });
+          await chooseDestination(page, 'Eiffel', 'Eiffel Tower, Paris');
+          await assertCamera(destinationMap(page), {
+            latitude: landmark.lat,
+            longitude: landmark.lon,
+            minZoom: 14.9,
+            maxZoom: 15.1,
+          });
         }
         if (width === mobile || width === desktop) {
           if (width === mobile)
@@ -554,7 +673,9 @@ try {
           false,
         );
         if (width === desktop) {
-          await page.getByRole('button', { name: 'Trip dates' }).click();
+          await page
+            .getByRole('button', { name: 'Trip dates (optional)' })
+            .click();
           await page
             .getByRole('button', { name: 'Saturday, March 28, 2026' })
             .click();
@@ -588,8 +709,38 @@ try {
           .locator('.leaflet-tile-loaded')
           .first()
           .waitFor();
+        const parisCamera = {
+          latitude: paris.lat,
+          longitude: paris.lon,
+          minZoom: 11.9,
+          maxZoom: 12.1,
+        };
+        await assertCamera(destinationMap(page), parisCamera);
         if (width === desktop) {
-          await shot(page, '02-destination-desktop');
+          await shot(page, '03-selected-destination');
+          const focusedMap = destinationMap(page);
+          await page.setViewportSize({ width: 1100, height: 850 });
+          await assertCamera(focusedMap, parisCamera);
+          await focusedMap.scrollIntoViewIfNeeded();
+          const bounds = await focusedMap.boundingBox();
+          const x = bounds.x + bounds.width / 2;
+          const y = bounds.y + bounds.height / 2;
+          await page.mouse.move(x + 50, y + 60);
+          await page.mouse.down();
+          await page.mouse.move(x + 165, y + 60, { steps: 8 });
+          await page.mouse.up();
+          await page.waitForTimeout(350);
+          const panned = await mapCamera(focusedMap);
+          assert.ok(
+            Math.abs(panned.longitude - paris.lon) > 0.015,
+            'Manual pan keeps a different center.',
+          );
+          await focusedMap
+            .locator('..')
+            .getByRole('button', { name: 'Recenter map' })
+            .click();
+          await assertCamera(focusedMap, parisCamera);
+          await page.setViewportSize({ width: desktop, height: 980 });
           const before = requests.length;
           const map = destinationMap(page);
           await map.getByRole('button', { name: 'Zoom out' }).click();
@@ -701,6 +852,10 @@ try {
       );
 
       if (width === desktop) {
+        const itineraryMap = page.getByRole('region', {
+          name: 'Itinerary map for day 2',
+        });
+        await assertCamera(itineraryMap, centerOfDay(await readTrip(page), 2));
         const before = requests.length;
         await exerciseBounds(
           page,
@@ -739,6 +894,15 @@ try {
           await swap.getByLabel('Focus category').locator('option').count(),
           1,
         );
+        await assertCamera(
+          swap.getByRole('application', { name: 'Map of nearby places' }),
+          {
+            latitude: meal.venue.lat,
+            longitude: meal.venue.lng,
+            minZoom: 12.9,
+            maxZoom: 13.1,
+          },
+        );
         const tripBeforeSwap = await readTrip(page);
         const usedNames = new Set(
           tripBeforeSwap.days.flatMap((day) =>
@@ -768,6 +932,9 @@ try {
           })
           .waitFor();
 
+        const constrainedMap = await page.addStyleTag({
+          content: '.discovery-map .map-surface { height:36px !important; }',
+        });
         await page.getByRole('button', { name: 'Add a stop' }).click();
         const add = page.getByRole('dialog', { name: /Find places.*Day 2/ });
         await add.getByLabel('Focus category').selectOption('Art');
@@ -780,7 +947,6 @@ try {
           .locator('.leaflet-tile-loaded')
           .first()
           .waitFor();
-        await shot(page, '04-discovery-desktop', false);
         const discoveryMap = add.getByRole('application', {
           name: 'Map of nearby places',
         });
@@ -795,8 +961,22 @@ try {
             options.every(({ textContent }) => /\(\d+\)$/.test(textContent))
           );
         });
+        await constrainedMap.evaluate((style) => style.remove());
+        await assertCamera(discoveryMap, {
+          latitude: paris.lat,
+          longitude: paris.lon,
+          minZoom: 13,
+          maxZoom: 15.1,
+        });
+        await shot(page, '04-add-stop-focused', false);
         const beforeDiscoveryPan = requests.length;
         await exerciseBounds(page, discoveryMap);
+        await assertCamera(discoveryMap, {
+          latitude: paris.lat,
+          longitude: paris.lon,
+          minZoom: 13,
+          maxZoom: 15.1,
+        });
         assert.deepEqual(
           requests.slice(beforeDiscoveryPan),
           [],
@@ -808,6 +988,16 @@ try {
           .getByRole('button', { name: 'Add Studio du Pont to day' })
           .click();
         await add.getByText('Studio du Pont added to Day 2.').waitFor();
+        await add
+          .getByRole('combobox', { name: 'Address, landmark, or neighborhood' })
+          .fill('Eiffel');
+        await add.getByRole('option', { name: 'Eiffel Tower, Paris' }).click();
+        await assertCamera(discoveryMap, {
+          latitude: landmark.lat,
+          longitude: landmark.lon,
+          minZoom: 13,
+          maxZoom: 15.1,
+        });
         await add.getByRole('button', { name: 'Close', exact: true }).click();
         assert.equal(await markers(page).count(), beforeEdit + 1);
         const inserted = page.getByRole('article', { name: /Studio du Pont/ });
@@ -872,7 +1062,15 @@ try {
         await share.getByRole('button', { name: 'Create edit link' }).click();
         await share.getByRole('button', { name: 'Copy edit link' }).waitFor();
         assert.equal(new URL(page.url()).hash, `#trip=${mockShareId}`);
-        await share.getByRole('button', { name: 'Close', exact: true }).click();
+        await page.reload();
+        await page
+          .getByRole('heading', { name: 'Paris, France', exact: true })
+          .waitFor();
+        assert.equal(new URL(page.url()).hash, `#trip=${mockShareId}`);
+        assert.equal(
+          await page.getByRole('button', { name: 'Resume trip' }).count(),
+          0,
+        );
         await page.getByLabel('Trip actions').click();
         await page
           .getByRole('button', { name: 'Leave shared trip', exact: true })
@@ -883,12 +1081,62 @@ try {
           .click();
         await page.waitForFunction(() => location.hash === '');
 
-        await page.getByRole('button', { name: 'Plan', exact: true }).click();
+        const saved = await readTrip(page);
+        await page.getByRole('button', { name: 'Pear home' }).click();
+        await assertBlankPlan(page);
+        await page.getByRole('button', { name: 'Resume trip' }).waitFor();
+        await destinationMap(page)
+          .locator('.leaflet-land-pane path')
+          .first()
+          .waitFor();
+        await page.reload();
+        await assertBlankPlan(page);
+        await destinationMap(page)
+          .locator('.leaflet-land-pane path')
+          .first()
+          .waitFor();
+        await shot(page, '02-home-with-saved-trip');
+        assert.deepEqual(await readTrip(page), saved);
+        const beforeResume = requests.length;
+        await page.getByRole('button', { name: 'Resume trip' }).click();
+        await page
+          .getByRole('heading', { name: 'Paris, France', exact: true })
+          .waitFor();
+        assert.equal(requests.length, beforeResume);
+        await assertCamera(
+          page.getByRole('region', { name: 'Itinerary map for day 1' }),
+          centerOfDay(saved, 1),
+        );
+        await page.getByLabel('Trip actions').click();
+        await page
+          .getByRole('button', { name: 'Edit trip preferences' })
+          .click();
+        await page
+          .getByRole('heading', { name: 'Edit trip preferences' })
+          .waitFor();
         assert.equal(
           await page
             .getByRole('combobox', { name: 'Destination' })
             .inputValue(),
           'Paris, France',
+        );
+        assert.equal(
+          await page
+            .getByRole('button', { name: 'Relaxed', exact: true })
+            .getAttribute('aria-pressed'),
+          'true',
+        );
+        assert.equal(
+          await page
+            .getByRole('button', { name: 'Art', exact: true })
+            .getAttribute('aria-pressed'),
+          'true',
+        );
+        assert.match(
+          await page
+            .getByRole('button', { name: 'Trip dates (optional)' })
+            .innerText(),
+          /03\/28\/2026.*03\/29\/2026/,
         );
         await page
           .getByRole('button', { name: 'Itinerary', exact: true })
@@ -897,32 +1145,46 @@ try {
         await page
           .getByRole('button', { name: 'New trip', exact: true })
           .click();
-        assert.equal(
-          await workspace.locator('[aria-pressed="true"]').count(),
-          0,
-        );
-        assert.equal(
-          await page
-            .getByRole('combobox', { name: 'Destination' })
-            .inputValue(),
-          '',
-        );
-        assert.equal((await readTrip(page)).city, 'Paris, France');
+        await assertBlankPlan(page);
+        assert.deepEqual(await readTrip(page), saved);
+        await page.getByRole('button', { name: '1 day', exact: true }).click();
+        await page
+          .getByRole('button', { name: 'Relaxed', exact: true })
+          .click();
+        await page
+          .getByRole('button', { name: 'History', exact: true })
+          .click();
+        await page.getByRole('button', { name: 'Food', exact: true }).click();
+        await page.getByText('Other ways to plan', { exact: true }).click();
+        const rejectedReplacement = page
+          .waitForEvent('dialog')
+          .then(async (dialog) => {
+            assert.match(
+              dialog.message(),
+              /Replace your saved itinerary for Paris/,
+            );
+            await dialog.dismiss();
+          });
+        await page
+          .getByRole('button', {
+            name: 'Generate NYC from the offline catalog',
+          })
+          .click();
+        await rejectedReplacement;
+        assert.deepEqual(await readTrip(page), saved);
       }
 
       if (seed) {
         const beforePlan = requests.length;
         await page.getByRole('button', { name: 'Plan', exact: true }).click();
-        await destinationMap(page).locator('.destination-marker').waitFor();
+        await assertBlankPlan(page);
+        await destinationMap(page)
+          .locator('.leaflet-land-pane path')
+          .first()
+          .waitFor();
         assert.equal(requests.length, beforePlan);
         await assertNoOverflow(page);
-        if (width === 1024) {
-          await destinationMap(page)
-            .locator('.leaflet-tile-loaded')
-            .first()
-            .waitFor();
-          await shot(page, 'review-setup-1024', false);
-        }
+        if (width === 1024) await shot(page, 'review-home-1024', false);
       }
       assert.deepEqual(errors, []);
       console.log(`PASS Fresh Travel at ${width}px`);
