@@ -81,7 +81,7 @@ export function SwapStopDialog({
                 const hours = availability[venue.id];
                 return (
                   <li key={venue.id}>
-                    <VenueMedia venue={venue} />
+                    <VenueMedia venue={venue} allowPhotoSearch={false} />
                     <div>
                       <h3>{venue.name}</h3>
                       <p>{venue.address}</p>

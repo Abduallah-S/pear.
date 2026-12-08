@@ -639,6 +639,7 @@ export function NearbyDiscovery({
                             >
                               <div className="discovery-result-heading">
                                 <VenueMedia
+                                  allowPhotoSearch={false}
                                   venue={
                                     venue ?? {
                                       id: place.id,
