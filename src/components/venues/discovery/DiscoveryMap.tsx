@@ -1,14 +1,25 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import * as L from 'leaflet';
 import type {
   DiscoveryPlace,
   LocationSuggestion,
   NearbyArea,
 } from '../../../lib/discovery/types';
+import {
+  useGeoapifyTiles,
+  useLeafletMap,
+  crossesMapSeam,
+  mapLongitude,
+  showWorldOverview,
+} from '../../maps/useLeafletMap';
+import { areaCenter } from '../../../lib/discovery/nearbyArea';
+import { MapCanvas } from '../../maps/MapCanvas';
 import './DiscoveryMap.css';
 
 interface DiscoveryMapProps {
   anchor: LocationSuggestion | null;
+  searchArea?: NearbyArea;
+  offline: boolean;
   places: DiscoveryPlace[];
   selectedId: string | null;
   onSelectPlace: (id: string) => void;
@@ -33,6 +44,8 @@ const placeIcon = L.divIcon({
 
 export default function DiscoveryMap({
   anchor,
+  searchArea,
+  offline,
   places,
   selectedId,
   onSelectPlace,
@@ -40,44 +53,50 @@ export default function DiscoveryMap({
   onBoundsChange,
 }: DiscoveryMapProps) {
   const element = useRef<HTMLDivElement>(null);
-  const map = useRef<L.Map | null>(null);
+  const reference = searchArea
+    ? areaCenter(searchArea).lng
+    : (anchor?.lng ?? 0);
+  const shifted = crossesMapSeam(reference);
+  const map = useLeafletMap(element, shifted);
   const markers = useRef(new Map<string, L.Marker>());
   const anchorMarker = useRef<L.Marker | null>(null);
   const programmatic = useRef(false);
   const [tileError, setTileError] = useState(false);
-  const key = import.meta.env.VITE_GEOAPIFY_API_KEY?.trim();
-  const initialAnchor = useRef(anchor);
   const anchorLat = anchor?.lat;
-  const anchorLng = anchor?.lng;
+  const anchorLng = anchor ? mapLongitude(anchor.lng, shifted) : undefined;
 
-  useEffect(() => {
-    if (!element.current) return;
-    const point = initialAnchor.current;
-    const instance = L.map(element.current, {
-      scrollWheelZoom: false,
-      minZoom: 2,
-    }).setView(point ? [point.lat, point.lng] : [20, 0], point ? 13 : 2);
-    instance.attributionControl?.setPrefix(false);
-    instance.attributionControl?.addAttribution(
-      '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> · Powered by <a href="https://www.geoapify.com/">Geoapify</a>',
-    );
-    if (key) {
-      const tiles = L.tileLayer(
-        `https://maps.geoapify.com/v1/tile/osm-carto/{z}/{x}/{y}.png?apiKey=${encodeURIComponent(key)}`,
-        { maxZoom: 20 },
-      );
-      tiles.on('tileerror', () => setTileError(true));
-      tiles.addTo(instance);
-    }
-    map.current = instance;
-    const ownedMarkers = markers.current;
-    return () => {
-      instance.remove();
-      map.current = null;
-      ownedMarkers.clear();
-      anchorMarker.current = null;
-    };
-  }, [key]);
+  const fitSearchArea = useCallback(
+    (instance: L.Map) => {
+      programmatic.current = true;
+      if (searchArea?.kind === 'viewport') {
+        const west = mapLongitude(searchArea.west, shifted);
+        const east = west + (searchArea.east - searchArea.west);
+        instance.fitBounds(
+          [
+            [searchArea.south, west],
+            [searchArea.north, east],
+          ],
+          { animate: false },
+        );
+      } else if (searchArea?.kind === 'radius') {
+        const { center, radiusMeters } = searchArea;
+        instance.fitBounds(
+          L.latLng(center.lat, mapLongitude(center.lng, shifted)).toBounds(
+            radiusMeters * 2,
+          ),
+          {
+            maxZoom: 15,
+            animate: false,
+            padding: [18, 18],
+          },
+        );
+      } else if (anchorLat !== undefined && anchorLng !== undefined) {
+        instance.setView([anchorLat, anchorLng], 13, { animate: false });
+      } else showWorldOverview(instance);
+      programmatic.current = false;
+    },
+    [anchorLat, anchorLng, searchArea, shifted],
+  );
 
   useEffect(() => {
     const instance = map.current;
@@ -109,7 +128,7 @@ export default function DiscoveryMap({
     return () => {
       instance.off('moveend', publishBounds).off('click', pickAnchor);
     };
-  }, [onBoundsChange, onSelectAnchor]);
+  }, [map, onBoundsChange, onSelectAnchor]);
 
   useEffect(() => {
     const instance = map.current;
@@ -127,12 +146,18 @@ export default function DiscoveryMap({
         interactive: false,
       }).addTo(instance);
     else anchorMarker.current.setLatLng(point);
-    programmatic.current = true;
-    instance.setView(point, Math.max(13, instance.getZoom()), {
-      animate: false,
-    });
-    programmatic.current = false;
-  }, [anchorLat, anchorLng]);
+  }, [anchorLat, anchorLng, map]);
+
+  useEffect(() => {
+    if (map.current) fitSearchArea(map.current);
+  }, [fitSearchArea, map]);
+
+  useGeoapifyTiles(
+    map,
+    Boolean(anchor || searchArea) && !offline,
+    shifted,
+    setTileError,
+  );
 
   useEffect(() => {
     const instance = map.current;
@@ -145,9 +170,7 @@ export default function DiscoveryMap({
     }
     for (const place of places) {
       let marker = markers.current.get(place.id);
-      const lng =
-        place.lng +
-        360 * Math.round((instance.getCenter().lng - place.lng) / 360);
+      const lng = mapLongitude(place.lng, shifted);
       if (!marker) {
         const label = document.createElement('span');
         label.textContent = place.name;
@@ -165,7 +188,7 @@ export default function DiscoveryMap({
         .getElement()
         ?.classList.toggle('selected-marker', place.id === selectedId);
     }
-  }, [places, selectedId, onSelectPlace]);
+  }, [places, selectedId, onSelectPlace, map, shifted]);
 
   useEffect(() => {
     const instance = map.current;
@@ -176,18 +199,23 @@ export default function DiscoveryMap({
       programmatic.current = false;
       selected.openTooltip();
     }
-  }, [selectedId]);
+  }, [selectedId, map]);
 
   return (
     <>
-      <div
-        ref={element}
+      <MapCanvas
+        element={element}
         className="discovery-map"
         role="application"
-        aria-label="Map of nearby places"
+        label="Map of nearby places"
+        recenter={() => {
+          if (map.current) fitSearchArea(map.current);
+        }}
       />
-      {tileError && (
-        <p role="status">
+      {(offline ||
+        tileError ||
+        !import.meta.env.VITE_GEOAPIFY_API_KEY?.trim()) && (
+        <p className="discovery-tile-status" role="status">
           Map tiles are unavailable. You can still search and browse results.
         </p>
       )}

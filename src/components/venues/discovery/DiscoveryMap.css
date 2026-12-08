@@ -1,10 +1,7 @@
-@import 'leaflet/dist/leaflet.css';
 .discovery-map {
   width: 100%;
   height: clamp(280px, 40vw, 420px);
-  border-radius: 12px;
-  background: #e8eee8;
-  overflow: hidden;
+  background: #dceaf0;
 }
 .discovery-anchor-marker {
   display: grid;

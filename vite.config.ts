@@ -12,7 +12,7 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: [
         'favicon.svg',
-        'pear-logo.png',
+        'pear-install.png',
         'icons.svg',
         'data/nyc_venues.json',
       ],
@@ -20,9 +20,9 @@ export default defineConfig({
         name: 'Pear — Travel Planner',
         short_name: 'Pear',
         description:
-          'Automated New York City travel itinerary planner with offline durability.',
-        theme_color: '#17231d',
-        background_color: '#f7f8f4',
+          'Plan trips around the world and keep your itinerary with you offline.',
+        theme_color: '#365737',
+        background_color: '#f8f8ee',
         display: 'standalone',
         orientation: 'portrait',
         scope: '/',
@@ -30,12 +30,12 @@ export default defineConfig({
         icons: [
           {
             src: '/favicon.svg',
-            sizes: '48x48 72x72 96x96 128x128 256x256',
+            sizes: 'any',
             type: 'image/svg+xml',
             purpose: 'any',
           },
           {
-            src: '/pear-logo.png',
+            src: '/pear-install.png',
             sizes: '512x512',
             type: 'image/png',
             purpose: 'any maskable',

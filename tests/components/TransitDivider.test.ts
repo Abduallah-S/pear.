@@ -84,16 +84,24 @@ describe('transportation between stops', () => {
       }),
     );
 
-    expect(markup).toContain('Edit travel');
-    expect(markup).toContain('Travel mode');
-    expect(markup).toContain('Travel time (minutes)');
-    expect(markup).toContain('Apply');
-    expect(markup.match(/<option\b/g)).toHaveLength(travelModes.length);
-    for (const [mode] of travelModes) {
-      expect(markup).toContain(`<option value="${mode}"`);
-    }
-    expect(markup).toMatch(/<option value="bus"[^>]*selected/);
+    expect(markup).toContain('aria-label="Edit travel time: 32 min entered"');
+    expect(markup).toContain('aria-label="Travel mode: Bus"');
+    expect(markup).toContain('aria-label="Travel time in minutes"');
+    expect(markup).toContain('Leave blank to use the estimate.');
+    expect(markup).toMatch(/<button type="submit"[^>]*>Apply<\/button>/);
+    const options = Array.from(
+      markup.matchAll(
+        /<button[^>]*class="transit-mode-option[^"]*" aria-pressed="(true|false)">.*?<\/svg>(\w+)<\/button>/g,
+      ),
+      ([, pressed, label]) => ({ label, pressed }),
+    );
+    expect(options).toEqual([
+      { label: 'Walk', pressed: 'false' },
+      { label: 'Subway', pressed: 'false' },
+      { label: 'Bus', pressed: 'true' },
+      { label: 'Bike', pressed: 'false' },
+      { label: 'Drive', pressed: 'false' },
+    ]);
     expect(markup).toMatch(/<input[^>]*type="number"/);
-    expect(markup).toContain('Bus · 32 min entered');
   });
 });

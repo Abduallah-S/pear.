@@ -17,53 +17,95 @@ export function PlanningAdjustments({
   trip,
   availabilityByVenue,
 }: PlanningAdjustmentsProps) {
-  const notes = trip.days.flatMap((day) => {
+  const visits = new Map<string, { name: string; days: number[] }>();
+  const compromises: { day: number; note: string }[] = [];
+  const warnings: { day: number; note: string }[] = [];
+
+  for (const day of trip.days) {
     const activities = day.stops.filter((stop) => !stop.isMealSlot).length;
     const target = PACE_ACTIVITY_TARGETS[trip.pacing];
-    const details: string[] = [];
     if (activities !== target)
-      details.push(
-        `${activities} activities (${trip.pacing} normally targets ${target}).`,
-      );
-    const longerMeals = day.stops.filter(
-      (stop) =>
-        stop.isMealSlot &&
-        (stop.travelFromPrevious?.distanceMiles ?? 0) >
-          PREFERRED_MEAL_WALKING_MILES,
-    );
-    if (longerMeals.length)
-      details.push(
-        `Meal walks over the preferred 0.5 mi: ${longerMeals.map((stop) => `${stop.venue.name} ${stop.travelFromPrevious!.distanceMiles.toFixed(1)} mi`).join('; ')}.`,
-      );
-    details.push(...manualGeographyWarnings(day.stops));
+      compromises.push({
+        day: day.dayNumber,
+        note: `${activities} activities (${trip.pacing} normally targets ${target}).`,
+      });
+    for (const warning of manualGeographyWarnings(day.stops)) {
+      compromises.push({ day: day.dayNumber, note: warning });
+    }
     for (const stop of day.stops) {
+      const visit = visits.get(stop.venueId);
+      if (visit) visit.days.push(day.dayNumber);
+      else
+        visits.set(stop.venueId, {
+          name: stop.venue.name,
+          days: [day.dayNumber],
+        });
+      const distance = stop.travelFromPrevious?.distanceMiles ?? 0;
+      if (stop.isMealSlot && distance > PREFERRED_MEAL_WALKING_MILES) {
+        compromises.push({
+          day: day.dayNumber,
+          note: `${stop.venue.name} is ${distance.toFixed(1)} mi from the previous stop. The preferred meal walk is ${PREFERRED_MEAL_WALKING_MILES} mi.`,
+        });
+      }
       const availability =
         reportedAvailability(stop.venue, trip.startDate, day.dayNumber) ??
         availabilityByVenue?.[stop.venueId];
-      if (availability && availability.status !== 'published')
-        details.push(
-          `${stop.venue.name}: ${availability.label}. ${availability.message}`,
-        );
+      if (
+        availability?.status === 'closed' ||
+        availability?.status === 'provisional'
+      ) {
+        warnings.push({
+          day: day.dayNumber,
+          note: `${stop.venue.name}. ${availability.label}. ${availability.message}`,
+        });
+      }
     }
-    return details.length
-      ? [{ dayNumber: day.dayNumber, text: details.join(' ') }]
-      : [];
-  });
-  if (!notes.length) return null;
+  }
+
+  const repeats = [...visits.values()].filter(({ days }) => days.length > 1);
+  const groups = [
+    { title: 'Availability warnings', notes: warnings },
+    { title: 'Schedule adjustments', notes: compromises },
+  ].filter(({ notes }) => notes.length);
+  if (!groups.length && !repeats.length) return null;
+
   return (
-    <aside
-      className="mx-auto max-w-5xl rounded-xl border border-amber-300 bg-amber-50 p-4 text-slate-900"
-      aria-label="Planning adjustments"
-      role="status"
-    >
-      <h2 className="font-semibold">Planning adjustments</h2>
-      <ul className="mt-2 list-disc space-y-2 pl-5">
-        {notes.map((note) => (
-          <li key={note.dayNumber}>
-            <strong>Day {note.dayNumber}:</strong> {note.text}
-          </li>
-        ))}
-      </ul>
+    <aside className="planning-adjustments" aria-label="Planning adjustments">
+      {groups.map(({ title, notes }) => (
+        <details
+          className={
+            title === 'Availability warnings'
+              ? 'availability-warnings'
+              : undefined
+          }
+          key={title}
+        >
+          <summary>
+            {title} <span>({notes.length})</span>
+          </summary>
+          <ul>
+            {notes.map(({ day, note }, index) => (
+              <li key={`${day}-${index}`}>
+                <strong>Day {day}</strong> {note}
+              </li>
+            ))}
+          </ul>
+        </details>
+      ))}
+      {repeats.length > 0 && (
+        <details>
+          <summary>
+            Repeated venues <span>({repeats.length})</span>
+          </summary>
+          <ul>
+            {repeats.map(({ name, days }) => (
+              <li key={name}>
+                {name} · days {days.join(', ')}
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
     </aside>
   );
 }

@@ -9,6 +9,8 @@ const setup: ComponentProps<typeof TripSetupForm> = {
   tripDates: { start: '', end: '' },
   pacing: 'Moderate',
   selectedCategories: ['History', 'Food'],
+  hasDestination: true,
+  onDurationChange: noop,
   onDatesChange: noop,
   onPacingChange: noop,
   onCategoriesChange: noop,
@@ -50,7 +52,7 @@ const setupWithDates: ComponentProps<typeof TripSetupForm> = {
 };
 
 describe('trip setup single calendar choices', () => {
-  it('renders a single trip dates range trigger without redundant headings or day-count pills', () => {
+  it('renders one date range trigger and seven explicit undated durations', () => {
     const markup = renderToStaticMarkup(createElement(TripSetupForm, setup));
     const trigger = dateTrigger(markup);
 
@@ -59,7 +61,10 @@ describe('trip setup single calendar choices', () => {
     expect(markup).toContain('Select dates');
     expect(markup).toContain('Trip dates');
     expect(markup).not.toContain('Trip dates (optional)');
-    expect(markup).not.toContain('How many days?');
+    expect(markup).toContain('Trip length');
+    expect(markup.match(/class="sr-only">[1-7] days?<\/span>/g)).toHaveLength(
+      7,
+    );
     expect(markup).not.toContain('Tell us what sounds good.');
     expect(markup).not.toContain('Start date');
     expect(markup).not.toContain('End date');
@@ -83,6 +88,7 @@ describe('trip setup single calendar choices', () => {
 
     expect(markup).toContain('12/04/2026 – 12/06/2026 (3 days)');
     expect(markup).toContain('Clear dates');
+    expect(markup).not.toContain('Trip length');
     const calendar = markup.slice(markup.indexOf(calendarLabel));
     expect(enabledDecemberDays(calendar)).toEqual(
       expect.arrayContaining([1, 11]),
@@ -111,7 +117,7 @@ describe('trip setup single calendar choices', () => {
     },
   );
 
-  it('shows a compact loading spinner inside the generate button instead of verbose progress text', () => {
+  it('shows real progress and a cancellation control while generation is running', () => {
     const markup = renderToStaticMarkup(
       createElement(TripSetupForm, {
         ...setup,
@@ -122,9 +128,39 @@ describe('trip setup single calendar choices', () => {
     );
 
     expect(markup).toContain('aria-busy="true"');
-    expect(markup).toContain('setup-spinner');
-    expect(markup).toContain('Generating…');
-    expect(markup).not.toContain('>Cancel<');
-    expect(markup).not.toContain('16 eligible venues out of 18 checked');
+    expect(markup).toContain('16 eligible venues out of 18 checked');
+    expect(markup).toContain('Cancel generation');
+  });
+});
+
+describe('fresh planning preferences', () => {
+  it.each([
+    { durationDays: undefined },
+    { pacing: null },
+    { selectedCategories: [] },
+    { hasDestination: false },
+  ])('requires each input for worldwide generation', (missing) => {
+    const markup = renderToStaticMarkup(
+      createElement(TripSetupForm, { ...setup, ...missing }),
+    );
+    expect(
+      markup.match(/<button[^>]*>(?=Generate my itinerary)/)?.[0],
+    ).toContain('disabled=""');
+  });
+
+  it('renders no pressed choices for a blank draft', () => {
+    const markup = renderToStaticMarkup(
+      createElement(TripSetupForm, {
+        ...setup,
+        hasDestination: false,
+        durationDays: undefined,
+        pacing: null,
+        selectedCategories: [],
+      }),
+    );
+    expect(markup).not.toContain('aria-pressed="true"');
+    expect(markup).toContain(
+      'Choose a destination, a trip length, a pace and at least one interest.',
+    );
   });
 });

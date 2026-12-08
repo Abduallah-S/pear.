@@ -177,3 +177,38 @@ pear/
 - `npm run lint` — Runs ESLint across all source files.
 - `npm run format` — Formats all files using Prettier.
 - `npm run preview` — Previews the production build locally.
+
+## Pear branding and map artwork
+
+The active assets live in `src/assets/branding/`. `PearBrand` uses
+`pear-logo.svg` in the header. `pear-icon.svg` is the standalone pear.
+`pear-map-pin.svg` places the same silhouette inside a location pin.
+`pear-app-icon.svg` is the rounded-square icon for browser and installation
+surfaces. The original PNG is archived byte-for-byte as `pear-logo-legacy.png`.
+The two D1 SVGs are archived under `src/assets/branding/d1/`.
+
+To replace the brand, edit the artwork in the active SVGs. Copy
+`pear-app-icon.svg` to `public/favicon.svg`, then export the SVG at 512 × 512
+pixels over a full-bleed forest-green background as `public/pear-install.png`.
+Keep the pear inside the central maskable safe area. The HTML metadata and Vite
+PWA manifest use those public filenames.
+
+The neutral map uses [Natural Earth 1:110m land
+polygons](https://www.naturalearthdata.com/downloads/110m-physical-vectors/110m-land/).
+`src/assets/maps/world-land.json` comes from `ne_110m_land.geojson` in the
+Natural Earth Vector v5.1.2 repository. It retains the land geometry, strips
+properties, and rounds coordinates to two decimal places. Natural Earth data is
+[public domain](https://www.naturalearthdata.com/about/terms-of-use/).
+
+## Verify the Fresh Travel workspace
+
+Run `node tests/browser/fresh-travel.mjs` with Playwright Chromium installed.
+The script builds and serves two local production apps, checks the responsive
+workspace and offline reload, and intercepts Geoapify and Supabase requests.
+Set `PEAR_REVIEW_DIR` to choose where the screenshots are saved.
+
+The D1–D2 browser fixture returned one identical SVG for every street tile,
+which caused the repeated pattern in those screenshots. D2.1 screenshots use
+transparent mocked tiles over the real bundled Natural Earth land layer.
+The browser checks validate the requested XYZ coordinates and never reach
+the live tile service.

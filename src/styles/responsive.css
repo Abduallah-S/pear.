@@ -84,10 +84,6 @@ a:focus-visible {
     position: static;
   }
 
-  .setup-card {
-    padding: 20px 16px;
-  }
-
   .section-heading {
     flex-wrap: wrap;
     gap: 8px;

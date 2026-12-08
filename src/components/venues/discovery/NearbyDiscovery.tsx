@@ -1,5 +1,15 @@
 import { calculateDistanceMiles } from '../../../engine/haversine';
-import { lazy, Suspense, useEffect, useId, useRef, useState } from 'react';
+import {
+  lazy,
+  Suspense,
+  useEffect,
+  useLayoutEffect,
+  useId,
+  useRef,
+  useState,
+} from 'react';
+import { Search } from 'lucide-react';
+import { VenueMedia } from '../VenueMedia';
 import type { Category, Venue } from '../../../types/trip';
 import {
   DISCOVERY_ATTRIBUTION,
@@ -128,8 +138,14 @@ export function NearbyDiscovery({
   );
   const [radius, setRadius] = useState<number>(1000);
   const [message, setMessage] = useState('');
+  const [findingLocations, setFindingLocations] = useState(false);
   const [hasLocationAttribution, setHasLocationAttribution] = useState(false);
-  const [showMap, setShowMap] = useState(false);
+  const [showMap, setShowMap] = useState(
+    () =>
+      !destinationOnly &&
+      typeof window !== 'undefined' &&
+      window.matchMedia('(min-width: 900px)').matches,
+  );
   const [visibleBounds, setVisibleBounds] = useState<Extract<
     NearbyArea,
     { kind: 'viewport' }
@@ -147,6 +163,20 @@ export function NearbyDiscovery({
   const attribution =
     hasLocationAttribution || results?.hasResults ? DISCOVERY_ATTRIBUTION : [];
 
+  const browseRegion = useRef<HTMLDivElement>(null);
+  const [revealedResult, setRevealedResult] = useState<string | null>(null);
+
+  useLayoutEffect(() => {
+    if (!revealedResult) return;
+    const row = document.getElementById(revealedResult);
+    if (row && browseRegion.current?.contains(row)) {
+      row.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+      row
+        .querySelector<HTMLButtonElement>('.place-map-focus')
+        ?.focus({ preventScroll: true });
+    }
+  }, [revealedResult]);
+
   const autocompleteController = useRef<AbortController | null>(null);
   const reverseController = useRef<AbortController | null>(null);
 
@@ -158,11 +188,13 @@ export function NearbyDiscovery({
     autocompleteController.current?.abort();
     autocompleteController.current = controller;
     const timer = window.setTimeout(async () => {
+      setFindingLocations(true);
       const result = await discovery.searchLocations(
         text.trim(),
         controller.signal,
       );
       if (controller.signal.aborted) return;
+      setFindingLocations(false);
       setSuggestions(result.kind === 'results' ? result.suggestions : []);
       if (result.kind === 'results' && result.suggestions.length)
         setHasLocationAttribution(true);
@@ -208,6 +240,7 @@ export function NearbyDiscovery({
   function choose(suggestion: LocationSuggestion, fromMap = false) {
     autocompleteController.current?.abort();
     reverseController.current?.abort();
+    setFindingLocations(false);
     setAnchor(suggestion);
     onAnchorChange?.(suggestion);
     setText(suggestion.label);
@@ -248,16 +281,16 @@ export function NearbyDiscovery({
   }
 
   function focusPlace(placeId: string) {
-    if (!page?.ids.includes(placeId)) {
-      const match = DISCOVERY_CATEGORIES.find((item) =>
-        results?.pages[item]?.ids.includes(placeId),
-      );
-      if (match) {
-        setCategory(match);
-        setExpandedCategories((current) => new Set(current).add(match));
-      }
-    }
+    const match = page?.ids.includes(placeId)
+      ? category
+      : DISCOVERY_CATEGORIES.find((item) =>
+          results?.pages[item]?.ids.includes(placeId),
+        );
+    if (!match) return;
+    setCategory(match);
+    setExpandedCategories((current) => new Set(current).add(match));
     setSelectedPlaceId(placeId);
+    setRevealedResult(`${id}-${match}-${encodeURIComponent(placeId)}`);
   }
 
   const locationPicker = (
@@ -266,6 +299,7 @@ export function NearbyDiscovery({
         {destinationOnly ? 'Destination' : 'Address, landmark, or neighborhood'}
       </label>
       <div className="suggestion-wrap">
+        <Search className="suggestion-icon" size={17} aria-hidden="true" />
         <input
           id={locationId}
           role="combobox"
@@ -281,6 +315,7 @@ export function NearbyDiscovery({
           onChange={(event) => {
             autocompleteController.current?.abort();
             reverseController.current?.abort();
+            setFindingLocations(false);
             setText(event.target.value);
             setAnchor(null);
             onAnchorChange?.(null);
@@ -308,9 +343,14 @@ export function NearbyDiscovery({
             if (event.key === 'Escape') {
               autocompleteController.current?.abort();
               setSuggestions([]);
+              setFindingLocations(false);
             }
           }}
-          placeholder="Try Paris or Sydney Opera House"
+          placeholder={
+            destinationOnly
+              ? 'Search a destination'
+              : 'Search an address or landmark'
+          }
         />
         {suggestions.length > 0 && (
           <ul
@@ -363,7 +403,13 @@ export function NearbyDiscovery({
     return (
       <div>
         {locationPicker}
-        {message && <p role="status">{message}</p>}
+        {((findingLocations && !offline) || message) && (
+          <p className="setup-help" role="status">
+            {findingLocations && !offline
+              ? 'Looking up destinations…'
+              : message}
+          </p>
+        )}
         {attributionLinks}
       </div>
     );
@@ -372,10 +418,13 @@ export function NearbyDiscovery({
     <section
       className={`nearby-discovery${className ? ` ${className}` : ''}`}
       aria-labelledby={titleId}
+      data-map-open={showMap}
     >
       <div className="nearby-primary">
         <div className="nearby-heading">
-          <h2 id={titleId}>Find places nearby</h2>
+          <h2 id={titleId} className="sr-only">
+            Find places nearby
+          </h2>
         </div>
         {locationPicker}
         <div className="nearby-controls">
@@ -387,7 +436,7 @@ export function NearbyDiscovery({
               onChange={(event) => {
                 const next = event.target.value as Category;
                 setCategory(next);
-                setExpandedCategories((current) => new Set(current).add(next));
+                setExpandedCategories(new Set([next]));
                 setSelectedPlaceId(null);
               }}
             >
@@ -441,49 +490,28 @@ export function NearbyDiscovery({
             {showMap ? 'Hide map' : 'Show map'}
           </button>
         </div>
-        {showMap && (
-          <div className="discovery-map-panel">
-            <Suspense fallback={<p role="status">Loading map…</p>}>
-              <DiscoveryMap
-                anchor={anchor}
-                places={results ? [...results.places.values()] : []}
-                selectedId={selectedPlaceId}
-                onSelectPlace={focusPlace}
-                onSelectAnchor={(point) => choose(point, true)}
-                onBoundsChange={(bounds, movedByUser) =>
-                  setVisibleBounds((previous) =>
-                    movedByUser || previous ? bounds : null,
-                  )
-                }
-              />
-            </Suspense>
-          </div>
-        )}
-        {showMap && visibleBounds && (
-          <>
-            <button
-              type="button"
-              className="primary-button compact search-area"
-              disabled={!viewportArea || offline}
-              onClick={() => viewportArea && startSearch(viewportArea)}
-            >
-              {viewportArea?.kind === 'radius'
-                ? 'Search near map center'
-                : 'Search This Area'}
-            </button>
-            {!viewportArea && (
-              <p className="nearby-message">Zoom in to search this area.</p>
-            )}
-          </>
-        )}
-        {offline && (
-          <p role="status">
+        {offline ? (
+          <p role="status" className="nearby-message">
             Live discovery is unavailable offline.
           </p>
-        )}
+        ) : !import.meta.env.VITE_GEOAPIFY_API_KEY?.trim() ? (
+          <p role="status" className="nearby-message">
+            Live discovery is unavailable because the provider is not
+            configured.
+          </p>
+        ) : !anchor && !text ? (
+          <p className="nearby-message">
+            Search for a location to find places nearby.
+          </p>
+        ) : null}
         {action?.dayNumbers && action.error && (
           <p className="nearby-message" role="alert">
             {action.error}
+          </p>
+        )}
+        {findingLocations && !offline && (
+          <p className="nearby-message" role="status">
+            Looking up locations…
           </p>
         )}
         {message && !offline && (
@@ -492,7 +520,45 @@ export function NearbyDiscovery({
           </p>
         )}
       </div>
+      {showMap && (
+        <div className="discovery-map-panel workspace-map">
+          <Suspense fallback={<p role="status">Loading map…</p>}>
+            <DiscoveryMap
+              anchor={anchor}
+              searchArea={searchedArea}
+              offline={offline}
+              places={results ? [...results.places.values()] : []}
+              selectedId={selectedPlaceId}
+              onSelectPlace={focusPlace}
+              onSelectAnchor={(point) => choose(point, true)}
+              onBoundsChange={(bounds, movedByUser) =>
+                setVisibleBounds((previous) =>
+                  movedByUser || previous ? bounds : null,
+                )
+              }
+            />
+          </Suspense>
+          {visibleBounds && (
+            <div className="discovery-map-tools">
+              <button
+                type="button"
+                className="primary-button compact search-area"
+                disabled={!viewportArea || offline}
+                onClick={() => viewportArea && startSearch(viewportArea)}
+              >
+                {viewportArea?.kind === 'radius'
+                  ? 'Search near map center'
+                  : 'Search This Area'}
+              </button>
+              {!viewportArea && (
+                <p className="nearby-message">Zoom in to search this area.</p>
+              )}
+            </div>
+          )}
+        </div>
+      )}
       <div
+        ref={browseRegion}
         className="discovery-categories"
         aria-label="Nearby places by category"
       >
@@ -571,29 +637,42 @@ export function NearbyDiscovery({
                               }
                               id={`${id}-${sectionCategory}-${encodeURIComponent(place.id)}`}
                             >
-                              <h4>
-                                <button
-                                  type="button"
-                                  className="place-map-focus"
-                                  aria-pressed={selectedPlaceId === place.id}
-                                  onClick={() => {
-                                    setCategory(sectionCategory);
-                                    setSelectedPlaceId(place.id);
-                                  }}
-                                >
-                                  {place.name}
-                                  {place.originalName && (
-                                    <small className="place-original-name">
-                                      {place.originalName}
-                                    </small>
-                                  )}
-                                </button>
-                              </h4>
-                              {place.address && <p>{place.address}</p>}
+                              <div className="discovery-result-heading">
+                                <VenueMedia
+                                  venue={
+                                    venue ?? {
+                                      name: place.name,
+                                      category: sectionCategory,
+                                    }
+                                  }
+                                />
+                                <div>
+                                  <h4>
+                                    <button
+                                      type="button"
+                                      className="place-map-focus"
+                                      aria-pressed={
+                                        selectedPlaceId === place.id
+                                      }
+                                      onClick={() => {
+                                        setCategory(sectionCategory);
+                                        setSelectedPlaceId(place.id);
+                                      }}
+                                    >
+                                      {place.name}
+                                      {place.originalName && (
+                                        <small className="place-original-name">
+                                          {place.originalName}
+                                        </small>
+                                      )}
+                                    </button>
+                                  </h4>
+                                  {place.address && <p>{place.address}</p>}
+                                </div>
+                              </div>
                               <div className="nearby-meta">
                                 <span>{place.categories.join(' · ')}</span>
                                 <span>
-                                  Approx.{' '}
                                   {distanceLabel(
                                     place,
                                     searchedArea
@@ -688,7 +767,7 @@ export function NearbyDiscovery({
                                   </select>
                                   <button
                                     type="submit"
-                                    className="ghost-button"
+                                    className="primary-button compact discovery-commit"
                                     aria-label={`Add ${place.name} to day`}
                                     disabled={availability?.status === 'closed'}
                                   >
@@ -697,27 +776,29 @@ export function NearbyDiscovery({
                                 </form>
                               )}
                               {action && !action.dayNumbers && venue && (
-                                <details>
-                                  <summary>Visit information</summary>
-                                  <p>
-                                    {isLiveVenue(venue)
-                                      ? `Hours unverified · Estimated visit ${venue.dwellTimeMinutes} min`
-                                      : `Curated catalog match · ${venue.dwellTimeMinutes} min visit`}
-                                  </p>
-                                  {availability && !isLiveVenue(venue) && (
+                                <div className="discovery-swap-actions">
+                                  <details>
+                                    <summary>Visit information</summary>
                                     <p>
-                                      {availability.label}
-                                      {availability.message &&
-                                        ` · ${availability.message}`}
+                                      {isLiveVenue(venue)
+                                        ? `Hours unverified · Estimated visit ${venue.dwellTimeMinutes} min`
+                                        : `Curated catalog match · ${venue.dwellTimeMinutes} min visit`}
                                     </p>
-                                  )}
+                                    {availability && !isLiveVenue(venue) && (
+                                      <p>
+                                        {availability.label}
+                                        {availability.message &&
+                                          ` · ${availability.message}`}
+                                      </p>
+                                    )}
+                                  </details>
                                   <button
                                     type="button"
                                     disabled={
                                       availability?.status === 'closed' ||
                                       (foodOnly && venue.category !== 'Food')
                                     }
-                                    className="ghost-button"
+                                    className="primary-button compact discovery-commit"
                                     onClick={async () =>
                                       setMessage(
                                         (await action.select(venue))
@@ -728,7 +809,7 @@ export function NearbyDiscovery({
                                   >
                                     {action.label} {place.name}
                                   </button>
-                                </details>
+                                </div>
                               )}
                             </li>
                           );
