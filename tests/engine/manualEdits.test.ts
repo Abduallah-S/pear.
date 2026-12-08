@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import type { TripState, Venue } from '../../src/types/trip';
-import { recalculateEditedDay } from '../../src/engine/recalculate';
+import {
+  recalculateEditedDay,
+  retainTransportation,
+  transportLegKey,
+} from '../../src/engine/recalculate';
 import { calculateDayMetrics } from '../../src/engine/metrics';
 import {
   scheduleOrderedStops,
@@ -63,6 +67,53 @@ function makeTrip(context = options): TripState {
 }
 
 describe('atomic manual edits', () => {
+  it('moves lunch to the requested adjacent position and keeps it there after another edit', () => {
+    const context = { ...options, validationMode: 'manual' as const };
+    const trip = makeTrip(context);
+    const [a, b, lunch, c, dinner] = trip.days[0].stops;
+    const day = recalculateEditedDay(
+      trip,
+      1,
+      [a, lunch, b, c, dinner],
+      context,
+      'exact',
+    );
+    expect(day.stops.map((stop) => stop.id)).toEqual([
+      a.id,
+      lunch.id,
+      b.id,
+      c.id,
+      dinner.id,
+    ]);
+    expect(day.stops[1].arrivalTime).toBe('12:00 PM');
+    expect(day.stops[1].departureTime).toBe('1:00 PM');
+    const surviving = transportLegKey(c.venue, dinner.venue, 1);
+    const replaced = transportLegKey(b.venue, lunch.venue, 1);
+    expect(
+      retainTransportation([day], {
+        [surviving]: { mode: 'bus', minutes: 8 },
+        [replaced]: { mode: 'bike' },
+      }),
+    ).toEqual({ [surviving]: { mode: 'bus', minutes: 8 } });
+    const reloaded: TripState = structuredClone({ ...trip, days: [day] });
+    const edited = recalculateEditedDay(
+      reloaded,
+      1,
+      day.stops.filter((stop) => stop.id !== c.id),
+      context,
+      'prefer',
+    );
+    expect(edited.stops.map((stop) => stop.id)).toEqual([
+      a.id,
+      lunch.id,
+      b.id,
+      dinner.id,
+    ]);
+    expect(() =>
+      recalculateEditedDay(trip, 1, [a, b, c, lunch, dinner], context, 'exact'),
+    ).toThrow('protected meal window');
+  });
+
   it('rejects reordered daytime legs at the geographic limit', () => {
     const context = {
       estimateTravel: (from: Venue, to: Venue) => ({

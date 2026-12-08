@@ -10,6 +10,7 @@ import {
 } from '../storage/dexieStorage';
 import { geoapifyDiscovery } from './geoapify';
 import {
+  commonsFile,
   record,
   wikipediaReference,
   type VenuePhotoReferences,
@@ -135,6 +136,18 @@ export function createVenuePhotoResolver({
   isOnline = () =>
     typeof navigator === 'undefined' || navigator.onLine !== false,
   spacingMs = 1000,
+  enrichment,
+}: {
+  fetcher?: typeof fetch;
+  readHints?: typeof geoapifyDiscovery.readCachedVenuePhotoHints;
+  readCache?: typeof readDiscoveryCache;
+  writeCache?: typeof writeDiscoveryCache;
+  isOnline?: () => boolean;
+  spacingMs?: number;
+  enrichment?: {
+    lookupDetails: typeof geoapifyDiscovery.lookupVenuePhotoHints;
+    observe?: (stage: string) => void;
+  };
 } = {}) {
   const memory = new Map<string, DiscoveryCacheEntry>();
   const venues = new Map<string, Pending<PhotoResult>>();
@@ -151,12 +164,16 @@ export function createVenuePhotoResolver({
   let queue: Promise<void> = Promise.resolve();
 
   function request(
-    site: 'commons' | 'www.wikidata',
+    site: 'commons' | 'www.wikidata' | `wikipedia:${string}`,
     params: Record<string, string>,
     signal: AbortSignal,
   ) {
     const host =
-      site === 'commons' ? 'commons.wikimedia.org' : 'www.wikidata.org';
+      site === 'commons'
+        ? 'commons.wikimedia.org'
+        : site === 'www.wikidata'
+          ? 'www.wikidata.org'
+          : `${site.slice('wikipedia:'.length)}.wikipedia.org`;
     const url = new URL(`https://${host}/w/api.php`);
     url.search = new URLSearchParams({
       origin: '*',
@@ -215,9 +232,10 @@ export function createVenuePhotoResolver({
           const row = record(rows[0]);
           if (!row) return;
           if (!Object.hasOwn(row, 'missing')) {
-            if (site !== 'commons' && !record(row.claims)) return;
+            if (site === 'www.wikidata' && !record(row.claims)) return;
             if (
               params.action === 'query' &&
+              site === 'commons' &&
               !Array.isArray(
                 params.prop === 'revisions' ? row.revisions : row.imageinfo,
               )
@@ -267,24 +285,95 @@ export function createVenuePhotoResolver({
     );
   }
 
+  // Derek's tagged-article pageimages lookup (e04a69e) supplies a filename.
+  // An article image still needs independent Commons depiction and licensing.
+  async function taggedArticleFile(
+    reference: string | undefined,
+    entity: string,
+    signal: AbortSignal,
+  ) {
+    const article = wikipediaReference(reference);
+    if (!article) return;
+    const key = `${PHOTO_CACHE_PREFIX}article:${entity}:${article.language}:${article.title}`;
+    const cached = await readCache(key);
+    if (signal.aborted) return;
+    const cachedFile = cached && commonsFile(cached.payload, true);
+    if (cachedFile) return cachedFile;
+    enrichment?.observe?.('tagged-article');
+    const payload = await request(
+      `wikipedia:${article.language}`,
+      {
+        action: 'query',
+        prop: 'pageimages|pageprops',
+        piprop: 'name',
+        pilicense: 'free',
+        ppprop: 'wikibase_item|disambiguation',
+        titles: article.title,
+      },
+      signal,
+    );
+    if (!payload) return null;
+    const pages = record(payload.query)?.pages;
+    const page = Array.isArray(pages) ? record(pages[0]) : undefined;
+    const props = record(page?.pageprops);
+    const file =
+      page?.title === article.title &&
+      props?.wikibase_item === entity &&
+      !Object.hasOwn(props, 'disambiguation')
+        ? commonsFile(page.pageimage, true)
+        : undefined;
+    if (file && !signal.aborted)
+      void writeCache({ key, expiresAt: Date.now() + 7 * day, payload: file });
+    return file;
+  }
+
   async function verify(
     venue: VenuePhotoIdentity,
     providerId: string,
     signal: AbortSignal,
   ): Promise<PhotoResult> {
-    const hints = await readHints(providerId, signal);
+    let hints = providerId ? await readHints(providerId, signal) : undefined;
     if (signal.aborted) return { kind: 'aborted' };
+    if (!hints && enrichment) {
+      enrichment.observe?.(
+        providerId ? 'details-by-id' : 'details-by-coordinate',
+      );
+      const details = await enrichment.lookupDetails(venue, signal);
+      if (signal.aborted) return { kind: 'aborted' };
+      if (details.kind !== 'details') {
+        enrichment.observe?.(details.kind);
+        return { kind: 'temporary' };
+      }
+      hints = details.hints;
+    } else if (hints) {
+      enrichment?.observe?.('cached-hints');
+    }
     if (!hints) return { kind: 'no-reference' };
     const { references } = hints;
+    if (references.wikidata || references.wikipedia)
+      enrichment?.observe?.('entity-reference');
+    if (references.file) enrichment?.observe?.('image-reference');
     const hasEntity = Boolean(references.wikidata || references.wikipedia);
     let identity: ReturnType<typeof verifyPhotoVenue>;
     if (hasEntity) {
       const entity = await fetchEntity(references, signal);
       if (!entity) return { kind: 'temporary' };
-      identity = verifyPhotoVenue(entity, venue, references);
+      identity = verifyPhotoVenue(entity, venue, references, () =>
+        enrichment?.observe?.('geography-mismatch'),
+      );
       if (!identity) return { kind: 'missing', reason: 'identity' };
+      enrichment?.observe?.('identity-and-geography-verified');
     }
-    const expectedFile = identity?.file ?? references.file;
+    let expectedFile = identity?.file ?? references.file;
+    if (!expectedFile && identity && enrichment && references.wikipedia) {
+      const articleFile = await taggedArticleFile(
+        references.wikipedia,
+        identity.id,
+        signal,
+      );
+      if (articleFile === null) return { kind: 'temporary' };
+      expectedFile = articleFile;
+    }
     if (!expectedFile) return { kind: 'missing', reason: 'no-file' };
     const file = await request(
       'commons',
@@ -320,11 +409,15 @@ export function createVenuePhotoResolver({
       const direct = { wikidata: depiction.id, file: expectedFile };
       const entity = await fetchEntity(direct, signal);
       if (!entity) return { kind: 'temporary' };
-      identity = verifyPhotoVenue(entity, venue, direct);
+      identity = verifyPhotoVenue(entity, venue, direct, () =>
+        enrichment?.observe?.('geography-mismatch'),
+      );
       if (!identity) return { kind: 'missing', reason: 'identity' };
+      enrichment?.observe?.('identity-and-geography-verified');
     }
     if (!identity || !verifyPhotoDepiction(depiction, identity, candidate))
       return { kind: 'missing', reason: 'depiction' };
+    enrichment?.observe?.('file-association-verified');
     const license = commonsPhotoLicense(
       candidate.licenseSummary,
       readCommonsStatements(depicted, candidate.pageId),
@@ -360,7 +453,10 @@ export function createVenuePhotoResolver({
       venue: VenuePhotoIdentity,
       signal: AbortSignal,
     ): Promise<PhotoResult> {
-      if (!venue.id.startsWith('geoapify:') || !venue.id.slice(9))
+      const providerId = venue.id.startsWith('geoapify:')
+        ? venue.id.slice(9)
+        : '';
+      if (venue.id === 'geoapify:')
         return Promise.resolve<PhotoResult>({ kind: 'no-reference' });
       const key = `${PHOTO_CACHE_PREFIX}v2:${JSON.stringify([
         venue.id,
@@ -386,9 +482,10 @@ export function createVenuePhotoResolver({
             entry &&
             entry.expiresAt > Date.now() &&
             readCachedResult(entry.payload);
-          if (cached) return cached;
+          if (cached && (cached.kind === 'photo' || !enrichment)) return cached;
+          if (!providerId && !enrichment) return { kind: 'no-reference' };
           if (!isOnline()) return { kind: 'temporary' };
-          const result = await verify(venue, venue.id.slice(9), workSignal);
+          const result = await verify(venue, providerId, workSignal);
           if (workSignal.aborted) return { kind: 'aborted' };
           if (result.kind === 'photo' || result.kind === 'missing') {
             const entry = {

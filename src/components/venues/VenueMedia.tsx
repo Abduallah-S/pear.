@@ -36,12 +36,7 @@ function VenueMediaSlot({ venue, meal }: VenueMediaProps) {
 
   useEffect(() => {
     const element = slot.current;
-    if (
-      !element ||
-      !id.startsWith('geoapify:') ||
-      !('IntersectionObserver' in window)
-    )
-      return;
+    if (!element || !('IntersectionObserver' in window)) return;
     let current: AbortController | undefined;
     let visible = false;
     const start = () => {

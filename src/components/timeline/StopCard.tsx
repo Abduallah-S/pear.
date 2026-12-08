@@ -1,4 +1,5 @@
 import { ArrowDown, ArrowUp, LockKeyhole, RefreshCw, X } from 'lucide-react';
+import { useId } from 'react';
 import type { ScheduledStop } from '../../types/trip';
 import { ActionMenu } from '../shell/ActionMenu';
 import { VenueMedia } from '../venues/VenueMedia';
@@ -9,8 +10,8 @@ interface StopCardProps {
   number: number;
   mealLabel?: string;
   selected: boolean;
-  canMoveUp: boolean;
-  canMoveDown: boolean;
+  moveUpReason?: string;
+  moveDownReason?: string;
   onFocus: () => void;
   onDetails: () => void;
   onSwap: () => void;
@@ -23,8 +24,8 @@ export function StopCard({
   number,
   mealLabel,
   selected,
-  canMoveUp,
-  canMoveDown,
+  moveUpReason,
+  moveDownReason,
   onFocus,
   onDetails,
   onSwap,
@@ -32,6 +33,7 @@ export function StopCard({
   onRemove,
 }: StopCardProps) {
   const { venue } = stop;
+  const reasonId = useId();
   return (
     <article
       className="stop-card"
@@ -97,27 +99,56 @@ export function StopCard({
           <button
             type="button"
             aria-label="Move stop up"
-            disabled={!canMoveUp}
-            onClick={() => onMove(-1)}
+            disabled={Boolean(moveUpReason)}
+            aria-describedby={moveUpReason ? `${reasonId}-up` : undefined}
+            onClick={moveUpReason ? undefined : () => onMove(-1)}
           >
             <ArrowUp size={15} aria-hidden="true" /> Move up
           </button>
+          {moveUpReason && (
+            <p
+              id={`${reasonId}-up`}
+              className="px-2 pb-2 text-xs text-[var(--pear-muted)]"
+            >
+              {moveUpReason}
+            </p>
+          )}
           <button
             type="button"
             aria-label="Move stop down"
-            disabled={!canMoveDown}
-            onClick={() => onMove(1)}
+            disabled={Boolean(moveDownReason)}
+            aria-describedby={moveDownReason ? `${reasonId}-down` : undefined}
+            onClick={moveDownReason ? undefined : () => onMove(1)}
           >
             <ArrowDown size={15} aria-hidden="true" /> Move down
           </button>
+          {moveDownReason && (
+            <p
+              id={`${reasonId}-down`}
+              className="px-2 pb-2 text-xs text-[var(--pear-muted)]"
+            >
+              {moveDownReason}
+            </p>
+          )}
           <button
             type="button"
             aria-label="Remove stop"
             disabled={stop.isMealSlot}
+            aria-describedby={
+              stop.isMealSlot ? `${reasonId}-remove` : undefined
+            }
             onClick={onRemove}
           >
             <X size={15} aria-hidden="true" /> Remove
           </button>
+          {stop.isMealSlot && (
+            <p
+              id={`${reasonId}-remove`}
+              className="px-2 pb-2 text-xs text-[var(--pear-muted)]"
+            >
+              This meal is protected. You can swap its venue.
+            </p>
+          )}
         </ActionMenu>
       </div>
     </article>

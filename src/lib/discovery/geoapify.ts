@@ -13,6 +13,7 @@ import {
   readVenuePhotoReferences,
   type VenuePhotoReferences,
 } from './venuePhotoEvidence';
+import type { VenuePhotoIdentity } from './venuePhotoVerification';
 import {
   readDiscoveryCache,
   writeDiscoveryCache,
@@ -152,14 +153,55 @@ function placePhotoHints(
 }
 
 function readPlacePhotoHints(payload: unknown, id: string, osm?: string) {
+  return readMatchingPhotoHints(
+    payload,
+    (properties) =>
+      properties.place_id === id ||
+      Boolean(osm && osmObject(properties) === osm),
+  );
+}
+
+function readMatchingPhotoHints(
+  payload: unknown,
+  matches: (properties: Record<string, unknown>) => boolean,
+) {
   if (!isRecord(payload) || !Array.isArray(payload.features)) return;
+  const matchesDetails: Record<string, unknown>[] = [];
   for (const feature of payload.features as unknown[]) {
     if (!isRecord(feature) || !isRecord(feature.properties)) continue;
     const properties = feature.properties;
-    if (properties.feature_type !== 'details') continue;
-    if (properties.place_id === id || (osm && osmObject(properties) === osm))
-      return placePhotoHints(properties);
+    if (properties.feature_type === 'details' && matches(properties))
+      matchesDetails.push(properties);
   }
+  if (matchesDetails.length === 1) return placePhotoHints(matchesDetails[0]);
+}
+
+function comparableAddress(value: string | undefined) {
+  return value
+    ?.normalize('NFKC')
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .trim();
+}
+
+function matchesCoordinatePhotoVenue(
+  properties: Record<string, unknown>,
+  venue: VenuePhotoIdentity,
+) {
+  const address = comparableAddress(venue.address?.split(',')[0]);
+  const street = nonempty(properties.street);
+  const number = nonempty(properties.housenumber);
+  const reported =
+    street && number
+      ? `${number} ${street}`
+      : nonempty(properties.address_line1);
+  return Boolean(
+    address &&
+    /^\d+[a-z]?\s/u.test(address) &&
+    comparableAddress(reported) === address &&
+    comparableAddress(nonempty(properties.name)) ===
+      comparableAddress(venue.name),
+  );
 }
 
 function originalName(
@@ -408,6 +450,22 @@ export function createGeoapifyDiscovery({
     id: string,
     signal: AbortSignal,
   ): Promise<PlacePhotoHints | undefined>;
+  lookupVenuePhotoHints(
+    venue: VenuePhotoIdentity,
+    signal: AbortSignal,
+    observe?: DiscoveryLookup,
+  ): Promise<
+    | { kind: 'details'; hints?: PlacePhotoHints }
+    | {
+        kind:
+          | 'missing-key'
+          | 'aborted'
+          | 'timed-out'
+          | 'unauthorized'
+          | 'unavailable'
+          | 'rate-limited';
+      }
+  >;
 } {
   const key = apiKey?.trim();
   const cache = new Map<string, DiscoveryCacheEntry>();
@@ -573,6 +631,21 @@ export function createGeoapifyDiscovery({
     `${path}?${params}`;
   const detailsParams = (id: string) =>
     new URLSearchParams({ id, lang: DISCOVERY_LANGUAGE });
+  // Derek's Details lookup in e04a69e uses the same cache as hours for live IDs.
+  function photoDetailsParams(venue: VenuePhotoIdentity) {
+    return venue.id.startsWith('geoapify:')
+      ? venue.id.length > 9
+        ? detailsParams(venue.id.slice(9))
+        : undefined
+      : isCoordinate(venue.lat, venue.lng) &&
+          /^\s*\d+[a-z]?\s/iu.test(venue.address ?? '')
+        ? new URLSearchParams({
+            lat: String(venue.lat),
+            lon: String(venue.lng),
+            lang: DISCOVERY_LANGUAGE,
+          })
+        : undefined;
+  }
 
   async function freshEntry(queryKey: string) {
     const stored = cache.get(queryKey);
@@ -695,6 +768,32 @@ export function createGeoapifyDiscovery({
           permit,
         ),
     }),
+    async lookupVenuePhotoHints(venue, signal, observe) {
+      if (!key) return { kind: 'missing-key' };
+      const params = photoDetailsParams(venue);
+      if (!params) return { kind: 'unavailable' };
+      const result = await lookup(
+        details,
+        DETAILS_PATH,
+        params,
+        parsePlaceHours,
+        signal,
+        TIMEOUT_MS,
+        observe,
+      );
+      if (result.kind !== 'details') return result;
+      const entry = await freshEntry(lookupKey(DETAILS_PATH, params));
+      if (signal.aborted) return { kind: 'aborted' };
+      const id = params.get('id');
+      return {
+        kind: 'details',
+        hints: id
+          ? readPlacePhotoHints(entry?.payload, id)
+          : readMatchingPhotoHints(entry?.payload, (properties) =>
+              matchesCoordinatePhotoVenue(properties, venue),
+            ),
+      };
+    },
     async readCachedVenuePhotoHints(id, signal) {
       if (signal.aborted) return;
       const memory = photoHints.get(id);

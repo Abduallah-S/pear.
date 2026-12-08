@@ -27,6 +27,7 @@ import {
   Bookmark,
   Check,
   LogOut,
+  MapPin,
   Plus,
   Trash2,
   WifiOff,
@@ -87,6 +88,7 @@ import { ActionMenu } from './components/shell/ActionMenu';
 import { AppHeader } from './components/shell/AppHeader';
 import { PearBrand } from './components/shell/PearBrand';
 import { ResumeTrip } from './components/onboarding/ResumeTrip';
+import { ConfirmationDialog } from './components/onboarding/ConfirmationDialog';
 import { TripSetupForm } from './components/onboarding/TripSetupForm';
 import {
   LeaveSharedTripDialog,
@@ -166,6 +168,16 @@ function planningMessage(action: 'generate' | 'edit') {
     : 'That change does not fit the schedule. Try another venue or a different stop order.';
 }
 
+type TripConfirmation =
+  | { kind: 'replace'; existing: LocalItinerary; candidate: LocalItinerary }
+  | {
+      kind: 'open';
+      existing: LocalItinerary;
+      saved: SavedAccountItinerary;
+      userId: string;
+    }
+  | { kind: 'delete'; saved: SavedAccountItinerary; userId: string };
+
 function App() {
   const [localTrip, setLocalTrip] = useState<LocalItinerary | null>(null);
   const [localSave, setLocalSave] = useState<{
@@ -179,6 +191,16 @@ function App() {
     'unopened',
   );
   const [savingGenerated, setSavingGenerated] = useState(false);
+  const generatedSaveLock = useRef(false);
+  const [confirmation, setConfirmation] = useState<TripConfirmation | null>(
+    null,
+  );
+  const [confirmationError, setConfirmationError] = useState<string | null>(
+    null,
+  );
+  const [confirmationBusy, setConfirmationBusy] = useState(false);
+  const confirmationLock = useRef(false);
+  const [replacementSignIn, setReplacementSignIn] = useState(false);
   useEffect(() => {
     if (explore === 'open')
       document.getElementById('explore-places')?.scrollIntoView();
@@ -532,6 +554,15 @@ function App() {
     }
   }
 
+  async function persistAccountCopy(
+    itinerary: LocalItinerary,
+    client: NonNullable<typeof supabase>,
+    userId: string,
+  ) {
+    await saveAccountItinerary(client, userId, itinerary);
+    setAccountSavedSnapshot({ userId, itinerary });
+  }
+
   async function saveCurrentTripToAccount() {
     const tripToSave = trip;
     const session = shared.session;
@@ -546,11 +577,7 @@ function App() {
     setSavingToAccount(true);
     setPlanningError(null);
     try {
-      await saveAccountItinerary(supabase, session.user.id, tripToSave);
-      setAccountSavedSnapshot({
-        userId: session.user.id,
-        itinerary: tripToSave,
-      });
+      await persistAccountCopy(tripToSave, supabase, session.user.id);
       setPlanningNotice('Itinerary saved to your account.');
     } catch (error) {
       console.error('Pear could not save the itinerary to Supabase.', error);
@@ -607,13 +634,6 @@ function App() {
     const client = supabase;
     const session = shared.session;
     if (!client || !session || offline || deletingAccountItineraryId) return;
-    if (
-      !window.confirm(
-        `Delete ${saved.itinerary.city} from your saved trips? This cannot be undone.`,
-      )
-    )
-      return;
-
     const userId = session.user.id;
     setDeletingAccountItineraryId(saved.itinerary.id);
     setAccountItinerariesError(null);
@@ -629,6 +649,7 @@ function App() {
           ? null
           : current,
       );
+      return true;
     } catch (error) {
       if (shared.session?.user.id !== userId) return;
       console.error(
@@ -645,16 +666,7 @@ function App() {
 
   async function openSavedAccountItinerary(saved: SavedAccountItinerary) {
     const nextTrip = saved.itinerary;
-    if (
-      openingAccountItineraryId ||
-      (localTrip &&
-        JSON.stringify(localTrip) !== JSON.stringify(nextTrip) &&
-        !window.confirm(
-          `Open ${nextTrip.city} and replace the current trip on this device? The saved copy in your account will remain.`,
-        ))
-    ) {
-      return;
-    }
+    if (openingAccountItineraryId) return;
 
     setOpeningAccountItineraryId(nextTrip.id);
     cancelLiveGeneration();
@@ -663,11 +675,11 @@ function App() {
       await saveTrip(nextTrip);
       persistedTrip.current = nextTrip;
       showGeneratedTrip(nextTrip);
-      if (hasEditLink) shared.leave();
       if (accountUserId) {
         setAccountSavedSnapshot({ userId: accountUserId, itinerary: nextTrip });
       }
       setAccountOpen(false);
+      return true;
     } catch (error) {
       console.error('Pear could not open the saved account itinerary.', error);
       setAccountItinerariesError(
@@ -797,25 +809,116 @@ function App() {
     window.scrollTo(0, 0);
   }
 
-  async function saveGeneratedTrip(
-    nextTrip: LocalItinerary,
-    startDate?: string,
-  ) {
-    if (
-      localTrip &&
-      !window.confirm(`Replace your saved itinerary for ${localTrip.city}?`)
-    )
-      return;
-    const candidate = startDate ? { ...nextTrip, startDate } : nextTrip;
+  async function persistGeneratedTrip(candidate: LocalItinerary) {
+    if (generatedSaveLock.current) return;
+    generatedSaveLock.current = true;
     setSavingGenerated(true);
     try {
       await saveTrip(candidate);
       persistedTrip.current = candidate;
       showGeneratedTrip(candidate);
+      setPlanningSelected(false);
+    } finally {
+      generatedSaveLock.current = false;
+      setSavingGenerated(false);
+    }
+  }
+
+  async function saveGeneratedTrip(
+    nextTrip: LocalItinerary,
+    startDate?: string,
+  ) {
+    const candidate = startDate ? { ...nextTrip, startDate } : nextTrip;
+    if (localTrip) {
+      setConfirmation({ kind: 'replace', existing: localTrip, candidate });
+      return;
+    }
+    try {
+      await persistGeneratedTrip(candidate);
     } catch {
       setPlanningError('Pear could not save the new itinerary. Try again.');
+    }
+  }
+
+  function closeConfirmation() {
+    setConfirmation(null);
+    setConfirmationError(null);
+    setReplacementSignIn(false);
+  }
+
+  async function confirmTripAction() {
+    if (!confirmation || confirmationLock.current) return;
+    confirmationLock.current = true;
+    setConfirmationBusy(true);
+    setConfirmationError(null);
+    try {
+      if (
+        confirmation.kind !== 'replace' &&
+        shared.session?.user.id !== confirmation.userId
+      ) {
+        setConfirmationError('Your account changed. Cancel and try again.');
+        return;
+      }
+      if (
+        confirmation.kind !== 'delete' &&
+        localTrip !== confirmation.existing
+      ) {
+        setConfirmationError(
+          'The current itinerary changed. Cancel and try again.',
+        );
+        return;
+      }
+      if (confirmation.kind === 'replace') {
+        await persistGeneratedTrip(confirmation.candidate);
+      } else if (confirmation.kind === 'open') {
+        if (!(await openSavedAccountItinerary(confirmation.saved)))
+          throw new Error(
+            'Could not open this saved trip on this device. Try again.',
+          );
+      } else if (!(await deleteSavedAccountItinerary(confirmation.saved))) {
+        throw new Error('Could not delete this saved trip. Try again.');
+      }
+      closeConfirmation();
+    } catch (error) {
+      setConfirmationError(
+        confirmation.kind === 'replace'
+          ? 'Pear could not save the new itinerary. Try again.'
+          : error instanceof Error
+            ? error.message
+            : 'Could not update your saved trip. Try again.',
+      );
     } finally {
-      setSavingGenerated(false);
+      confirmationLock.current = false;
+      setConfirmationBusy(false);
+    }
+  }
+
+  async function saveReplacementCopy() {
+    if (
+      confirmation?.kind !== 'replace' ||
+      !supabase ||
+      !shared.session ||
+      offline ||
+      confirmationLock.current ||
+      confirmation.existing !== localTrip
+    )
+      return;
+    confirmationLock.current = true;
+    setConfirmationBusy(true);
+    setConfirmationError(null);
+    try {
+      await persistAccountCopy(
+        confirmation.existing,
+        supabase,
+        shared.session.user.id,
+      );
+    } catch {
+      setConfirmationError(
+        'Could not save the existing trip to your account. Try again.',
+      );
+    } finally {
+      confirmationLock.current = false;
+      setConfirmationBusy(false);
     }
   }
 
@@ -829,6 +932,8 @@ function App() {
   const generate = async () => {
     if (
       !catalog ||
+      confirmation ||
+      generatedSaveLock.current ||
       liveRequest.current ||
       !plannedDuration ||
       !pacing ||
@@ -868,6 +973,8 @@ function App() {
     if (
       liveRequest.current ||
       liveDisabledReason ||
+      confirmation ||
+      generatedSaveLock.current ||
       !plannedDuration ||
       !discoveryAnchor ||
       !pacing ||
@@ -1040,12 +1147,15 @@ function App() {
 
   async function saveSelectedTrip(candidate: SelectedItinerary) {
     const nextTrip = { ...candidate, lastUpdated: new Date().toISOString() };
-    await saveTrip(nextTrip);
-    persistedTrip.current = nextTrip;
-    showGeneratedTrip(nextTrip);
-    setTripDates({ start: '', end: '' });
-    setSelectedStopId(null);
-    setPlanningSelected(false);
+    if (localTrip) {
+      setConfirmation({
+        kind: 'replace',
+        existing: localTrip,
+        candidate: nextTrip,
+      });
+      return;
+    }
+    await persistGeneratedTrip(nextTrip);
   }
 
   function optionsForStops(
@@ -1157,7 +1267,7 @@ function App() {
       day,
     );
     const error = applyDay(day, () =>
-      recalculateEditedDay(trip, day, nextStops, options),
+      recalculateEditedDay(trip, day, nextStops, options, 'prefer'),
     );
     if (error) setPlanningError(error);
     return !error;
@@ -1205,22 +1315,55 @@ function App() {
     );
   };
 
-  const moveStop = (index: number, direction: -1 | 1) => {
-    if (!activeSchedule) return;
-    if (activeSchedule.stops[index].isMealSlot) {
-      setPlanningError('Meal anchors stay within their required windows.');
-      return;
-    }
+  function proposedMove(index: number, direction: -1 | 1) {
+    if (!activeSchedule || !trip) return { error: planningMessage('edit') };
+    if (hasEditLink && offline)
+      return { error: 'Reconnect to the internet to edit this shared trip.' };
+    const { stops, dayNumber } = activeSchedule;
+    const exact = stops[index].isMealSlot;
     let nextIndex = index + direction;
-    while (activeSchedule.stops[nextIndex]?.isMealSlot) nextIndex += direction;
-    if (nextIndex < 0 || nextIndex >= activeSchedule.stops.length) return;
-    const nextStops = [...activeSchedule.stops];
-    [nextStops[index], nextStops[nextIndex]] = [
-      nextStops[nextIndex],
-      nextStops[index],
-    ];
-    updateStops(nextStops);
-  };
+    if (!exact) while (stops[nextIndex]?.isMealSlot) nextIndex += direction;
+    const next = stops[nextIndex];
+    if (!next)
+      return {
+        error:
+          direction < 0
+            ? 'There is no earlier stop to move past.'
+            : 'There is no later stop to move past.',
+      };
+    if (exact && next.isMealSlot)
+      return { error: 'Lunch must stay before dinner.' };
+    const nextStops = [...stops];
+    [nextStops[index], nextStops[nextIndex]] = [next, nextStops[index]];
+    const options = transportScheduleOptions(
+      optionsForStops(nextStops, dayNumber),
+      trip.transportation,
+      dayNumber,
+    );
+    try {
+      return {
+        schedule: recalculateEditedDay(
+          trip,
+          dayNumber,
+          nextStops,
+          options,
+          exact ? 'exact' : 'prefer',
+        ),
+      };
+    } catch (error) {
+      return {
+        error: error instanceof Error ? error.message : planningMessage('edit'),
+      };
+    }
+  }
+
+  function moveStop(index: number, direction: -1 | 1) {
+    const { schedule, error } = proposedMove(index, direction);
+    const failure = schedule
+      ? applyDay(schedule.dayNumber, () => schedule)
+      : error;
+    if (failure) setPlanningError(failure);
+  }
 
   const addVenue = (venue: Venue, dayNumber = activeSchedule?.dayNumber) => {
     if (!trip || dayNumber === undefined) return false;
@@ -1518,9 +1661,21 @@ function App() {
                               openingAccountItineraryId !== null ||
                               deletingAccountItineraryId !== null
                             }
-                            onClick={() =>
-                              void openSavedAccountItinerary(saved)
-                            }
+                            onClick={() => {
+                              if (!accountUserId) return;
+                              if (
+                                localTrip &&
+                                JSON.stringify(localTrip) !==
+                                  JSON.stringify(saved.itinerary)
+                              )
+                                setConfirmation({
+                                  kind: 'open',
+                                  existing: localTrip,
+                                  saved,
+                                  userId: accountUserId,
+                                });
+                              else void openSavedAccountItinerary(saved);
+                            }}
                           >
                             {openingAccountItineraryId === saved.itinerary.id
                               ? 'Opening…'
@@ -1540,9 +1695,14 @@ function App() {
                                 deletingAccountItineraryId !== null ||
                                 openingAccountItineraryId !== null
                               }
-                              onClick={() =>
-                                void deleteSavedAccountItinerary(saved)
-                              }
+                              onClick={() => {
+                                if (accountUserId)
+                                  setConfirmation({
+                                    kind: 'delete',
+                                    saved,
+                                    userId: accountUserId,
+                                  });
+                              }}
                             >
                               <Trash2 size={17} aria-hidden="true" /> Delete
                               saved trip
@@ -1737,6 +1897,9 @@ function App() {
             }}
             onSelectStop={(stop) => setSelectedStopId(stop.id)}
             onMoveStop={moveStop}
+            moveUnavailable={(index, direction) =>
+              proposedMove(index, direction).error
+            }
             onRemoveStop={removeStop}
             onChangeTransport={changeTransport}
             onSwapStop={(index) => {
@@ -1793,7 +1956,6 @@ function App() {
       {planningSelected && (
         <SelectedTripDraft
           selections={selectedPlaces}
-          replacing={localTrip?.city}
           build={buildSelectedTrip}
           save={saveSelectedTrip}
           close={() => setPlanningSelected(false)}
@@ -1884,6 +2046,92 @@ function App() {
         </p>
       )}
       {app}
+      {confirmation && (
+        <ConfirmationDialog
+          title={
+            confirmation.kind === 'replace'
+              ? 'Ready for a new adventure?'
+              : confirmation.kind === 'open'
+                ? 'Open saved trip?'
+                : 'Delete saved trip?'
+          }
+          description={
+            confirmation.kind === 'replace'
+              ? 'Creating a new trip will replace the current itinerary on this device.'
+              : confirmation.kind === 'open'
+                ? `Opening ${confirmation.saved.itinerary.city} will replace ${confirmation.existing.city} on this device. The account copy will stay saved.`
+                : `Delete ${confirmation.saved.itinerary.city} from your account? This cannot be undone.`
+          }
+          confirmLabel={
+            confirmation.kind === 'replace'
+              ? 'Create new trip'
+              : confirmation.kind === 'open'
+                ? 'Open saved trip'
+                : 'Delete saved trip'
+          }
+          busy={confirmationBusy}
+          confirmDisabled={replacementSignIn && !shared.session}
+          error={confirmationError}
+          onCancel={closeConfirmation}
+          onConfirm={() => void confirmTripAction()}
+        >
+          {confirmation.kind === 'replace' && (
+            <div className="mt-4 grid gap-3">
+              <div className="flex items-center gap-3 rounded-xl border border-[var(--pear-border)] bg-white p-3">
+                <MapPin
+                  size={22}
+                  className="shrink-0 text-[var(--pear-forest)]"
+                  aria-hidden="true"
+                />
+                <div>
+                  <p className="font-semibold">{confirmation.existing.city}</p>
+                  <p className="text-sm text-[var(--pear-muted)]">
+                    {confirmation.existing.durationDays}-day trip · Saved
+                    locally
+                  </p>
+                </div>
+              </div>
+              {supabase &&
+                shared.authReady &&
+                !offline &&
+                (shared.session ? (
+                  accountSavedSnapshot?.userId === shared.session.user.id &&
+                  accountSavedSnapshot.itinerary === confirmation.existing ? (
+                    <p role="status">Existing trip saved to your account.</p>
+                  ) : (
+                    <button
+                      type="button"
+                      className="ghost-button justify-center"
+                      disabled={confirmationBusy}
+                      onClick={() => void saveReplacementCopy()}
+                    >
+                      Save existing trip to account
+                    </button>
+                  )
+                ) : replacementSignIn ? (
+                  <div className="grid gap-2">
+                    <AuthModal client={supabase} session={null} />
+                    <button
+                      type="button"
+                      className="ghost-button justify-self-start"
+                      onClick={() => setReplacementSignIn(false)}
+                    >
+                      Back to replacement options
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    className="ghost-button justify-center"
+                    onClick={() => setReplacementSignIn(true)}
+                  >
+                    Sign in &amp; save existing trip
+                  </button>
+                ))}
+            </div>
+          )}
+        </ConfirmationDialog>
+      )}
     </>
   );
 }

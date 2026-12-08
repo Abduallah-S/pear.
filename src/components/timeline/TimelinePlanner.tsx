@@ -38,6 +38,7 @@ interface TimelinePlannerProps {
   onDayChange: (day: number) => void;
   onSelectStop: (stop: ScheduledStop) => void;
   onMoveStop: (index: number, direction: -1 | 1) => void;
+  moveUnavailable?: (index: number, direction: -1 | 1) => string | undefined;
   onRemoveStop: (index: number) => void;
   onSwapStop: (index: number) => void;
   onChangeTransport: (
@@ -81,6 +82,7 @@ export function TimelinePlanner({
   onDayChange,
   onSelectStop,
   onMoveStop,
+  moveUnavailable,
   onRemoveStop,
   onSwapStop,
   onChangeTransport,
@@ -241,14 +243,8 @@ export function TimelinePlanner({
                 number={index + 1}
                 mealLabel={stop.isMealSlot ? mealLabel(stop) : undefined}
                 selected={selectedId === stop.id}
-                canMoveUp={
-                  !stop.isMealSlot &&
-                  stops.slice(0, index).some((other) => !other.isMealSlot)
-                }
-                canMoveDown={
-                  !stop.isMealSlot &&
-                  stops.slice(index + 1).some((other) => !other.isMealSlot)
-                }
+                moveUpReason={moveUnavailable?.(index, -1)}
+                moveDownReason={moveUnavailable?.(index, 1)}
                 onFocus={() => setMapStopId(stop.id)}
                 onDetails={() => onSelectStop(stop)}
                 onSwap={() => onSwapStop(index)}

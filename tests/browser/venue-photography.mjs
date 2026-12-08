@@ -228,6 +228,11 @@ export async function exerciseVenuePhotography(
     await page.screenshot({
       path: join(review, 'd3a-photo-credits-mobile.png'),
     });
+    await page.setViewportSize({ width: 1440, height: 980 });
+    await page.screenshot({
+      path: join(review, 'd4-photo-credits-desktop.png'),
+    });
+    await page.setViewportSize({ width: 390, height: 900 });
     await page.keyboard.press('Escape');
     await popover.waitFor({ state: 'hidden' });
     await credits.blur();

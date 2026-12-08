@@ -299,6 +299,7 @@ export function recalculateEditedDay(
   dayNumber: number,
   nextStops: ScheduledStop[],
   options: ScheduleOptions = {},
+  order?: 'exact' | 'prefer',
 ): DaySchedule {
   const day = trip.days.find((candidate) => candidate.dayNumber === dayNumber);
   if (
@@ -335,6 +336,8 @@ export function recalculateEditedDay(
     throw new SchedulingError(
       'Lunch and dinner are protected. Remove an activity instead.',
     );
+  if (meals.some((meal, index) => nextMeals[index]?.id !== meal.id))
+    throw new SchedulingError('Lunch must stay before dinner.');
   const duplicateScope = venueDuplicateScope(trip, options);
   const stopsToCheck =
     duplicateScope === 'day'
@@ -352,6 +355,13 @@ export function recalculateEditedDay(
     throw new SchedulingError(
       `A venue cannot appear twice in one ${duplicateScope}.`,
     );
+  if (order && options.validationMode === 'manual') {
+    try {
+      return withDayMetrics(day, scheduleOrderedStops(nextStops, options));
+    } catch (error) {
+      if (order === 'exact' || !(error instanceof SchedulingError)) throw error;
+    }
+  }
   return recalculateDaySchedule(
     { ...day, stops: nextStops },
     undefined,

@@ -15,6 +15,7 @@ import {
   type VenueWithReportedHours,
 } from '../../src/lib/discovery/reportedHours';
 import type { DiscoveryCacheEntry } from '../../src/lib/storage/dexieStorage';
+import { replayOrderQuality } from '../engine/orderQuality';
 import type { Category, Venue } from '../../src/types/trip';
 
 const { readCache, hoursChecks } = vi.hoisted(() => ({
@@ -372,6 +373,16 @@ it('replays the exported seven-day Packed Paris attempt without network', async 
       const hoursByDay = Object.fromEntries(
         Array.from({ length: 7 }, (_, index) => [index + 1, hours]),
       );
+      if (
+        mode === 'historical-payloads' &&
+        process.env.PEAR_D4_ORDER_REPLAY === '1'
+      ) {
+        const report = await replayOrderQuality(eligible, interests, {
+          hoursByDay,
+          preferInterestVariety: true,
+        });
+        console.info('D4 order replay', JSON.stringify(report));
+      }
       const directScheduler = ([false, 'only'] as const).map(
         (allowRevisits) => {
           try {

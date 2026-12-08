@@ -186,7 +186,7 @@ const mockUser = {
 };
 const mockShareId = '10000000-0000-4000-8000-000000000002';
 
-function mockAccountRoutes() {
+function mockAccountRoutes(failFirstSave) {
   let saved;
   let shared;
   const encoded = (value) =>
@@ -208,10 +208,26 @@ function mockAccountRoutes() {
     const method = route.request().method();
     const json = (body) => route.fulfill({ json: body, headers });
     if (method === 'OPTIONS') return route.fulfill({ status: 204, headers });
-    if (url.pathname === '/auth/v1/token') return json(authResponse);
+    if (url.pathname === '/auth/v1/token') {
+      if (route.request().postDataJSON()?.password === 'mock-rejected-password')
+        return route.fulfill({
+          status: 400,
+          headers,
+          json: { msg: 'Invalid login credentials' },
+        });
+      return json(authResponse);
+    }
     if (url.pathname === '/auth/v1/user') return json(mockUser);
     if (url.pathname.endsWith('/pear_saved_itineraries')) {
       if (method === 'POST') {
+        if (failFirstSave) {
+          failFirstSave = false;
+          return route.fulfill({
+            status: 400,
+            headers,
+            json: { message: 'Mock write failed' },
+          });
+        }
         saved = route.request().postDataJSON();
         return route.fulfill({ status: 201, headers });
       }
@@ -249,6 +265,7 @@ async function newSession(
     pendingPhoto,
     routingResponse,
     exhaustedRouting = false,
+    failFirstSave = false,
   } = {},
 ) {
   const context = await browser.newContext({
@@ -260,7 +277,7 @@ async function newSession(
   const requests = [];
   const routingRequests = [];
   const tileRequests = [];
-  const accountRoute = mockAccountRoutes();
+  const accountRoute = mockAccountRoutes(failFirstSave);
   await context.routeWebSocket('wss://pear-test.supabase.co/**', (socket) => {
     socket.onMessage((message) => {
       const event = JSON.parse(message);
@@ -994,12 +1011,6 @@ try {
             .isEnabled(),
           false,
         );
-        assert.equal(
-          await mealCard
-            .getByRole('button', { name: 'Move stop up' })
-            .isEnabled(),
-          false,
-        );
         await mealCard
           .getByRole('button', { name: 'Swap venue with alternative' })
           .click();
@@ -1312,22 +1323,39 @@ try {
           .click();
         await page.getByRole('button', { name: 'Food', exact: true }).click();
         await page.getByText('Other ways to plan', { exact: true }).click();
-        const rejectedReplacement = page
-          .waitForEvent('dialog')
-          .then(async (dialog) => {
-            assert.match(
-              dialog.message(),
-              /Replace your saved itinerary for Paris/,
-            );
-            await dialog.dismiss();
-          });
-        await page
-          .getByRole('button', {
-            name: 'Generate NYC from the offline catalog',
-          })
-          .click();
-        await rejectedReplacement;
+        const generate = page.getByRole('button', {
+          name: 'Generate NYC from the offline catalog',
+        });
+        await generate.click();
+        const newTripConfirmation = page.getByRole('dialog', {
+          name: 'Ready for a new adventure?',
+        });
+        await newTripConfirmation
+          .getByText('Paris, France', { exact: true })
+          .waitFor();
+        assert.equal(
+          await newTripConfirmation
+            .getByRole('button', { name: 'Cancel', exact: true })
+            .evaluate((button) => document.activeElement === button),
+          true,
+        );
+        await shot(page, 'd4-replacement-desktop', false);
+        await page.keyboard.press('Escape');
+        await newTripConfirmation.waitFor({ state: 'hidden' });
         assert.deepEqual(await readTrip(page), saved);
+        await generate.click();
+        await newTripConfirmation
+          .getByRole('button', { name: 'Create new trip', exact: true })
+          .click();
+        await page
+          .getByRole('heading', { name: 'New York City', exact: true })
+          .waitFor();
+        await page
+          .getByRole('button', { name: 'My trips', exact: true })
+          .click();
+        await page
+          .getByRole('heading', { name: 'Paris, France', exact: true })
+          .waitFor();
       }
 
       if (seed) {
@@ -1368,6 +1396,218 @@ try {
       mapCamera,
       openMap,
     });
+  if (onlineBase && parisTrip) {
+    for (const width of [desktop, mobile]) {
+      const label = width === desktop ? 'desktop' : 'mobile';
+      const { context, page, errors, routingRequests } = await newSession(
+        onlineBase,
+        width,
+        { seed: parisTrip, failFirstSave: width === mobile },
+      );
+      try {
+        await page.getByRole('button', { name: 'Resume trip' }).click();
+        if (width === desktop) await openMap(page, width);
+        const starting = await readTrip(page);
+        let move;
+        let unavailable = false;
+        for (const day of starting.days) {
+          await dayTab(page, day.dayNumber).click();
+          for (const [index, stop] of day.stops.entries()) {
+            if (!stop.isMealSlot) continue;
+            const card = page.locator('.stop-card').nth(index);
+            const menu = card.getByLabel(`Actions for ${stop.venue.name}`);
+            await menu.click();
+            for (const [name, direction] of [
+              ['Move stop up', -1],
+              ['Move stop down', 1],
+            ]) {
+              const action = card.getByRole('button', { name, exact: true });
+              if (await action.isEnabled())
+                move ??= { day, index, stop, direction, name };
+              else if (!unavailable) {
+                assert.ok(await action.getAttribute('aria-describedby'));
+                await shot(page, `d4-meal-unavailable-${label}`, false);
+                unavailable = true;
+              }
+            }
+            await page.keyboard.press('Escape');
+          }
+        }
+        assert.ok(
+          unavailable,
+          'The fixture needs an unavailable meal movement.',
+        );
+        assert.ok(move, 'The fixture needs a feasible meal movement.');
+        await dayTab(page, move.day.dayNumber).click();
+        const card = page.locator('.stop-card').nth(move.index);
+        await card.getByLabel(`Actions for ${move.stop.venue.name}`).click();
+        await shot(page, `d4-meal-available-${label}`, false);
+        const beforeRoutes = [...routingRequests];
+        await card
+          .getByRole('button', { name: move.name, exact: true })
+          .click();
+        const target = move.index + move.direction;
+        const expected = move.day.stops.map(({ id }) => id);
+        [expected[target], expected[move.index]] = [
+          expected[move.index],
+          expected[target],
+        ];
+        await page.waitForFunction(
+          ({ dayNumber, expectedOrder }) =>
+            JSON.stringify(
+              JSON.parse(localStorage.getItem('active_trip'))
+                .days.find((day) => day.dayNumber === dayNumber)
+                .stops.map(({ id }) => id),
+            ) === JSON.stringify(expectedOrder),
+          { dayNumber: move.day.dayNumber, expectedOrder: expected },
+        );
+        if (width === mobile) await openMap(page, width);
+        const after = await readTrip(page);
+        await assertRouteRequests(
+          page,
+          routingRequests,
+          beforeRoutes,
+          routeRequestsForDay(after, move.day.dayNumber),
+          `Meal move ${label}`,
+        );
+        await shot(page, `d4-meal-route-${label}`, false);
+        await page.reload();
+        await page.getByRole('button', { name: 'Resume trip' }).click();
+        await dayTab(page, move.day.dayNumber).click();
+        assert.deepEqual(
+          (await readTrip(page)).days
+            .find(({ dayNumber }) => dayNumber === move.day.dayNumber)
+            .stops.map(({ id }) => id),
+          expected,
+        );
+        if (width === mobile) {
+          await page.getByRole('button', { name: 'Plan', exact: true }).click();
+          await page
+            .getByRole('button', { name: '1 day', exact: true })
+            .click();
+          await page
+            .getByRole('button', { name: 'Relaxed', exact: true })
+            .click();
+          await page.getByRole('button', { name: 'Food', exact: true }).click();
+          await page.getByText('Other ways to plan', { exact: true }).click();
+          await page
+            .getByRole('button', {
+              name: 'Generate NYC from the offline catalog',
+            })
+            .click();
+          const replacement = page.getByRole('dialog', {
+            name: 'Ready for a new adventure?',
+          });
+          await replacement
+            .getByRole('button', { name: 'Sign in & save existing trip' })
+            .click();
+          await replacement
+            .getByRole('button', { name: 'Back to replacement options' })
+            .click();
+          assert.deepEqual(await readTrip(page), after);
+          await shot(page, 'd4-replacement-mobile', false);
+          await replacement
+            .getByRole('button', { name: 'Cancel', exact: true })
+            .click();
+          assert.deepEqual(await readTrip(page), after);
+          await page
+            .getByRole('button', {
+              name: 'Generate NYC from the offline catalog',
+            })
+            .click();
+          await replacement
+            .getByRole('button', { name: 'Sign in & save existing trip' })
+            .click();
+          await replacement
+            .getByRole('textbox', { name: 'Email' })
+            .fill(mockUser.email);
+          await replacement
+            .getByLabel('Password')
+            .fill('mock-rejected-password');
+          await replacement
+            .getByRole('button', { name: 'Sign in', exact: true })
+            .click();
+          await replacement.getByRole('alert').waitFor();
+          assert.deepEqual(await readTrip(page), after);
+          await replacement
+            .getByLabel('Password')
+            .fill('mock-browser-password');
+          await replacement
+            .getByRole('button', { name: 'Sign in', exact: true })
+            .click();
+          const saveExisting = replacement.getByRole('button', {
+            name: 'Save existing trip to account',
+          });
+          await saveExisting.click();
+          await replacement
+            .getByText(
+              'Could not save the existing trip to your account. Try again.',
+            )
+            .waitFor();
+          assert.deepEqual(await readTrip(page), after);
+          await saveExisting.click();
+          await replacement
+            .getByText('Existing trip saved to your account.')
+            .waitFor();
+          assert.deepEqual(await readTrip(page), after);
+          await page.evaluate(() => {
+            const originalSet = Storage.prototype.setItem;
+            const originalPut = IDBObjectStore.prototype.put;
+            let attempts = 0;
+            Storage.prototype.setItem = function (key, value) {
+              if (key === 'active_trip') {
+                attempts++;
+                throw new Error('Mock localStorage write failure');
+              }
+              return originalSet.call(this, key, value);
+            };
+            IDBObjectStore.prototype.put = function (...args) {
+              if (this.name === 'trips')
+                throw new Error('Mock IndexedDB write failure');
+              return originalPut.apply(this, args);
+            };
+            globalThis.restoreD4Storage = () => {
+              Storage.prototype.setItem = originalSet;
+              IDBObjectStore.prototype.put = originalPut;
+              return attempts;
+            };
+          });
+          const confirm = replacement.getByRole('button', {
+            name: 'Create new trip',
+            exact: true,
+          });
+          await confirm.evaluate((button) => {
+            button.click();
+            button.click();
+          });
+          await replacement
+            .getByText('Pear could not save the new itinerary. Try again.')
+            .waitFor();
+          assert.deepEqual(await readTrip(page), after);
+          assert.equal(
+            await page.evaluate(() => globalThis.restoreD4Storage()),
+            1,
+          );
+          await confirm.click();
+          await page
+            .getByRole('heading', { name: 'New York City', exact: true })
+            .waitFor();
+          await page
+            .getByRole('button', { name: 'My trips', exact: true })
+            .click();
+          await page
+            .getByRole('heading', { name: 'Paris, France', exact: true })
+            .waitFor();
+          console.log(
+            'PASS replacement auth, account save, local write, retry, and independent account copy',
+          );
+        }
+        assert.deepEqual(errors, []);
+      } finally {
+        await context.close();
+      }
+    }
+  }
 } finally {
   await browser.close();
   await Promise.all(

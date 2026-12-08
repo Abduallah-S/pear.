@@ -172,14 +172,29 @@ export function insertSelectedVenue(
       `${stop.venue.name} is already in this ${duplicateScope}.`,
     );
   let reason = '';
-  for (let index = schedule.stops.length; index >= 0; index--) {
+  let lastActivity = schedule.stops.length;
+  while (schedule.stops[lastActivity - 1]?.isMealSlot) lastActivity--;
+  const indices = Array.from(
+    { length: schedule.stops.length + 1 },
+    (_, offset) => schedule.stops.length - offset,
+  );
+  const attempts: Array<{ index: number; order?: 'exact' }> = [];
+  if (options.validationMode === 'manual') {
+    // Prefer to place a new activity before the closing meal when possible.
+    const preferred = indices.filter((index) => index <= lastActivity);
+    const later = indices.filter((index) => index > lastActivity);
+    for (const index of [...preferred, ...later])
+      attempts.push({ index, order: 'exact' });
+  }
+  for (const index of indices) attempts.push({ index });
+  for (const { index, order } of attempts) {
     const nextStops = [
       ...schedule.stops.slice(0, index),
       stop,
       ...schedule.stops.slice(index),
     ];
     try {
-      return recalculateEditedDay(trip, day, nextStops, options);
+      return recalculateEditedDay(trip, day, nextStops, options, order);
     } catch (error) {
       if (!(error instanceof SchedulingError)) throw error;
       reason ||= error.message;

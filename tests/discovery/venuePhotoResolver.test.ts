@@ -656,4 +656,111 @@ describe('venue photography', () => {
     });
     expect(fetcher).toHaveBeenCalledTimes(2);
   });
+
+  it.each([true, false])(
+    'requires corroboration for a coordinate Details result (matching address: %s)',
+    async (match) => {
+      const fetcher = vi.fn<typeof fetch>(async () =>
+        Response.json({
+          type: 'FeatureCollection',
+          features: [
+            {
+              properties: {
+                feature_type: 'details',
+                name: venue.name,
+                housenumber: match ? '15' : '16',
+                street: 'rue du Canal',
+                wiki_and_media: { wikidata: 'Q12345' },
+              },
+            },
+          ],
+        }),
+      );
+      const discovery = createGeoapifyDiscovery({ apiKey: 'fixture', fetcher });
+      const curated = { ...venue, id: 'curated-restaurant' };
+      const result = await discovery.lookupVenuePhotoHints(curated, signal());
+      expect(result).toEqual({
+        kind: 'details',
+        hints: match
+          ? {
+              references: {
+                wikidata: 'Q12345',
+                wikipedia: undefined,
+                file: undefined,
+              },
+              osm: undefined,
+              countryCode: undefined,
+            }
+          : undefined,
+      });
+      const query = new URL(String(fetcher.mock.calls[0][0])).searchParams;
+      expect(query.get('lat')).toBe(String(venue.lat));
+      expect(query.get('lon')).toBe(String(venue.lng));
+      expect(query.has('id')).toBe(false);
+      await discovery.lookupVenuePhotoHints(curated, signal());
+      expect(fetcher).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it.each([
+    ['Q12345', 'Q12345', 'photo'],
+    ['Q999', 'Q12345', 'no-file'],
+    ['Q12345', 'Q999', 'depiction'],
+  ])(
+    'uses a tagged article only with the matching entity and file depiction (%s, %s)',
+    async (articleEntity, depicted, outcome) => {
+      const responses = [
+        entity({ image: '' }),
+        {
+          query: {
+            pages: [
+              {
+                title: venue.name,
+                pageimage: file,
+                pageprops: { wikibase_item: articleEntity },
+              },
+            ],
+          },
+        },
+        fileInfo(),
+        depicts(depicted),
+      ];
+      const fetcher = vi.fn<typeof fetch>(async () =>
+        Response.json(responses.shift()),
+      );
+      const lookupDetails =
+        vi.fn<
+          ReturnType<typeof createGeoapifyDiscovery>['lookupVenuePhotoHints']
+        >();
+      lookupDetails.mockResolvedValue({
+        kind: 'details',
+        hints: {
+          references: { wikidata: 'Q12345', wikipedia: `en:${venue.name}` },
+        },
+      });
+      const { resolve } = createVenuePhotoResolver({
+        fetcher,
+        readHints: async () => undefined,
+        readCache: async () => undefined,
+        writeCache: async () => {},
+        spacingMs: 0,
+        enrichment: { lookupDetails },
+      });
+      const result = await resolve(
+        { ...venue, id: 'curated-restaurant' },
+        signal(),
+      );
+      if (outcome === 'photo')
+        expect(result).toMatchObject({
+          kind: 'photo',
+          photo: { sourceUrl: source, license: 'CC BY 4.0' },
+        });
+      else expect(result).toEqual({ kind: 'missing', reason: outcome });
+      expect(lookupDetails).toHaveBeenCalledTimes(1);
+      const article = new URL(String(fetcher.mock.calls[1][0]));
+      expect(article.hostname).toBe('en.wikipedia.org');
+      expect(article.searchParams.get('titles')).toBe(venue.name);
+      expect(article.searchParams.has('generator')).toBe(false);
+    },
+  );
 });

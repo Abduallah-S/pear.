@@ -156,6 +156,7 @@ export function verifyPhotoVenue(
   payload: unknown,
   venue: VenuePhotoIdentity,
   references: VenuePhotoReferences,
+  onGeographyMismatch?: () => void,
 ) {
   const entity = oneEntity(payload);
   const id = entityId(entity?.id);
@@ -193,10 +194,13 @@ export function verifyPhotoVenue(
         type === 'Q783794' ||
         type === 'Q507619',
     ) ||
-    !types.some((type) => type && venueTypes[venue.category].includes(type)) ||
-    !hasNearbyCoordinates(claims, venue)
+    !types.some((type) => type && venueTypes[venue.category].includes(type))
   )
     return;
+  if (!hasNearbyCoordinates(claims, venue)) {
+    onGeographyMismatch?.();
+    return;
+  }
 
   const reportedNumber = venue.address?.match(/^\s*(\d+)\s/u)?.[1];
   if (
