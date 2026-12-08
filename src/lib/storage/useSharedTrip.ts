@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { RealtimeChannel, Session } from '@supabase/supabase-js';
-import type { TripState } from '../../types/trip';
+import type { LocalItinerary } from '../discovery/selectedItinerary';
 import {
   fetchSharedTrip,
   isShareId,
@@ -180,7 +180,7 @@ export function useSharedTrip(offline: boolean) {
 
   async function writeTrip(
     snapshot: SharedTripSnapshot,
-    trip: TripState,
+    trip: LocalItinerary,
     scope: string,
   ) {
     if (!supabase) return;
@@ -217,7 +217,7 @@ export function useSharedTrip(offline: boolean) {
     }
   }
 
-  function commit(trip: TripState) {
+  function commit(trip: LocalItinerary) {
     if (
       !supabase ||
       !scope ||

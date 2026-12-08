@@ -1,9 +1,9 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import type { TripState } from '../../types/trip';
+import type { LocalItinerary } from '../discovery/selectedItinerary';
 
 export interface SharedTripSnapshot {
   id: string;
-  trip: TripState;
+  trip: LocalItinerary;
   revision: number;
 }
 
@@ -30,7 +30,7 @@ async function readSnapshot(
 
 export async function createSharedTrip(
   client: SupabaseClient,
-  trip: TripState,
+  trip: LocalItinerary,
 ) {
   const snapshot = await readSnapshot(
     client.rpc('pear_create_shared_trip', { p_trip: trip }),
@@ -56,7 +56,7 @@ export function fetchSharedTrip(client: SupabaseClient, id: string) {
 export function saveSharedTrip(
   client: SupabaseClient,
   snapshot: SharedTripSnapshot,
-  trip: TripState,
+  trip: LocalItinerary,
 ) {
   return readSnapshot(
     client.rpc('pear_update_shared_trip', {

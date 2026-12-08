@@ -1,14 +1,14 @@
 import { ArrowDown, ArrowUp, MapPin, RefreshCw, X } from 'lucide-react';
 import type { ReactNode, RefObject } from 'react';
-import type { DaySchedule, ScheduledStop, Venue } from '../../types/trip';
+import type { DaySchedule, ScheduledStop } from '../../types/trip';
 import {
   transportChoiceFor,
   transportLegKey,
   type TransportChoice,
 } from '../../engine/recalculate';
 import { TransitDivider } from './TransitDivider';
-import { VenueCatalog } from '../venues/VenueCatalog';
-import type { VenueCatalogHandle } from '../venues/VenueCatalog';
+import { AddStopSlideout } from '../venues/AddStopSlideout';
+import type { AddStopSlideoutHandle } from '../venues/AddStopSlideout';
 import type { ManualVenueAvailability } from '../../lib/venueFilters';
 import { hasReportedHours, isLiveVenue } from '../../lib/discovery/liveVenue';
 import { tripDateAt } from '../../lib/storage/tripDates';
@@ -31,11 +31,8 @@ interface TimelinePlannerProps {
     to: ScheduledStop,
     choice: TransportChoice,
   ) => string | undefined;
-  venues: Venue[];
-  visitedIds: string[];
-  nearbyDiscovery?: ReactNode;
-  onAddVenue: (venue: Venue) => boolean;
-  venueCatalogRef: RefObject<VenueCatalogHandle | null>;
+  nearbyDiscovery: ReactNode;
+  addStopSlideoutRef: RefObject<AddStopSlideoutHandle | null>;
   availabilityByVenue?: Record<string, ManualVenueAvailability>;
 }
 
@@ -56,11 +53,8 @@ export function TimelinePlanner({
   onRemoveStop,
   onSwapStop,
   onChangeTransport,
-  venues,
-  visitedIds,
-  onAddVenue,
   nearbyDiscovery,
-  venueCatalogRef,
+  addStopSlideoutRef,
   availabilityByVenue,
 }: TimelinePlannerProps) {
   const visits = new Map<string, { name: string; days: number[] }>();
@@ -129,15 +123,12 @@ export function TimelinePlanner({
             </details>
           )}
         </div>
-        <VenueCatalog
-          nearbyDiscovery={nearbyDiscovery}
-          venues={venues}
-          visitedIds={visitedIds}
+        <AddStopSlideout
           dayNumber={activeSchedule?.dayNumber ?? activeDay}
-          onAdd={onAddVenue}
-          ref={venueCatalogRef}
-          availabilityByVenue={availabilityByVenue}
-        />
+          ref={addStopSlideoutRef}
+        >
+          {nearbyDiscovery}
+        </AddStopSlideout>
       </section>
       <div className="day-tabs">
         {trip.days.map((day) => {
@@ -280,7 +271,7 @@ export function TimelinePlanner({
             <p>Add a stop or start a new trip.</p>
             <button
               className="primary-button compact"
-              onClick={() => venueCatalogRef.current?.open()}
+              onClick={() => addStopSlideoutRef.current?.open()}
             >
               Add a stop
             </button>

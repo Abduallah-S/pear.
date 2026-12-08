@@ -1,5 +1,5 @@
 import type { Session, SupabaseClient } from '@supabase/supabase-js';
-import { Copy, Link, X } from 'lucide-react';
+import { Copy, X } from 'lucide-react';
 import { useId, useLayoutEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { AuthModal } from '../../lib/storage/AuthModal';
@@ -71,10 +71,9 @@ export function ShareTripButton({ onClick }: { onClick: () => void }) {
   return (
     <button
       type="button"
-      className="inline-flex min-h-11 items-center gap-2 rounded-[10px] bg-[#e7f2e7] px-3 text-sm font-bold text-[#315d3b]"
+      className="ghost-button"
       onClick={onClick}
     >
-      <Link size={16} aria-hidden="true" />
       Share trip
     </button>
   );

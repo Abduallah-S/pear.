@@ -6,9 +6,24 @@ import {
   saveSharedTrip,
 } from '../../src/lib/storage/sharedTrip';
 import type { TripWithTransportation } from '../../src/engine/recalculate';
+import type { LocalItinerary } from '../../src/lib/discovery/selectedItinerary';
 
 const sharedId = '0e951b87-c943-4627-8d05-49af0955ffc8';
 const timestamp = '2026-12-05T12:00:00Z';
+
+async function authenticatedClient(fetchFixture: typeof fetch) {
+  const client = createClient('https://pear.example.test', 'fixture-key', {
+    auth: { persistSession: false, autoRefreshToken: false },
+    global: { fetch: fetchFixture },
+  });
+  const { data, error } = await client.auth.signInWithPassword({
+    email: 'pear@example.test',
+    password: 'fixture-password',
+  });
+  expect(error).toBeNull();
+  expect(data.session?.user.email).toBe('pear@example.test');
+  return client;
+}
 
 describe('NYC sharing client compatibility', () => {
   it.each([1, 7] as const)(
@@ -66,16 +81,7 @@ describe('NYC sharing client compatibility', () => {
             throw new Error(`Unexpected fixture request: ${path}`);
         }
       };
-      const client = createClient('https://pear.example.test', 'fixture-key', {
-        auth: { persistSession: false, autoRefreshToken: false },
-        global: { fetch: fetchFixture },
-      });
-      const { data, error } = await client.auth.signInWithPassword({
-        email: 'pear@example.test',
-        password: 'fixture-password',
-      });
-      expect(error).toBeNull();
-      expect(data.session?.user.email).toBe('pear@example.test');
+      const client = await authenticatedClient(fetchFixture);
       expect(await createSharedTrip(client, trip)).toEqual(snapshot);
       const joined = await joinSharedTrip(client, sharedId);
       expect(joined).toEqual(snapshot);
@@ -86,4 +92,77 @@ describe('NYC sharing client compatibility', () => {
       });
     },
   );
+
+  it('round-trips a destination itinerary through the sharing RPCs', async () => {
+    const trip: LocalItinerary = {
+      id: 'paris-trip',
+      city: 'Paris, France',
+      destination: {
+        id: 'geo:loc:paris',
+        label: 'Paris, France',
+        lat: 48.8566,
+        lng: 2.3522,
+        city: 'Paris',
+        region: 'Île-de-France',
+        country: 'France',
+        countryCode: 'fr',
+        timeZone: 'Europe/Paris',
+      },
+      durationDays: 2,
+      pacing: 'Moderate',
+      selectedCategories: ['Art'],
+      days: [1, 2].map((dayNumber) => ({
+        dayNumber,
+        stops: [],
+        totalWalkingMiles: 0,
+        totalDwellHours: 0,
+      })),
+      createdAt: timestamp,
+      lastUpdated: timestamp,
+      planningMode: 'automatic',
+    };
+    const snapshot = { id: sharedId, trip, revision: 1 };
+    const fetchFixture: typeof fetch = async (input, init) => {
+      const request = new Request(input, init);
+      const path = new URL(request.url).pathname;
+      const body: unknown = await request.json();
+      if (path === '/auth/v1/token') {
+        return Response.json({
+          access_token: 'fixture-token',
+          refresh_token: 'fixture-refresh',
+          token_type: 'bearer',
+          expires_in: 3600,
+          user: { id: 'fixture-user', email: 'pear@example.test' },
+        });
+      }
+      expect(request.headers.get('authorization')).toBe('Bearer fixture-token');
+      switch (path) {
+        case '/rest/v1/rpc/pear_create_shared_trip':
+          expect(body).toEqual({ p_trip: trip });
+          return Response.json(snapshot);
+        case '/rest/v1/rpc/pear_join_shared_trip':
+          expect(body).toEqual({ p_id: sharedId });
+          return Response.json(snapshot);
+        case '/rest/v1/rpc/pear_update_shared_trip':
+          expect(body).toEqual({
+            p_id: sharedId,
+            p_trip: trip,
+            p_expected_revision: 1,
+          });
+          return Response.json({ ...snapshot, revision: 2 });
+        default:
+          throw new Error(`Unexpected fixture request: ${path}`);
+      }
+    };
+    const client = await authenticatedClient(fetchFixture);
+
+    expect(await createSharedTrip(client, trip)).toEqual(snapshot);
+    const joined = await joinSharedTrip(client, sharedId);
+    expect(joined).toEqual(snapshot);
+    if (!joined) throw new Error('Missing fixture snapshot');
+    expect(await saveSharedTrip(client, joined, trip)).toEqual({
+      ...snapshot,
+      revision: 2,
+    });
+  });
 });

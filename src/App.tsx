@@ -86,7 +86,7 @@ import {
   type SelectedItinerary,
 } from './lib/discovery/selectedItinerary';
 import { SelectedTripDraft } from './components/onboarding/SelectedTripDraft';
-import type { VenueCatalogHandle } from './components/venues/VenueCatalog';
+import type { AddStopSlideoutHandle } from './components/venues/AddStopSlideout';
 import './styles/layout.css';
 import './styles/shared.css';
 import './styles/responsive.css';
@@ -168,9 +168,9 @@ function App() {
     : localTrip;
   const accountTripIsSaved = Boolean(
     trip &&
-      shared.session &&
-      accountSavedSnapshot?.userId === shared.session.user.id &&
-      accountSavedSnapshot.itinerary === trip,
+    shared.session &&
+    accountSavedSnapshot?.userId === shared.session.user.id &&
+    accountSavedSnapshot.itinerary === trip,
   );
   const worldwideAutomatic =
     trip && 'destination' in trip && trip.planningMode === 'automatic'
@@ -203,7 +203,7 @@ function App() {
     policy: ACTIVE_PLANNING_POLICY,
     manualAvailability,
   };
-  const venueCatalogRef = useRef<VenueCatalogHandle>(null);
+  const addStopSlideoutRef = useRef<AddStopSlideoutHandle>(null);
 
   useEffect(() => {
     if (selectedPlaces.length === 0 && !selectedPlacesChanged.current) return;
@@ -402,7 +402,6 @@ function App() {
       !supabase ||
       !shared.session ||
       !localTrip ||
-      'destination' in localTrip ||
       offline ||
       creatingShare ||
       hasEditLink
@@ -777,15 +776,7 @@ function App() {
       .map(({ venue }) => [
         venue.id,
         reportedAvailability(venue, trip?.startDate, dayNumber) ??
-          (worldwideAutomatic
-            ? {
-                status: 'closed',
-                label: 'Reported hours needed',
-                message:
-                  'Confirm provider-reported hours before adding this place.',
-                intervals: [],
-              }
-            : getManualVenueAvailability(venue)),
+          getManualVenueAvailability(venue),
       ]);
     return {
       ...manualOptions,
@@ -815,10 +806,7 @@ function App() {
         );
       if (known)
         return select({ ...known.venue, category: venue.category }, dayNumber);
-      if (offline) {
-        setPlanningError('Reconnect to check reported hours for this place.');
-        return false;
-      }
+      if (offline) return select(venue, dayNumber);
       liveEditRequest.current?.abort();
       const controller = new AbortController();
       liveEditRequest.current = controller;
@@ -835,15 +823,7 @@ function App() {
               hours.hoursExpireAt,
             )
           : undefined;
-      if (!verified) {
-        setPlanningError(
-          hours.kind === 'rate-limited'
-            ? 'Geoapify’s request limit was reached. Try again later.'
-            : 'Usable reported hours could not be verified. Try again or choose another venue.',
-        );
-        return false;
-      }
-      return select(verified, dayNumber);
+      return select(verified ?? venue, dayNumber);
     },
     [trip, worldwideAutomatic, offline],
   );
@@ -1179,9 +1159,7 @@ function App() {
             >
               Saved locally
             </span>
-          ) : (
-            null
-          )}
+          ) : null}
           <div className="flex flex-wrap items-center justify-end gap-2">
             <button
               type="button"
@@ -1204,19 +1182,6 @@ function App() {
                     ? 'Save'
                     : 'Sign in to save'}
             </button>
-            {!planningReplacement && (
-              <button
-                type="button"
-                className="ghost-button"
-                aria-expanded={explore === 'open'}
-                aria-controls="explore-places"
-                onClick={() =>
-                  setExplore(explore === 'open' ? 'collapsed' : 'open')
-                }
-              >
-                Explore
-              </button>
-            )}
             {!hasEditLink && (
               <button
                 type="button"
@@ -1231,9 +1196,7 @@ function App() {
                 {planningReplacement ? 'Back to itinerary' : 'New trip'}
               </button>
             )}
-            {!('destination' in trip) && (
-              <ShareTripButton onClick={openShareDialog} />
-            )}
+            <ShareTripButton onClick={openShareDialog} />
             <button
               type="button"
               className="ghost-button"
@@ -1378,32 +1341,39 @@ function App() {
             setPlanningError(null);
             setSwappingStopId(activeSchedule?.stops[index]?.id ?? null);
           }}
-          venues={'destination' in trip ? [] : (catalog?.venues ?? [])}
-          visitedIds={[...existingStopIds]}
-          onAddVenue={addVenue}
           nearbyDiscovery={
             <NearbyDiscovery
-              key={activeDay}
+              className="nearby-discovery--slideout"
               offline={offline}
-              initialAnchor={
-                lastActiveVenue
-                  ? { ...lastActiveVenue, label: lastActiveVenue.name }
-                  : worldwideAutomatic?.destination
-              }
+              searchOnOpen
               {...selectionProps}
+              initialAnchor={
+                'destination' in trip
+                  ? trip.destination
+                  : lastActiveVenue
+                    ? { ...lastActiveVenue, label: lastActiveVenue.name }
+                    : (discoveryAnchor ?? undefined)
+              }
               action={{
                 label: 'Add',
+                error: planningError,
+                dayNumbers: trip.days.map((day) => day.dayNumber),
+                activeDay: activeSchedule?.dayNumber,
                 resolve: resolvePlace,
-                availability: (venue) => activeAvailability?.[venue.id],
-                select: (venue) => selectLiveVenue(venue, activeDay, addVenue),
+                availability: (venue) =>
+                  worldwideAutomatic
+                    ? undefined
+                    : activeAvailability?.[venue.id],
+                select: (venue, day) =>
+                  selectLiveVenue(venue, day, addVenue),
               }}
             />
           }
-          venueCatalogRef={venueCatalogRef}
+          addStopSlideoutRef={addStopSlideoutRef}
           availabilityByVenue={activeAvailability}
         />
       )}
-      {!accountOpen && (!hasEditLink || trip) && explore !== 'unopened' && (
+      {showSetup && explore !== 'unopened' && (
         <div
           id="explore-places"
           hidden={explore !== 'open'}

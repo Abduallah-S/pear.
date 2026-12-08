@@ -53,13 +53,13 @@ function suggestionLabel({
 function failureMessage(result: Exclude<NearbyResult, { kind: 'results' }>) {
   switch (result.kind) {
     case 'missing-key':
-      return 'Nearby search is not configured. The curated venue catalog is still available.';
+      return 'Nearby search is not configured for this app.';
     case 'rate-limited':
       return 'Geoapify’s daily or request quota has been reached. Try again later.';
     case 'timed-out':
       return 'Location search timed out. Try again.';
     case 'unauthorized':
-      return 'Geoapify rejected this site’s key. The curated catalog remains available.';
+      return 'Geoapify rejected this app’s key.';
     case 'aborted':
       return '';
     default:
@@ -71,6 +71,7 @@ interface NearbyDiscoveryProps {
   offline: boolean;
   destinationOnly?: boolean;
   searchOnOpen?: boolean;
+  className?: string;
   initialAnchor?: LocationSuggestion;
   onAnchorChange?: (anchor: LocationSuggestion | null) => void;
   foodOnly?: boolean;
@@ -97,6 +98,7 @@ export function NearbyDiscovery({
   offline,
   destinationOnly = false,
   searchOnOpen = false,
+  className,
   initialAnchor,
   onAnchorChange,
   foodOnly,
@@ -170,7 +172,7 @@ export function NearbyDiscovery({
             ? ''
             : 'No locations found.'
           : result.kind === 'missing-key'
-            ? 'Location search is not configured. The curated catalog is still available.'
+            ? 'Location search is not configured for this app.'
             : result.kind === 'rate-limited'
               ? 'Geoapify’s request limit has been reached. Try again later.'
               : 'Location suggestions are unavailable. Try again.',
@@ -367,125 +369,129 @@ export function NearbyDiscovery({
     );
 
   return (
-    <section className="nearby-discovery" aria-labelledby={titleId}>
-      <div className="nearby-heading">
-        <h2 id={titleId}>Find places nearby</h2>
-      </div>
-      {locationPicker}
-      <div className="nearby-controls">
-        <label>
-          Focus category
-          <select
-            aria-label="Focus category"
-            value={category}
-            onChange={(event) => {
-              const next = event.target.value as Category;
-              setCategory(next);
-              setExpandedCategories((current) => new Set(current).add(next));
-              setSelectedPlaceId(null);
-            }}
-          >
-            {(foodOnly ? ['Food' as const] : DISCOVERY_CATEGORIES).map(
-              (item) => {
-                const state = results?.pages[item];
-                return (
-                  <option key={item} value={item}>
-                    {item}
-                    {state &&
-                      ` (${state.loading ? 'loading' : state.failure ? 'failed' : state.ids.length})`}
-                  </option>
-                );
-              },
-            )}
-          </select>
-        </label>
-        <label>
-          Radius
-          <select
-            value={radius}
-            onChange={(event) => {
-              const meters = Number(event.target.value);
-              setRadius(meters);
-              if (anchor) searchAround(anchor, meters);
-            }}
-          >
-            {SEARCH_RADII.map((item) => (
-              <option value={item} key={item}>
-                {item >= 1000 ? `${item / 1000} km` : `${item} m`}
-              </option>
-            ))}
-          </select>
-        </label>
-        <button
-          type="button"
-          className="primary-button compact"
-          disabled={!anchor || page?.loading || offline}
-          onClick={() => anchor && searchAround(anchor)}
-        >
-          Search nearby
-        </button>
-        <button
-          type="button"
-          className="ghost-button map-toggle"
-          onClick={() => {
-            setVisibleBounds(null);
-            setShowMap((visible) => !visible);
-          }}
-        >
-          {showMap ? 'Hide map' : 'Show map'}
-        </button>
-      </div>
-      {showMap && (
-        <div className="discovery-map-panel">
-          <Suspense fallback={<p role="status">Loading map…</p>}>
-            <DiscoveryMap
-              anchor={anchor}
-              places={results ? [...results.places.values()] : []}
-              selectedId={selectedPlaceId}
-              onSelectPlace={focusPlace}
-              onSelectAnchor={(point) => choose(point, true)}
-              onBoundsChange={(bounds, movedByUser) =>
-                setVisibleBounds((previous) =>
-                  movedByUser || previous ? bounds : null,
-                )
-              }
-            />
-          </Suspense>
+    <section
+      className={`nearby-discovery${className ? ` ${className}` : ''}`}
+      aria-labelledby={titleId}
+    >
+      <div className="nearby-primary">
+        <div className="nearby-heading">
+          <h2 id={titleId}>Find places nearby</h2>
         </div>
-      )}
-      {showMap && visibleBounds && (
-        <>
+        {locationPicker}
+        <div className="nearby-controls">
+          <label>
+            Focus category
+            <select
+              aria-label="Focus category"
+              value={category}
+              onChange={(event) => {
+                const next = event.target.value as Category;
+                setCategory(next);
+                setExpandedCategories((current) => new Set(current).add(next));
+                setSelectedPlaceId(null);
+              }}
+            >
+              {(foodOnly ? ['Food' as const] : DISCOVERY_CATEGORIES).map(
+                (item) => {
+                  const state = results?.pages[item];
+                  return (
+                    <option key={item} value={item}>
+                      {item}
+                      {state &&
+                        ` (${state.loading ? 'loading' : state.failure ? 'failed' : state.ids.length})`}
+                    </option>
+                  );
+                },
+              )}
+            </select>
+          </label>
+          <label>
+            Radius
+            <select
+              value={radius}
+              onChange={(event) => {
+                const meters = Number(event.target.value);
+                setRadius(meters);
+                if (anchor) searchAround(anchor, meters);
+              }}
+            >
+              {SEARCH_RADII.map((item) => (
+                <option value={item} key={item}>
+                  {item >= 1000 ? `${item / 1000} km` : `${item} m`}
+                </option>
+              ))}
+            </select>
+          </label>
           <button
             type="button"
-            className="primary-button compact search-area"
-            disabled={!viewportArea || offline}
-            onClick={() => viewportArea && startSearch(viewportArea)}
+            className="primary-button compact"
+            disabled={!anchor || page?.loading || offline}
+            onClick={() => anchor && searchAround(anchor)}
           >
-            {viewportArea?.kind === 'radius'
-              ? 'Search near map center'
-              : 'Search This Area'}
+            Search nearby
           </button>
-          {!viewportArea && (
-            <p className="nearby-message">Zoom in to search this area.</p>
-          )}
-        </>
-      )}
-      {offline && (
-        <p role="status">
-          Live discovery is unavailable offline. The curated catalog is still
-          available.
-        </p>
-      )}
-      {action?.dayNumbers && action.error && (
-        <p className="nearby-message" role="alert">
-          {action.error}
-        </p>
-      )}
-      {message && !offline && (
-        <p className="nearby-message" role="status">
-          {message}
-        </p>
-      )}
+          <button
+            type="button"
+            className="ghost-button map-toggle"
+            onClick={() => {
+              setVisibleBounds(null);
+              setShowMap((visible) => !visible);
+            }}
+          >
+            {showMap ? 'Hide map' : 'Show map'}
+          </button>
+        </div>
+        {showMap && (
+          <div className="discovery-map-panel">
+            <Suspense fallback={<p role="status">Loading map…</p>}>
+              <DiscoveryMap
+                anchor={anchor}
+                places={results ? [...results.places.values()] : []}
+                selectedId={selectedPlaceId}
+                onSelectPlace={focusPlace}
+                onSelectAnchor={(point) => choose(point, true)}
+                onBoundsChange={(bounds, movedByUser) =>
+                  setVisibleBounds((previous) =>
+                    movedByUser || previous ? bounds : null,
+                  )
+                }
+              />
+            </Suspense>
+          </div>
+        )}
+        {showMap && visibleBounds && (
+          <>
+            <button
+              type="button"
+              className="primary-button compact search-area"
+              disabled={!viewportArea || offline}
+              onClick={() => viewportArea && startSearch(viewportArea)}
+            >
+              {viewportArea?.kind === 'radius'
+                ? 'Search near map center'
+                : 'Search This Area'}
+            </button>
+            {!viewportArea && (
+              <p className="nearby-message">Zoom in to search this area.</p>
+            )}
+          </>
+        )}
+        {offline && (
+          <p role="status">
+            Live discovery is unavailable offline.
+          </p>
+        )}
+        {action?.dayNumbers && action.error && (
+          <p className="nearby-message" role="alert">
+            {action.error}
+          </p>
+        )}
+        {message && !offline && (
+          <p className="nearby-message" role="status">
+            {message}
+          </p>
+        )}
+      </div>
       <div
         className="discovery-categories"
         aria-label="Nearby places by category"

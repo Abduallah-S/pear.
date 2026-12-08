@@ -376,14 +376,20 @@ try {
               name: 'Generate NYC from the offline catalog',
             })
             .click();
+          const catalog = page.locator('#add-stop-dialog');
+          assert.equal(await catalog.isVisible(), false);
           await page.getByRole('button', { name: 'Add a stop' }).click();
-          const catalog = page.getByRole('dialog');
           await catalog.waitFor();
-          assert.match(
-            await catalog.innerText(),
-            /New York|Manhattan|Brooklyn|Museum|Park/i,
+          await catalog
+            .getByText(/Live discovery is unavailable offline/)
+            .waitFor();
+          assert.equal(
+            await catalog.getByRole('button', { name: 'Search nearby' }).isDisabled(),
+            true,
           );
           assert.equal(requests.length, previousRequests);
+          await catalog.getByRole('button', { name: 'Close' }).click();
+          await catalog.waitFor({ state: 'hidden' });
           assert.deepEqual(errors, []);
         },
       );
@@ -449,7 +455,10 @@ try {
             const summary = panel
               .locator('summary')
               .filter({ hasText: 'Find places nearby' });
-            if ((await summary.locator('..').getAttribute('open')) === null)
+            if (
+              (await summary.count()) &&
+              (await summary.locator('..').getAttribute('open')) === null
+            )
               await summary.click();
             const discovery = panel.locator('.nearby-discovery');
             if (anchorLabel) {
@@ -470,20 +479,24 @@ try {
               await discovery
                 .getByRole('button', { name: 'Search nearby' })
                 .click();
-            await discovery
-              .locator('li')
-              .filter({
-                has: page.getByRole('heading', { name: venue, exact: true }),
-              })
-              .getByText('Visit information')
-              .click();
-            await discovery
-              .getByRole('button', { name: action + ' ' + venue, exact: true })
-              .click();
+            const result = discovery.locator('li').filter({
+              has: page.getByRole('heading', { name: venue, exact: true }),
+            });
+            const addToDay = result.getByRole('button', {
+              name: `Add ${venue} to day`,
+            });
+            if (await addToDay.count()) {
+              await addToDay.click();
+            } else {
+              await result.getByText('Visit information').click();
+              await result
+                .getByRole('button', { name: action + ' ' + venue, exact: true })
+                .click();
+            }
           };
 
           await discover(catalog, 'Art', 'Fixture Gallery', 'Add');
-          await catalog.getByText('Venue added to your itinerary.').waitFor();
+          await catalog.getByText('Fixture Gallery added to Day 1.').waitFor();
           await catalog
             .getByRole('button', { name: 'Close', exact: true })
             .click();
