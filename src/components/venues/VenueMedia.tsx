@@ -6,14 +6,18 @@ import type {
   VerifiedVenuePhoto,
 } from '../../lib/discovery/venuePhotoVerification';
 import { categoryIcons } from './categoryIcons';
+import { getCuratedVenuePhoto } from './curatedVenuePhotos';
+import { resolveItineraryVenuePhoto } from './itineraryVenuePhotos';
 import './VenueMedia.css';
 
 interface VenueMediaProps {
   venue: VenuePhotoIdentity;
   meal?: boolean;
+  allowPhotoSearch?: boolean;
 }
 
-export function VenueMedia({ venue, meal }: VenueMediaProps) {
+export function VenueMedia(props: VenueMediaProps) {
+  const { venue } = props;
   const identity = JSON.stringify([
     venue.id,
     venue.name,
@@ -22,32 +26,42 @@ export function VenueMedia({ venue, meal }: VenueMediaProps) {
     venue.category,
     venue.address,
   ]);
-  return <VenueMediaSlot key={identity} venue={venue} meal={meal} />;
+  return <VenueMediaSlot key={identity} {...props} />;
 }
 
-function VenueMediaSlot({ venue, meal }: VenueMediaProps) {
+function VenueMediaSlot({
+  venue,
+  meal,
+  allowPhotoSearch = true,
+}: VenueMediaProps) {
   const slot = useRef<HTMLDivElement>(null);
   const creditsId = useId();
-  const [photo, setPhoto] = useState<VerifiedVenuePhoto>();
+  const [resolvedPhoto, setResolvedPhoto] = useState<VerifiedVenuePhoto>();
   const [loadedUrl, setLoadedUrl] = useState<string>();
   const [failedUrl, setFailedUrl] = useState<string>();
   const { id, name, lat, lng, category, address } = venue;
   const Icon = categoryIcons[category];
+  const curatedPhoto = getCuratedVenuePhoto(venue);
 
   useEffect(() => {
     const element = slot.current;
-    if (!element || !('IntersectionObserver' in window)) return;
+    if (curatedPhoto || !element || !('IntersectionObserver' in window)) return;
+    const resolvePhoto = allowPhotoSearch
+      ? resolveItineraryVenuePhoto
+      : venuePhotoResolver.resolve;
     let current: AbortController | undefined;
     let visible = false;
     const start = () => {
       if (!visible || current) return;
       const controller = new AbortController();
       current = controller;
-      void venuePhotoResolver
-        .resolve({ id, name, lat, lng, category, address }, controller.signal)
+      void resolvePhoto(
+        { id, name, lat, lng, category, address },
+        controller.signal,
+      )
         .then((result) => {
           if (!controller.signal.aborted && result.kind === 'photo')
-            setPhoto(result.photo);
+            setResolvedPhoto(result.photo);
         })
         .finally(() => {
           if (current === controller) current = undefined;
@@ -68,8 +82,9 @@ function VenueMediaSlot({ venue, meal }: VenueMediaProps) {
       current?.abort();
       window.removeEventListener('online', start);
     };
-  }, [id, name, lat, lng, category, address]);
+  }, [id, name, lat, lng, category, address, allowPhotoSearch, curatedPhoto]);
 
+  const photo = curatedPhoto ?? resolvedPhoto;
   const image = photo && photo.thumbnailUrl !== failedUrl ? photo : undefined;
   const loaded = image && image.thumbnailUrl === loadedUrl;
   return (
