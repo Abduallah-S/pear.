@@ -19,7 +19,7 @@
   letter-spacing: -0.04em;
 }
 
-label {
+.setup-card label {
   display: block;
   margin: 20px 0 9px;
   color: #53635a;
@@ -27,8 +27,8 @@ label {
   font-weight: 700;
 }
 
-input,
-.trip-date-trigger {
+.setup-card input,
+.setup-card .trip-date-trigger {
   width: 100%;
   padding: 12px 14px;
   border: 1px solid #dbe3da;
@@ -37,13 +37,14 @@ input,
   background: #f5f7f3;
 }
 
-.trip-date-trigger {
+.setup-card .trip-date-trigger {
   display: flex;
   box-sizing: border-box;
+  width: min(100%, 300px);
   min-width: 0;
   max-width: 100%;
   min-height: 44px;
-  font-size: 1rem;
+  font-size: 0.95rem;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
@@ -97,7 +98,7 @@ input,
   display: flex;
   align-items: center;
   gap: 8px;
-  margin: 0 0 10px;
+  margin: 12px 0 10px;
   padding: 10px 12px;
   border: 1px solid #eadfbd;
   border-radius: 10px;
@@ -105,6 +106,33 @@ input,
   background: #fffaf0;
   font-size: 0.8rem;
   line-height: 1.35;
+}
+
+.setup-card .primary-button.setup-generate-button {
+  width: min(100%, 280px);
+}
+
+.setup-card .primary-button.setup-generate-button[aria-busy='true']:disabled {
+  opacity: 0.92;
+  cursor: progress;
+}
+
+.setup-spinner {
+  display: inline-block;
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  border: 2px solid rgb(255 255 255 / 32%);
+  border-top-color: #fff;
+  border-radius: 9999px;
+  animation: setup-spin 0.75s linear infinite;
+  will-change: transform;
+}
+
+@keyframes setup-spin {
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 @media (max-width: 720px) {

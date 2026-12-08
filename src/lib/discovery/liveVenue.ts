@@ -67,8 +67,7 @@ export function normalizeDiscoveredVenue(
     openingHour: 0,
     closingHour: 0,
     costTier: '$',
-    description:
-      'Opening hours, admission prices and ticket requirements have not been verified.',
+    description: place.description ?? '',
   };
   return curated.find((venue) => sameVenue(normalized, venue)) ?? normalized;
 }

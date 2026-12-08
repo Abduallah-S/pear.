@@ -110,7 +110,7 @@ export function AuthModal({ client, session }: AuthModalProps) {
       <form onSubmit={handleAuth}>
         <fieldset disabled={busy} className="grid gap-3">
           <label htmlFor={emailId} className="grid gap-1 text-sm font-semibold">
-            Email address
+            Email
             <input
               id={emailId}
               className="min-h-11 min-w-0 rounded-lg border border-slate-300 bg-white px-3 text-base font-normal text-slate-900"

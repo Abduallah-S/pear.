@@ -6,11 +6,7 @@ import {
   type PacingStyle,
   type TripDuration,
 } from '../../types/trip';
-import {
-  tripDateAt,
-  tripDateDuration,
-  type TripDateRange,
-} from '../../lib/storage/tripDates';
+import { type TripDateRange } from '../../lib/storage/tripDates';
 import { TripDatePicker } from './TripDatePicker';
 import './TripSetupForm.css';
 
@@ -21,13 +17,13 @@ interface TripSetupFormProps {
   tripDates: TripDateRange;
   pacing: PacingStyle;
   selectedCategories: Category[];
-  onDurationChange: (duration: TripDuration) => void;
+  onDurationChange?: (duration: TripDuration) => void;
   onDatesChange: (dates: TripDateRange) => void;
   onPacingChange: (pacing: PacingStyle) => void;
   onCategoriesChange: (categories: Category[]) => void;
   onGenerate: () => void;
   onGenerateLive: () => void;
-  onCancelLive: () => void;
+  onCancelLive?: () => void;
   liveLoading: boolean;
   liveProgress?: string;
   planningError?: string | null;
@@ -48,20 +44,16 @@ const paces: PacingStyle[] = ['Relaxed', 'Moderate', 'Packed'];
 
 export function TripSetupForm({
   curatedAvailable = true,
-  liveWorldwide = false,
   durationDays,
   tripDates,
   pacing,
   selectedCategories,
-  onDurationChange,
   onDatesChange,
   onPacingChange,
   onCategoriesChange,
   onGenerate,
   onGenerateLive,
-  onCancelLive,
   liveLoading,
-  liveProgress,
   planningError,
   destination,
   onExplore,
@@ -69,10 +61,6 @@ export function TripSetupForm({
 }: TripSetupFormProps) {
   const hasDates = Boolean(tripDates.start || tripDates.end);
   const canGenerate = Boolean(durationDays && selectedCategories.length);
-  const changeStartDate = (start: string) => {
-    const end = tripDateDuration(start, tripDates.end) ? tripDates.end : '';
-    onDatesChange({ start, end });
-  };
   const toggleCategory = (category: Category) => {
     onCategoriesChange(
       selectedCategories.includes(category)
@@ -83,75 +71,23 @@ export function TripSetupForm({
 
   return (
     <section className="setup-card">
-      <div className="section-heading">
-        <div>
-          <h2>Tell us what sounds good.</h2>
-        </div>
-      </div>
       {destination}
-      <fieldset className="mt-5 min-w-0">
-        <legend className="text-sm font-bold text-slate-900">
-          Trip dates (optional)
-        </legend>
-        <div className="grid min-w-0 gap-x-3 sm:grid-cols-2">
-          <TripDatePicker
-            label="Start date"
-            value={tripDates.start}
-            onChange={changeStartDate}
-          />
-          <TripDatePicker
-            key={tripDates.start}
-            label="End date"
-            value={tripDates.end}
-            range={{
-              start: tripDates.start,
-              end:
-                tripDateAt(tripDates.start, TRIP_DURATIONS.length - 1) ||
-                '9999-12-31',
-            }}
-            onChange={(end) => onDatesChange({ ...tripDates, end })}
-          />
-        </div>
-        {hasDates && (
-          <button
-            type="button"
-            className="text-sm font-semibold text-slate-700 underline"
-            onClick={() => onDatesChange({ start: '', end: '' })}
-          >
-            Clear dates
-          </button>
-        )}
-      </fieldset>
+      <div className="mt-4 min-w-0">
+        <TripDatePicker
+          value={tripDates}
+          maxDays={TRIP_DURATIONS.length}
+          onChange={onDatesChange}
+        />
+      </div>
       {hasDates && !durationDays && (
-        <p className="validation mt-2" role="alert">
+        <p className="validation" role="alert">
           <AlertCircle size={16} aria-hidden="true" />
           {tripDates.start && tripDates.end
             ? 'Choose an end date on or after the start date, with up to 7 days total.'
             : 'Choose an end date to complete your trip dates.'}
         </p>
       )}
-      {hasDates && durationDays && (
-        <p className="mt-2 text-sm text-slate-700" role="status">
-          {durationDays} {durationDays === 1 ? 'day' : 'days'} selected
-        </p>
-      )}
-      {!hasDates && (
-        <>
-          <label>How many days?</label>
-          <div className="choice-row">
-            {TRIP_DURATIONS.map((days) => (
-              <button
-                key={days}
-                className={durationDays === days ? 'choice active' : 'choice'}
-                onClick={() => onDurationChange(days)}
-              >
-                {days} day{days > 1 ? 's' : ''}
-              </button>
-            ))}
-          </div>
-        </>
-      )}
-      <label>What's your pace?</label>
+      <label>Pace</label>
       <div className="choice-row">
         {paces.map((pace) => (
           <button
@@ -163,14 +99,14 @@ export function TripSetupForm({
           </button>
         ))}
       </div>
-      <label>What are you into?</label>
+      <label>Preferences</label>
       {!selectedCategories.length && (
         <p className="validation" role="alert">
           <AlertCircle size={16} aria-hidden="true" />
           <span>Choose at least one interest to continue.</span>
         </p>
       )}
-      <div className="category-grid">
+      <div className="choice-row">
         {categories.map((category) => (
           <button
             key={category}
@@ -185,35 +121,37 @@ export function TripSetupForm({
           </button>
         ))}
       </div>
-      {liveDisabledReason && <p className="hero-text">{liveDisabledReason}</p>}
+      {liveDisabledReason && (
+        <p className="hero-text mt-4">{liveDisabledReason}</p>
+      )}
       {planningError && (
-        <p className="error-banner" role="alert">
+        <p className="error-banner mt-4" role="alert">
           {planningError}
         </p>
       )}
-      {liveLoading ? (
-        <div>
-          <p role="status">
-            {liveProgress ||
-              `Finding ${liveWorldwide ? 'nearby' : 'Manhattan'} venues and checking reported hours…`}
-          </p>
-          <button type="button" className="ghost-button" onClick={onCancelLive}>
-            Cancel live search
-          </button>
-        </div>
-      ) : (
-        <button
-          type="button"
-          className="primary-button"
-          disabled={!canGenerate || Boolean(liveDisabledReason)}
-          onClick={onGenerateLive}
-        >
-          Generate my itinerary <Sparkles size={18} />
-        </button>
-      )}
-      <details className="mt-3">
-        <summary>Other ways to plan</summary>
-        <div className="flex flex-wrap gap-3">
+      <button
+        type="button"
+        className="primary-button setup-generate-button"
+        aria-busy={liveLoading || undefined}
+        disabled={liveLoading || !canGenerate || Boolean(liveDisabledReason)}
+        onClick={onGenerateLive}
+      >
+        {liveLoading ? (
+          <>
+            <span className="setup-spinner" aria-hidden="true" />
+            <span>Generating…</span>
+          </>
+        ) : (
+          <>
+            Generate my itinerary <Sparkles size={18} aria-hidden="true" />
+          </>
+        )}
+      </button>
+      <details className="mt-5 border-t border-slate-200 pt-3">
+        <summary className="cursor-pointer text-sm font-medium text-slate-700">
+          Other ways to plan
+        </summary>
+        <div className="mt-3 flex flex-wrap gap-3">
           <button
             type="button"
             className="ghost-button"

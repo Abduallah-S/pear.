@@ -35,6 +35,7 @@ export interface DiscoveryPlace extends Coordinates, LocationMetadata {
   id: string;
   name: string;
   originalName?: string;
+  description?: string;
   address?: string;
   openingHours?: string;
   hoursExpireAt?: number;
@@ -113,6 +114,7 @@ export type LocationResult =
 export interface ReportedPlaceHours {
   kind: 'details';
   openingHours: string | null;
+  description?: string;
   hoursExpireAt?: number;
 }
 
