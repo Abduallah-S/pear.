@@ -1,24 +1,35 @@
-import { ArrowDown, ArrowUp, MapPin, RefreshCw, X } from 'lucide-react';
-import type { ReactNode, RefObject } from 'react';
+import { List, Map as MapIcon } from 'lucide-react';
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useRef,
+  useState,
+  type ReactNode,
+  type RefObject,
+} from 'react';
 import type { DaySchedule, ScheduledStop } from '../../types/trip';
 import {
   transportChoiceFor,
-  transportLegKey,
   type TransportChoice,
 } from '../../engine/recalculate';
 import { TransitDivider } from './TransitDivider';
-import { AddStopSlideout } from '../venues/AddStopSlideout';
-import type { AddStopSlideoutHandle } from '../venues/AddStopSlideout';
+import { StopCard } from './StopCard';
+import {
+  AddStopSlideout,
+  type AddStopSlideoutHandle,
+} from '../venues/AddStopSlideout';
 import { isLiveVenue } from '../../lib/discovery/liveVenue';
 import { tripDateAt } from '../../lib/storage/tripDates';
 import { LiveVenueAttribution } from '../venues/discovery/LiveVenueAttribution';
+import { PlanningAdjustments } from '../summary/PlanningAdjustments';
+import type { LocalItinerary } from '../../lib/discovery/selectedItinerary';
+import type { ManualVenueAvailability } from '../../lib/venueFilters';
+import { abbreviateUnitedStates } from './formatStopAddress';
 import './TimelinePlanner.css';
 
-import type { LocalItinerary } from '../../lib/discovery/selectedItinerary';
-import {
-  abbreviateUnitedStates,
-  formatStopAddress,
-} from './formatStopAddress';
+const ItineraryMap = lazy(() => import('./ItineraryMap'));
+const noStops: readonly ScheduledStop[] = [];
 
 interface TimelinePlannerProps {
   trip: LocalItinerary;
@@ -27,6 +38,7 @@ interface TimelinePlannerProps {
   onDayChange: (day: number) => void;
   onSelectStop: (stop: ScheduledStop) => void;
   onMoveStop: (index: number, direction: -1 | 1) => void;
+  moveUnavailable?: (index: number, direction: -1 | 1) => string | undefined;
   onRemoveStop: (index: number) => void;
   onSwapStop: (index: number) => void;
   onChangeTransport: (
@@ -36,6 +48,9 @@ interface TimelinePlannerProps {
   ) => string | undefined;
   nearbyDiscovery: ReactNode;
   addStopSlideoutRef: RefObject<AddStopSlideoutHandle | null>;
+  tripActions?: ReactNode;
+  offline?: boolean;
+  availabilityByVenue?: Record<string, ManualVenueAvailability>;
 }
 
 const dayDateFormatter = new Intl.DateTimeFormat('en-US', {
@@ -44,6 +59,21 @@ const dayDateFormatter = new Intl.DateTimeFormat('en-US', {
   day: 'numeric',
   timeZone: 'UTC',
 });
+const tripDateFormatter = new Intl.DateTimeFormat('en-US', {
+  month: 'short',
+  day: 'numeric',
+  year: 'numeric',
+  timeZone: 'UTC',
+});
+
+function tripCalendarLabel(trip: LocalItinerary) {
+  const duration = `${trip.durationDays} ${trip.durationDays === 1 ? 'day' : 'days'}`;
+  if (!trip.startDate) return duration;
+  const end = tripDateAt(trip.startDate, trip.durationDays - 1);
+  if (!end) return duration;
+  const date = (iso: string) => new Date(`${iso}T00:00:00Z`);
+  return tripDateFormatter.formatRange(date(trip.startDate), date(end));
+}
 
 export function TimelinePlanner({
   trip,
@@ -52,53 +82,56 @@ export function TimelinePlanner({
   onDayChange,
   onSelectStop,
   onMoveStop,
+  moveUnavailable,
   onRemoveStop,
   onSwapStop,
   onChangeTransport,
   nearbyDiscovery,
   addStopSlideoutRef,
+  tripActions,
+  offline = false,
+  availabilityByVenue,
 }: TimelinePlannerProps) {
-  const visits = new Map<string, { name: string; days: number[] }>();
-  for (const day of trip.days) {
-    for (const stop of day.stops) {
-      const visit = visits.get(stop.venueId);
-      if (visit) visit.days.push(day.dayNumber);
-      else
-        visits.set(stop.venueId, {
-          name: stop.venue.name,
-          days: [day.dayNumber],
-        });
-    }
+  const [mapStopId, setMapStopId] = useState<string | null>(null);
+  const [mobileView, setMobileView] = useState<'list' | 'map'>('list');
+  const stopRows = useRef(new Map<string, HTMLDivElement>());
+  const stops = activeSchedule?.stops ?? noStops;
+  const selectedId = stops.some(({ id }) => id === mapStopId)
+    ? mapStopId
+    : null;
+
+  const selectFromMap = useCallback((id: string) => {
+    setMapStopId(id);
+    setMobileView('list');
+    requestAnimationFrame(() => {
+      const row = stopRows.current.get(id);
+      row?.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+      row
+        ?.querySelector<HTMLButtonElement>('.stop-select')
+        ?.focus({ preventScroll: true });
+    });
+  }, []);
+
+  function mealLabel(stop: ScheduledStop) {
+    if ('destination' in trip)
+      return stop.id.endsWith('-lunch') ? 'Lunch' : 'Dinner';
+    if (stop.timeBlock === 'Morning') return 'Breakfast';
+    return stop.timeBlock === 'Afternoon' ? 'Lunch' : 'Dinner';
   }
-  const repeats = [...visits].filter(([, { days }]) => days.length > 1);
-  const mealLabel = (stop: ScheduledStop) =>
-    'destination' in trip
-      ? stop.id.endsWith('-lunch')
-        ? 'Lunch'
-        : 'Dinner'
-      : stop.timeBlock === 'Morning'
-        ? 'Breakfast'
-        : stop.timeBlock === 'Afternoon'
-          ? 'Lunch'
-          : 'Dinner';
 
   function renderTravelLeg(from: ScheduledStop | undefined, to: ScheduledStop) {
     if (!from) return null;
-
-    const choice = transportChoiceFor(
-      trip.transportation,
-      from.venue,
-      to.venue,
-      to.dayNumber,
-    );
-    const leg = transportLegKey(from.venue, to.venue, to.dayNumber);
     return (
       <TransitDivider
-        key={leg}
         from={from}
         to={to}
         estimate={to.travelFromPrevious}
-        choice={choice}
+        choice={transportChoiceFor(
+          trip.transportation,
+          from.venue,
+          to.venue,
+          to.dayNumber,
+        )}
         onApply={(nextChoice) => onChangeTransport(from, to, nextChoice)}
       />
     );
@@ -107,177 +140,152 @@ export function TimelinePlanner({
   return (
     <main className="planner">
       <section className="planner-heading">
-        <div>
-          <h1 className="eyebrow">
-            YOUR ITINERARY · {abbreviateUnitedStates(trip.city).toUpperCase()}
+        <div className="planner-title">
+          <h1 className="editorial-heading">
+            {abbreviateUnitedStates(trip.city)}
           </h1>
-          <p className="hero-text">{trip.durationDays}-day plan</p>
-          {repeats.length > 0 && (
-            <details className="hero-text">
-              <summary>Repeated venues</summary>
-              <ul>
-                {repeats.map(([id, { name, days }]) => (
-                  <li key={id}>
-                    {name} · Days {days.join(', ')}
-                  </li>
-                ))}
-              </ul>
-            </details>
-          )}
+          <p className="trip-meta">
+            <span>{tripCalendarLabel(trip)}</span>
+            <span>{trip.pacing} pace</span>
+          </p>
         </div>
-        <AddStopSlideout
-          dayNumber={activeSchedule?.dayNumber ?? activeDay}
-          ref={addStopSlideoutRef}
-        >
-          {nearbyDiscovery}
-        </AddStopSlideout>
+        {tripActions}
       </section>
-      <div className="day-tabs">
+      <nav className="day-tabs" aria-label="Itinerary days">
         {trip.days.map((day) => {
           const date =
             trip.startDate && tripDateAt(trip.startDate, day.dayNumber - 1);
-          const isActive = activeDay === day.dayNumber;
           return (
             <button
               key={day.dayNumber}
-              className={isActive ? 'day-tab active' : 'day-tab'}
-              aria-pressed={isActive}
-              onClick={() => onDayChange(day.dayNumber)}
+              type="button"
+              className={
+                activeDay === day.dayNumber ? 'day-tab active' : 'day-tab'
+              }
+              aria-pressed={activeDay === day.dayNumber}
+              onClick={() => {
+                setMapStopId(null);
+                onDayChange(day.dayNumber);
+              }}
             >
-              Day {day.dayNumber}
+              <strong>Day {day.dayNumber}</strong>
               {date && (
                 <time dateTime={date}>
                   {dayDateFormatter.format(new Date(`${date}T00:00:00Z`))}
                 </time>
               )}
-              <span>{day.stops.length} stops</span>
+              <span>
+                {day.stops.length} {day.stops.length === 1 ? 'stop' : 'stops'}
+              </span>
             </button>
           );
         })}
+      </nav>
+      <PlanningAdjustments
+        trip={trip}
+        availabilityByVenue={availabilityByVenue}
+      />
+      <div className="timeline-toolbar">
+        <div className="timeline-day-summary">
+          <h2>Day {activeDay}</h2>
+          {activeSchedule && (
+            <p>
+              {stops.length} {stops.length === 1 ? 'stop' : 'stops'} ·{' '}
+              {activeSchedule.totalDwellHours} hrs of visits ·{' '}
+              {activeSchedule.totalWalkingMiles} mi estimated walking
+            </p>
+          )}
+        </div>
+        <AddStopSlideout dayNumber={activeDay} ref={addStopSlideoutRef}>
+          {nearbyDiscovery}
+        </AddStopSlideout>
       </div>
-      {activeSchedule && (
-        <section className="summary-row">
-          <div>
-            <strong>{activeSchedule.totalWalkingMiles} mi</strong>
-            <span>estimated walking</span>
-          </div>
-          <div>
-            <strong>{activeSchedule.totalDwellHours} hrs</strong>
-            <span>visits, including meals</span>
-          </div>
-          <div>
-            <strong>{activeSchedule.stops.length}</strong>
-            <span>stops</span>
-          </div>
-          <div>
-            <strong>{trip.pacing}</strong>
-            <span>pace</span>
-          </div>
-        </section>
-      )}
-      {activeSchedule?.stops.some((stop) => isLiveVenue(stop.venue)) &&
-        !('destination' in trip) && (
-          <p className="hero-text">
-            Check cross-borough walking estimates against bridge access,
-            waterways and ferry routes.
-          </p>
-        )}
-      <section className="timeline">
-        {activeSchedule?.stops.map((stop, index) => (
-          <div key={stop.id}>
-            {renderTravelLeg(activeSchedule.stops[index - 1], stop)}
-            <article className="stop-card">
-              <div className="time-column">
-                <strong>{stop.arrivalTime}</strong>
-                <span>{stop.timeBlock}</span>
-              </div>
-              <div className="stop-content">
-                <div className="stop-topline">
-                  <div className="stop-labels">
-                    {stop.isMealSlot && (
-                      <span className="category-label">{mealLabel(stop)}</span>
-                    )}
-                    {!stop.isMealSlot && (
-                      <span className="category-label">
-                        {stop.venue.category}
-                      </span>
-                    )}
-                    {!isLiveVenue(stop.venue) && (
-                      <span className="cost">{stop.venue.costTier}</span>
-                    )}
-                  </div>
-                </div>
-                <h2>{stop.venue.name}</h2>
-                <p className="stop-address">
-                  <MapPin size={15} aria-hidden="true" />
-                  <span>
-                    {formatStopAddress(stop.venue.name, stop.venue.address)}
-                  </span>
-                </p>
-                <div className="stop-actions">
-                  <button onClick={() => onSelectStop(stop)}>Details</button>
-                  <button
-                    aria-label="Swap venue with alternative"
-                    onClick={() => onSwapStop(index)}
-                  >
-                    <RefreshCw size={14} /> Swap
-                  </button>
-                  <button
-                    aria-label="Move stop up"
-                    onClick={() => onMoveStop(index, -1)}
-                    disabled={
-                      stop.isMealSlot ||
-                      !activeSchedule.stops
-                        .slice(0, index)
-                        .some((candidate) => !candidate.isMealSlot)
-                    }
-                  >
-                    <ArrowUp size={14} /> Up
-                  </button>
-                  <button
-                    aria-label="Move stop down"
-                    onClick={() => onMoveStop(index, 1)}
-                    disabled={
-                      stop.isMealSlot ||
-                      !activeSchedule.stops
-                        .slice(index + 1)
-                        .some((candidate) => !candidate.isMealSlot)
-                    }
-                  >
-                    <ArrowDown size={14} /> Down
-                  </button>
-                  <button
-                    aria-label="Remove stop"
-                    disabled={stop.isMealSlot}
-                    onClick={() => onRemoveStop(index)}
-                  >
-                    <X size={14} /> Remove
-                  </button>
-                </div>
-              </div>
-            </article>
-          </div>
-        ))}
-        {!activeSchedule?.stops.length && (
-          <div className="empty-state">
-            <h2>Your day is wide open.</h2>
-            <p>Add a stop or start a new trip.</p>
-            <button
-              className="primary-button compact"
-              onClick={() => addStopSlideoutRef.current?.open()}
+      <div
+        className="workspace-view-toggle"
+        role="group"
+        aria-label="Itinerary view"
+      >
+        <button
+          type="button"
+          aria-pressed={mobileView === 'list'}
+          onClick={() => setMobileView('list')}
+        >
+          <List size={17} aria-hidden="true" /> List
+        </button>
+        <button
+          type="button"
+          aria-pressed={mobileView === 'map'}
+          onClick={() => setMobileView('map')}
+        >
+          <MapIcon size={17} aria-hidden="true" /> Map
+        </button>
+      </div>
+      <div className="planner-workspace" data-mobile-view={mobileView}>
+        <section className="timeline" aria-label={`Stops for day ${activeDay}`}>
+          {stops.some((stop) => isLiveVenue(stop.venue)) &&
+            !('destination' in trip) && (
+              <p className="hero-text">
+                Check cross-borough walking estimates against bridge access,
+                waterways and ferry routes.
+              </p>
+            )}
+          {stops.map((stop, index) => (
+            <div
+              key={stop.id}
+              ref={(element) => {
+                if (element) stopRows.current.set(stop.id, element);
+                else stopRows.current.delete(stop.id);
+              }}
             >
-              Add a stop
-            </button>
-          </div>
-        )}
-      </section>
-      {trip.days.some((day) =>
-        day.stops.some((stop) => isLiveVenue(stop.venue)),
-      ) && (
-        <footer className="mt-4 text-slate-600">
-          <LiveVenueAttribution />
-        </footer>
-      )}
+              {renderTravelLeg(stops[index - 1], stop)}
+              <StopCard
+                stop={stop}
+                number={index + 1}
+                mealLabel={stop.isMealSlot ? mealLabel(stop) : undefined}
+                selected={selectedId === stop.id}
+                moveUpReason={moveUnavailable?.(index, -1)}
+                moveDownReason={moveUnavailable?.(index, 1)}
+                onFocus={() => setMapStopId(stop.id)}
+                onDetails={() => onSelectStop(stop)}
+                onSwap={() => onSwapStop(index)}
+                onMove={(direction) => onMoveStop(index, direction)}
+                onRemove={() => onRemoveStop(index)}
+              />
+            </div>
+          ))}
+          {stops.length === 0 && (
+            <div className="empty-state">
+              <h2>Your day is wide open.</h2>
+              <p>Add a stop to start planning this day.</p>
+            </div>
+          )}
+          {stops.some((stop) => isLiveVenue(stop.venue)) && (
+            <footer className="timeline-attribution">
+              <LiveVenueAttribution />
+            </footer>
+          )}
+        </section>
+        <div className="itinerary-map-panel">
+          <Suspense
+            fallback={
+              <p className="workspace-map map-loading" role="status">
+                Loading itinerary map…
+              </p>
+            }
+          >
+            <ItineraryMap
+              destination={'destination' in trip ? trip.destination : undefined}
+              stops={stops}
+              tripId={trip.id}
+              transportation={trip.transportation}
+              day={activeDay}
+              selectedId={selectedId}
+              onSelect={selectFromMap}
+              offline={offline}
+            />
+          </Suspense>
+        </div>
+      </div>
     </main>
   );
 }

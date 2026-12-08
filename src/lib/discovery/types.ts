@@ -94,6 +94,7 @@ export interface PlaceDiscovery {
 }
 
 export interface LocationSuggestion extends Coordinates, LocationMetadata {
+  resultType?: string;
   id: string;
   label: string;
   originalLabel?: string;

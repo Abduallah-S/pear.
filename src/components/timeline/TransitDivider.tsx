@@ -14,6 +14,7 @@ import {
   estimateTransportMinutes,
   type TransportChoice,
 } from '../../engine/recalculate';
+import { parseTime } from '../../engine/scheduleConstraints';
 import type { ScheduledStop, TravelEstimate, Venue } from '../../types/trip';
 import './TransitDivider.css';
 
@@ -50,6 +51,20 @@ function formatTravelDuration(minutes: number) {
   const hours = Math.floor(minutes / 60);
   const remainingMinutes = minutes % 60;
   return `${hours} hour${hours === 1 ? '' : 's'} ${remainingMinutes} min`;
+}
+
+function waitingMinutes(from?: ScheduledStop, to?: ScheduledStop) {
+  if (!from || !to?.travelFromPrevious) return 0;
+  try {
+    return Math.max(
+      0,
+      parseTime(to.arrivalTime) -
+        parseTime(from.departureTime) -
+        to.transitBufferMinutes,
+    );
+  } catch {
+    return 0;
+  }
 }
 
 export function TransitDivider({
@@ -146,6 +161,13 @@ export function TransitDivider({
   }
 
   const ModeIcon = modes[mode].icon;
+  const wait = waitingMinutes(from, to);
+  const buffer = to?.travelFromPrevious
+    ? Math.max(
+        0,
+        to.transitBufferMinutes - to.travelFromPrevious.durationMinutes,
+      )
+    : 15;
 
   return (
     <div
@@ -250,8 +272,18 @@ export function TransitDivider({
               <span className="transit-separator" aria-hidden="true">
                 ·
               </span>
-              <span className="transit-detail">15 min buffer</span>
+              <span className="transit-detail">{buffer} min buffer</span>
             </div>
+            {wait > 0 && (
+              <div className="transit-pill-segment">
+                <span className="transit-separator" aria-hidden="true">
+                  ·
+                </span>
+                <span className="transit-detail">
+                  {formatTravelDuration(wait)} wait
+                </span>
+              </div>
+            )}
             {directions && (
               <div className="transit-pill-segment">
                 <span className="transit-separator" aria-hidden="true">

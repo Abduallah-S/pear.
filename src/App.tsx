@@ -5,6 +5,7 @@ import {
   generateFromLivePool,
   generateWorldwideTrip,
   prepareLiveCandidates,
+  type WorldwideGenerationProgress,
 } from './lib/discovery/prepareGeneration';
 import {
   freshReportedHours,
@@ -12,15 +13,23 @@ import {
   withReportedOpeningHours,
 } from './lib/discovery/reportedHours';
 import type { LocationSuggestion } from './lib/discovery/types';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import {
   AlertCircle,
-  ArrowLeft,
   Bookmark,
   Check,
+  LogOut,
+  MapPin,
   Plus,
   Trash2,
-  User,
   WifiOff,
   X,
 } from 'lucide-react';
@@ -53,7 +62,7 @@ import {
   validateSavedSchedule,
   type ScheduleOptions,
 } from './engine/scheduleConstraints';
-import { buildManualAvailability, formatVenueHour } from './lib/venueFilters';
+import { buildManualAvailability } from './lib/venueFilters';
 import { loadTrip, saveTrip } from './lib/storage/dexieStorage';
 import { restoreTripPreferences } from './lib/storage/tripPreferences';
 import {
@@ -75,6 +84,11 @@ import {
 import { AuthModal } from './lib/storage/AuthModal';
 import { supabase } from './lib/storage/supabase';
 import { useSharedTrip } from './lib/storage/useSharedTrip';
+import { ActionMenu } from './components/shell/ActionMenu';
+import { AppHeader } from './components/shell/AppHeader';
+import { PearBrand } from './components/shell/PearBrand';
+import { ResumeTrip } from './components/onboarding/ResumeTrip';
+import { ConfirmationDialog } from './components/onboarding/ConfirmationDialog';
 import { TripSetupForm } from './components/onboarding/TripSetupForm';
 import {
   LeaveSharedTripDialog,
@@ -83,7 +97,8 @@ import {
   ShareTripDialog,
   TripSyncStatus,
 } from './components/sharing/TripSharing';
-import { TimelinePlanner } from './components/timeline/TimelinePlanner';
+
+import { SwapStopDialog } from './components/venues/SwapStopDialog';
 import { VenueModal } from './components/venues/VenueModal';
 import {
   isLiveVenue,
@@ -111,7 +126,35 @@ import type { AddStopSlideoutHandle } from './components/venues/AddStopSlideout'
 import './styles/layout.css';
 import './styles/shared.css';
 import './styles/responsive.css';
-const logoUrl = `${import.meta.env.BASE_URL}pear-logo.png`;
+const TimelinePlanner = lazy(async () => ({
+  default: (await import('./components/timeline/TimelinePlanner'))
+    .TimelinePlanner,
+}));
+const DestinationMap = lazy(
+  () => import('./components/onboarding/DestinationMap'),
+);
+const emptyDates: TripDateRange = { start: '', end: '' };
+const nycDestination: LocationSuggestion = {
+  ...DEFAULT_GENERATION_ANCHOR,
+  id: 'flatiron',
+  label: 'New York City',
+  city: 'New York City',
+  countryCode: 'us',
+};
+
+const generationStages: Record<WorldwideGenerationProgress['stage'], string> = {
+  searching: 'Finding places near your destination…',
+  'checking-hours': 'Checking when venues are open…',
+  building: 'Building your itinerary…',
+  retrying: 'Retrying venue requests…',
+  expanding: 'Looking farther for available venues…',
+};
+
+function rateLimitMessage(retryAt: number | undefined) {
+  return retryAt && retryAt > Date.now()
+    ? `Geoapify’s request limit was reached. Try again in about ${Math.ceil((retryAt - Date.now()) / 1000)} seconds.`
+    : 'Geoapify’s request limit was reached. Try again later.';
+}
 
 function createIdSuffix(): string {
   return typeof crypto.randomUUID === 'function'
@@ -125,14 +168,39 @@ function planningMessage(action: 'generate' | 'edit') {
     : 'That change does not fit the schedule. Try another venue or a different stop order.';
 }
 
+type TripConfirmation =
+  | { kind: 'replace'; existing: LocalItinerary; candidate: LocalItinerary }
+  | {
+      kind: 'open';
+      existing: LocalItinerary;
+      saved: SavedAccountItinerary;
+      userId: string;
+    }
+  | { kind: 'delete'; saved: SavedAccountItinerary; userId: string };
+
 function App() {
   const [localTrip, setLocalTrip] = useState<LocalItinerary | null>(null);
+  const [localSave, setLocalSave] = useState<{
+    trip: LocalItinerary;
+    status: 'saved' | 'failed';
+  }>();
   const [planningSelected, setPlanningSelected] = useState(false);
-  const [planningReplacement, setPlanningReplacement] = useState(false);
+  const [showLocalItinerary, setShowLocalItinerary] = useState(false);
+  const [editingPreferences, setEditingPreferences] = useState(false);
   const [explore, setExplore] = useState<'unopened' | 'open' | 'collapsed'>(
     'unopened',
   );
   const [savingGenerated, setSavingGenerated] = useState(false);
+  const generatedSaveLock = useRef(false);
+  const [confirmation, setConfirmation] = useState<TripConfirmation | null>(
+    null,
+  );
+  const [confirmationError, setConfirmationError] = useState<string | null>(
+    null,
+  );
+  const [confirmationBusy, setConfirmationBusy] = useState(false);
+  const confirmationLock = useRef(false);
+  const [replacementSignIn, setReplacementSignIn] = useState(false);
   useEffect(() => {
     if (explore === 'open')
       document.getElementById('explore-places')?.scrollIntoView();
@@ -145,29 +213,24 @@ function App() {
   const [catalogAttempt, setCatalogAttempt] = useState(0);
   const [planningError, setPlanningError] = useState<string | null>(null);
   const [planningNotice, setPlanningNotice] = useState('');
-  const [undatedDuration, setUndatedDuration] = useState<TripDuration>(2);
-  const [tripDates, setTripDates] = useState<TripDateRange>({
-    start: '',
-    end: '',
-  });
+  const [undatedDuration, setUndatedDuration] = useState<TripDuration>();
+  const [tripDates, setTripDates] = useState<TripDateRange>(emptyDates);
   const datedDuration = tripDateDuration(tripDates.start, tripDates.end);
   const plannedDuration =
     tripDates.start || tripDates.end ? datedDuration : undatedDuration;
   const [discoveryAnchor, setDiscoveryAnchor] =
     useState<LocationSuggestion | null>(null);
-  const [liveDestinationPending, setLiveDestinationPending] = useState(false);
   const [selectedPlaces, setSelectedPlaces] = useState<SelectedPlace[]>(() =>
     selectedPlacesStore.load(),
   );
   const selectedPlacesChanged = useRef(false);
   const [liveLoading, setLiveLoading] = useState(false);
+  const [liveProgress, setLiveProgress] =
+    useState<WorldwideGenerationProgress['stage']>();
   const liveRequest = useRef<AbortController | null>(null);
   const liveEditRequest = useRef<AbortController | null>(null);
-  const [pacing, setPacing] = useState<PacingStyle>('Moderate');
-  const [selectedCategories, setSelectedCategories] = useState<Category[]>([
-    'History',
-    'Food',
-  ]);
+  const [pacing, setPacing] = useState<PacingStyle | null>(null);
+  const [selectedCategories, setSelectedCategories] = useState<Category[]>([]);
   const [activeDay, setActiveDay] = useState(1);
   const [offline, setOffline] = useState(!navigator.onLine);
   const [selectedStopId, setSelectedStopId] = useState<string | null>(null);
@@ -202,6 +265,7 @@ function App() {
   const [shareError, setShareError] = useState<string | null>(null);
   const shared = useSharedTrip(offline);
   const hasEditLink = shared.linkId !== null;
+  const viewingItinerary = hasEditLink || showLocalItinerary;
   const sharedStatus = hasEditLink
     ? describeSharedStatus({
         offline,
@@ -216,6 +280,12 @@ function App() {
   const trip: LocalItinerary | null = hasEditLink
     ? (shared.snapshot?.trip ?? null)
     : localTrip;
+  const localStatus =
+    localSave?.trip !== localTrip
+      ? 'Saving locally…'
+      : localSave?.status === 'failed'
+        ? 'Local save failed'
+        : 'Saved locally';
   const accountTripIsSaved = Boolean(
     trip &&
     shared.session &&
@@ -300,18 +370,10 @@ function App() {
         if (!isMounted) return;
         if (savedTrip) {
           const preferences = restoreTripPreferences(savedTrip);
-          setLocalTrip({ ...savedTrip, ...preferences });
-          if (savedTrip.startDate) {
-            const end = tripDateAt(
-              savedTrip.startDate,
-              preferences.durationDays - 1,
-            );
-            if (end) setTripDates({ start: savedTrip.startDate, end });
-          } else {
-            setUndatedDuration(preferences.durationDays);
-          }
-          setPacing(preferences.pacing);
-          setSelectedCategories(preferences.selectedCategories);
+          const restored = { ...savedTrip, ...preferences };
+          persistedTrip.current = restored;
+          setLocalTrip(restored);
+          setLocalSave({ trip: restored, status: 'saved' });
         }
       })
       .catch((error) => {
@@ -385,10 +447,19 @@ function App() {
   useEffect(() => {
     if (isInitializing || !localTrip || localTrip === persistedTrip.current)
       return;
-    saveTrip(localTrip).catch((error) => {
-      console.error('Pear could not save the current trip.', error);
-      setStorageError('Failed to save trip updates to storage.');
-    });
+    let current = true;
+    saveTrip(localTrip)
+      .then(() => {
+        if (current) setLocalSave({ trip: localTrip, status: 'saved' });
+      })
+      .catch((error) => {
+        console.error('Pear could not save the current trip.', error);
+        setStorageError('Failed to save trip updates to storage.');
+        if (current) setLocalSave({ trip: localTrip, status: 'failed' });
+      });
+    return () => {
+      current = false;
+    };
   }, [localTrip, isInitializing]);
 
   useEffect(() => {
@@ -429,7 +500,7 @@ function App() {
 
   useEffect(
     () => () => liveEditRequest.current?.abort(),
-    [trip, activeDay, swappingStopId, planningReplacement, accountOpen],
+    [trip, activeDay, swappingStopId, viewingItinerary, accountOpen],
   );
 
   const existingStops =
@@ -483,6 +554,15 @@ function App() {
     }
   }
 
+  async function persistAccountCopy(
+    itinerary: LocalItinerary,
+    client: NonNullable<typeof supabase>,
+    userId: string,
+  ) {
+    await saveAccountItinerary(client, userId, itinerary);
+    setAccountSavedSnapshot({ userId, itinerary });
+  }
+
   async function saveCurrentTripToAccount() {
     const tripToSave = trip;
     const session = shared.session;
@@ -497,11 +577,7 @@ function App() {
     setSavingToAccount(true);
     setPlanningError(null);
     try {
-      await saveAccountItinerary(supabase, session.user.id, tripToSave);
-      setAccountSavedSnapshot({
-        userId: session.user.id,
-        itinerary: tripToSave,
-      });
+      await persistAccountCopy(tripToSave, supabase, session.user.id);
       setPlanningNotice('Itinerary saved to your account.');
     } catch (error) {
       console.error('Pear could not save the itinerary to Supabase.', error);
@@ -558,13 +634,6 @@ function App() {
     const client = supabase;
     const session = shared.session;
     if (!client || !session || offline || deletingAccountItineraryId) return;
-    if (
-      !window.confirm(
-        `Delete ${saved.itinerary.city} from your saved trips? This cannot be undone.`,
-      )
-    )
-      return;
-
     const userId = session.user.id;
     setDeletingAccountItineraryId(saved.itinerary.id);
     setAccountItinerariesError(null);
@@ -580,6 +649,7 @@ function App() {
           ? null
           : current,
       );
+      return true;
     } catch (error) {
       if (shared.session?.user.id !== userId) return;
       console.error(
@@ -596,16 +666,7 @@ function App() {
 
   async function openSavedAccountItinerary(saved: SavedAccountItinerary) {
     const nextTrip = saved.itinerary;
-    if (
-      openingAccountItineraryId ||
-      (localTrip &&
-        JSON.stringify(localTrip) !== JSON.stringify(nextTrip) &&
-        !window.confirm(
-          `Open ${nextTrip.city} and replace the current trip on this device? The saved copy in your account will remain.`,
-        ))
-    ) {
-      return;
-    }
+    if (openingAccountItineraryId) return;
 
     setOpeningAccountItineraryId(nextTrip.id);
     cancelLiveGeneration();
@@ -614,23 +675,11 @@ function App() {
       await saveTrip(nextTrip);
       persistedTrip.current = nextTrip;
       showGeneratedTrip(nextTrip);
-      setTripDates(
-        nextTrip.startDate
-          ? {
-              start: nextTrip.startDate,
-              end:
-                tripDateAt(nextTrip.startDate, nextTrip.durationDays - 1) ?? '',
-            }
-          : { start: '', end: '' },
-      );
-      setUndatedDuration(nextTrip.durationDays);
-      setPacing(nextTrip.pacing);
-      setSelectedCategories(nextTrip.selectedCategories);
-      if (hasEditLink) shared.leave();
       if (accountUserId) {
         setAccountSavedSnapshot({ userId: accountUserId, itinerary: nextTrip });
       }
       setAccountOpen(false);
+      return true;
     } catch (error) {
       console.error('Pear could not open the saved account itinerary.', error);
       setAccountItinerariesError(
@@ -645,7 +694,7 @@ function App() {
     shared.leave();
     setShareDialogOpen(false);
     setLeaveDialogOpen(false);
-    setPlanningReplacement(false);
+    setShowLocalItinerary(Boolean(localTrip));
     setSelectedStopId(null);
     setSwappingStopId(null);
     setPlanningError(null);
@@ -665,13 +714,92 @@ function App() {
     setLiveLoading(false);
   }
 
+  function restoreDraft(savedTrip: LocalItinerary) {
+    const end = savedTrip.startDate
+      ? tripDateAt(savedTrip.startDate, savedTrip.durationDays - 1)
+      : undefined;
+    setTripDates(
+      savedTrip.startDate && end
+        ? { start: savedTrip.startDate, end }
+        : emptyDates,
+    );
+    setUndatedDuration(
+      savedTrip.startDate ? undefined : savedTrip.durationDays,
+    );
+    setDiscoveryAnchor(
+      'destination' in savedTrip ? savedTrip.destination : nycDestination,
+    );
+    setPacing(savedTrip.pacing);
+    setSelectedCategories(savedTrip.selectedCategories);
+  }
+
+  function resetDraft() {
+    setTripDates(emptyDates);
+    setUndatedDuration(undefined);
+    setDiscoveryAnchor(null);
+    setPacing(null);
+    setSelectedCategories([]);
+    setEditingPreferences(false);
+  }
+
+  function showPlan() {
+    cancelLiveGeneration();
+    if (hasEditLink) shared.closeLink();
+    if (editingPreferences) resetDraft();
+    setAccountOpen(false);
+    setShowLocalItinerary(false);
+    setExplore((current) => (current === 'open' ? 'collapsed' : current));
+    setPlanningError(null);
+    setPlanningNotice('');
+    setSelectedStopId(null);
+    setSwappingStopId(null);
+    window.scrollTo(0, 0);
+  }
+
+  function startNewTrip() {
+    showPlan();
+    setExplore('unopened');
+    resetDraft();
+  }
+
+  function editTripPreferences() {
+    if (!trip) return;
+    showPlan();
+    setExplore('unopened');
+    restoreDraft(trip);
+    setEditingPreferences(true);
+  }
+
+  function showItinerary() {
+    cancelLiveGeneration();
+    setAccountOpen(false);
+    setShowLocalItinerary(true);
+    setExplore('unopened');
+    setPlanningError(null);
+  }
+
+  function openExplore() {
+    if (trip && viewingItinerary) {
+      if (accountOpen) {
+        showPlan();
+        setExplore('open');
+      } else {
+        addStopSlideoutRef.current?.open();
+      }
+      return;
+    }
+    setAccountOpen(false);
+    setExplore('open');
+  }
+
   function showGeneratedTrip(nextTrip: LocalItinerary) {
     if (hasEditLink) shared.leave();
     setShareDialogOpen(false);
     setLeaveDialogOpen(false);
     setLocalTrip(nextTrip);
-    if (!nextTrip.startDate) setUndatedDuration(nextTrip.durationDays);
-    setPlanningReplacement(false);
+    setLocalSave({ trip: nextTrip, status: 'saved' });
+    resetDraft();
+    setShowLocalItinerary(true);
     setExplore('unopened');
     setSelectedStopId(null);
     setPlanningError(null);
@@ -681,25 +809,116 @@ function App() {
     window.scrollTo(0, 0);
   }
 
-  async function saveGeneratedTrip(
-    nextTrip: LocalItinerary,
-    startDate?: string,
-  ) {
-    if (
-      localTrip &&
-      !window.confirm(`Replace your saved itinerary for ${localTrip.city}?`)
-    )
-      return;
-    const candidate = startDate ? { ...nextTrip, startDate } : nextTrip;
+  async function persistGeneratedTrip(candidate: LocalItinerary) {
+    if (generatedSaveLock.current) return;
+    generatedSaveLock.current = true;
     setSavingGenerated(true);
     try {
       await saveTrip(candidate);
       persistedTrip.current = candidate;
       showGeneratedTrip(candidate);
+      setPlanningSelected(false);
+    } finally {
+      generatedSaveLock.current = false;
+      setSavingGenerated(false);
+    }
+  }
+
+  async function saveGeneratedTrip(
+    nextTrip: LocalItinerary,
+    startDate?: string,
+  ) {
+    const candidate = startDate ? { ...nextTrip, startDate } : nextTrip;
+    if (localTrip) {
+      setConfirmation({ kind: 'replace', existing: localTrip, candidate });
+      return;
+    }
+    try {
+      await persistGeneratedTrip(candidate);
     } catch {
       setPlanningError('Pear could not save the new itinerary. Try again.');
+    }
+  }
+
+  function closeConfirmation() {
+    setConfirmation(null);
+    setConfirmationError(null);
+    setReplacementSignIn(false);
+  }
+
+  async function confirmTripAction() {
+    if (!confirmation || confirmationLock.current) return;
+    confirmationLock.current = true;
+    setConfirmationBusy(true);
+    setConfirmationError(null);
+    try {
+      if (
+        confirmation.kind !== 'replace' &&
+        shared.session?.user.id !== confirmation.userId
+      ) {
+        setConfirmationError('Your account changed. Cancel and try again.');
+        return;
+      }
+      if (
+        confirmation.kind !== 'delete' &&
+        localTrip !== confirmation.existing
+      ) {
+        setConfirmationError(
+          'The current itinerary changed. Cancel and try again.',
+        );
+        return;
+      }
+      if (confirmation.kind === 'replace') {
+        await persistGeneratedTrip(confirmation.candidate);
+      } else if (confirmation.kind === 'open') {
+        if (!(await openSavedAccountItinerary(confirmation.saved)))
+          throw new Error(
+            'Could not open this saved trip on this device. Try again.',
+          );
+      } else if (!(await deleteSavedAccountItinerary(confirmation.saved))) {
+        throw new Error('Could not delete this saved trip. Try again.');
+      }
+      closeConfirmation();
+    } catch (error) {
+      setConfirmationError(
+        confirmation.kind === 'replace'
+          ? 'Pear could not save the new itinerary. Try again.'
+          : error instanceof Error
+            ? error.message
+            : 'Could not update your saved trip. Try again.',
+      );
     } finally {
-      setSavingGenerated(false);
+      confirmationLock.current = false;
+      setConfirmationBusy(false);
+    }
+  }
+
+  async function saveReplacementCopy() {
+    if (
+      confirmation?.kind !== 'replace' ||
+      !supabase ||
+      !shared.session ||
+      offline ||
+      confirmationLock.current ||
+      confirmation.existing !== localTrip
+    )
+      return;
+    confirmationLock.current = true;
+    setConfirmationBusy(true);
+    setConfirmationError(null);
+    try {
+      await persistAccountCopy(
+        confirmation.existing,
+        supabase,
+        shared.session.user.id,
+      );
+    } catch {
+      setConfirmationError(
+        'Could not save the existing trip to your account. Try again.',
+      );
+    } finally {
+      confirmationLock.current = false;
+      setConfirmationBusy(false);
     }
   }
 
@@ -711,7 +930,16 @@ function App() {
   });
 
   const generate = async () => {
-    if (!catalog || liveRequest.current || !plannedDuration) return;
+    if (
+      !catalog ||
+      confirmation ||
+      generatedSaveLock.current ||
+      liveRequest.current ||
+      !plannedDuration ||
+      !pacing ||
+      !selectedCategories.length
+    )
+      return;
     try {
       await saveGeneratedTrip(
         generateTrip(
@@ -729,35 +957,34 @@ function App() {
     }
   };
 
-  const generationAnchor =
-    discoveryAnchor ??
-    (planningReplacement && trip && 'destination' in trip
-      ? trip.destination
-      : null);
   const worldwideDestination =
-    generationAnchor && !isInManhattan(generationAnchor)
-      ? generationAnchor
-      : null;
+    discoveryAnchor && !isInManhattan(discoveryAnchor) ? discoveryAnchor : null;
   const liveDisabledReason = offline
-    ? 'Live generation requires an internet connection. You can generate from the curated catalog.'
-    : liveDestinationPending ||
-        (worldwideDestination && !worldwideDestination.countryCode)
-      ? 'Choose a verified destination from the location suggestions.'
-      : !worldwideDestination && !catalog
-        ? 'The Manhattan planner needs the local catalog.'
-        : undefined;
+    ? 'Live generation requires a connection. The offline NYC catalog is available below.'
+    : !import.meta.env.VITE_GEOAPIFY_API_KEY?.trim()
+      ? 'Live search is unavailable because the provider is not configured.'
+      : worldwideDestination && !worldwideDestination.countryCode
+        ? 'Choose a verified destination from the location suggestions.'
+        : discoveryAnchor && !worldwideDestination && !catalog
+          ? 'The Manhattan planner needs the local catalog.'
+          : undefined;
 
   async function generateLive() {
     if (
       liveRequest.current ||
       liveDisabledReason ||
+      confirmation ||
+      generatedSaveLock.current ||
       !plannedDuration ||
+      !discoveryAnchor ||
+      !pacing ||
       !selectedCategories.length
     )
       return;
     const controller = new AbortController();
     liveRequest.current = controller;
     setLiveLoading(true);
+    setLiveProgress(undefined);
     setPlanningError(null);
     const context = generationContext();
     try {
@@ -774,6 +1001,13 @@ function App() {
             duration: plannedDuration,
             pace: pacing,
             interests: selectedCategories,
+            onProgress: ({ stage }) => {
+              if (
+                !controller.signal.aborted &&
+                liveRequest.current === controller
+              )
+                setLiveProgress(stage);
+            },
             knownVenues:
               worldwideAutomatic?.destination.id === worldwideDestination.id
                 ? worldwideAutomatic.days.flatMap((day) =>
@@ -798,11 +1032,7 @@ function App() {
               'Live search is not configured. You can still plan NYC with the curated catalog.',
             unauthorized:
               'Geoapify rejected the site’s key. Try the curated NYC planner.',
-            'rate-limited':
-              result.measurements.retryAt &&
-              result.measurements.retryAt > Date.now()
-                ? `Geoapify’s request limit was reached. Try again in about ${Math.ceil((result.measurements.retryAt - Date.now()) / 1000)} seconds.`
-                : 'Geoapify’s request limit was reached. Try again later.',
+            'rate-limited': rateLimitMessage(result.measurements.retryAt),
             'timed-out': 'The venue provider timed out. Retry the search.',
             'generation-timeout':
               'The itinerary could not be completed in the time allowed. Try fewer days or a lower pace.',
@@ -842,7 +1072,7 @@ function App() {
       if (!catalog) return;
       const pool = await prepareLiveCandidates(
         geoapifyDiscovery,
-        generationAnchor ?? DEFAULT_GENERATION_ANCHOR,
+        discoveryAnchor,
         selectedCategories,
         catalog.venues,
         controller.signal,
@@ -917,12 +1147,15 @@ function App() {
 
   async function saveSelectedTrip(candidate: SelectedItinerary) {
     const nextTrip = { ...candidate, lastUpdated: new Date().toISOString() };
-    await saveTrip(nextTrip);
-    persistedTrip.current = nextTrip;
-    showGeneratedTrip(nextTrip);
-    setTripDates({ start: '', end: '' });
-    setSelectedStopId(null);
-    setPlanningSelected(false);
+    if (localTrip) {
+      setConfirmation({
+        kind: 'replace',
+        existing: localTrip,
+        candidate: nextTrip,
+      });
+      return;
+    }
+    await persistGeneratedTrip(nextTrip);
   }
 
   function optionsForStops(
@@ -1034,7 +1267,7 @@ function App() {
       day,
     );
     const error = applyDay(day, () =>
-      recalculateEditedDay(trip, day, nextStops, options),
+      recalculateEditedDay(trip, day, nextStops, options, 'prefer'),
     );
     if (error) setPlanningError(error);
     return !error;
@@ -1082,22 +1315,55 @@ function App() {
     );
   };
 
-  const moveStop = (index: number, direction: -1 | 1) => {
-    if (!activeSchedule) return;
-    if (activeSchedule.stops[index].isMealSlot) {
-      setPlanningError('Meal anchors stay within their required windows.');
-      return;
-    }
+  function proposedMove(index: number, direction: -1 | 1) {
+    if (!activeSchedule || !trip) return { error: planningMessage('edit') };
+    if (hasEditLink && offline)
+      return { error: 'Reconnect to the internet to edit this shared trip.' };
+    const { stops, dayNumber } = activeSchedule;
+    const exact = stops[index].isMealSlot;
     let nextIndex = index + direction;
-    while (activeSchedule.stops[nextIndex]?.isMealSlot) nextIndex += direction;
-    if (nextIndex < 0 || nextIndex >= activeSchedule.stops.length) return;
-    const nextStops = [...activeSchedule.stops];
-    [nextStops[index], nextStops[nextIndex]] = [
-      nextStops[nextIndex],
-      nextStops[index],
-    ];
-    updateStops(nextStops);
-  };
+    if (!exact) while (stops[nextIndex]?.isMealSlot) nextIndex += direction;
+    const next = stops[nextIndex];
+    if (!next)
+      return {
+        error:
+          direction < 0
+            ? 'There is no earlier stop to move past.'
+            : 'There is no later stop to move past.',
+      };
+    if (exact && next.isMealSlot)
+      return { error: 'Lunch must stay before dinner.' };
+    const nextStops = [...stops];
+    [nextStops[index], nextStops[nextIndex]] = [next, nextStops[index]];
+    const options = transportScheduleOptions(
+      optionsForStops(nextStops, dayNumber),
+      trip.transportation,
+      dayNumber,
+    );
+    try {
+      return {
+        schedule: recalculateEditedDay(
+          trip,
+          dayNumber,
+          nextStops,
+          options,
+          exact ? 'exact' : 'prefer',
+        ),
+      };
+    } catch (error) {
+      return {
+        error: error instanceof Error ? error.message : planningMessage('edit'),
+      };
+    }
+  }
+
+  function moveStop(index: number, direction: -1 | 1) {
+    const { schedule, error } = proposedMove(index, direction);
+    const failure = schedule
+      ? applyDay(schedule.dayNumber, () => schedule)
+      : error;
+    if (failure) setPlanningError(failure);
+  }
 
   const addVenue = (venue: Venue, dayNumber = activeSchedule?.dayNumber) => {
     if (!trip || dayNumber === undefined) return false;
@@ -1192,17 +1458,18 @@ function App() {
             accessible.
           </div>
         )}
-        <header className="topbar setup-topbar">
-          <div className="brand">
-            <img className="brand-logo" src={logoUrl} alt="Pear" />
-          </div>
+        <header className="topbar">
+          <PearBrand />
         </header>
+        <p className="workspace-width setup-help" role="status">
+          Opening Pear and checking for saved trips…
+        </p>
       </div>
     );
   }
 
   const showSetup =
-    !accountOpen && !(hasEditLink && !trip) && (!trip || planningReplacement);
+    !accountOpen && !hasEditLink && (!trip || !viewingItinerary);
   const app = (
     <div
       inert={savingGenerated}
@@ -1284,104 +1551,35 @@ function App() {
           {shared.error && <button onClick={shared.retry}>Try again</button>}
         </div>
       )}
-      <header
-        className={trip ? 'topbar planner-topbar' : 'topbar setup-topbar'}
-      >
-        <div className="brand">
-          <img className="brand-logo" src={logoUrl} alt="Pear" />
-        </div>
-        <button
-          type="button"
-          className="ghost-button"
-          aria-current={accountOpen ? 'page' : undefined}
-          onClick={() => {
-            cancelLiveGeneration();
-            const opening = !accountOpen;
-            setAccountOpen(opening);
-            if (opening) void refreshAccountItineraries();
-          }}
-        >
-          {accountOpen ? (
-            <>
-              <ArrowLeft size={14} aria-hidden="true" />
-              <span>Back</span>
-            </>
-          ) : (
-            <>
-              <User size={14} aria-hidden="true" />
-              <span>{shared.session ? 'Account' : 'Sign up / Sign in'}</span>
-            </>
-          )}
-        </button>
-      </header>
+      <AppHeader
+        view={
+          accountOpen
+            ? 'account'
+            : hasEditLink && !trip
+              ? 'shared'
+              : showSetup
+                ? explore === 'open'
+                  ? 'explore'
+                  : 'plan'
+                : 'itinerary'
+        }
+        hasTrip={Boolean(trip)}
+        signedIn={Boolean(shared.session)}
+        onPlan={showPlan}
+        onItinerary={showItinerary}
+        onExplore={openExplore}
+        onAccount={() => {
+          cancelLiveGeneration();
+          const opening = !accountOpen;
+          setAccountOpen(opening);
+          if (opening) void refreshAccountItineraries();
+        }}
+      />
 
-      {trip && !accountOpen && (
-        <div className="trip-actions-bar">
-          {!planningReplacement && (
-            <TripSyncStatus
-              hasEditLink={hasEditLink}
-              status={sharedStatus}
-              onLeave={hasEditLink ? () => setLeaveDialogOpen(true) : undefined}
-            />
-          )}
-          <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
-            <button
-              type="button"
-              className="ghost-button"
-              disabled={offline || savingToAccount || accountTripIsSaved}
-              title={
-                accountTripIsSaved
-                  ? 'Saved to your account'
-                  : shared.session
-                    ? 'Save a copy to your account'
-                    : 'Sign in to save to your account'
-              }
-              onClick={() => void saveCurrentTripToAccount()}
-            >
-              {accountTripIsSaved ? (
-                <>
-                  <Check size={14} aria-hidden="true" />
-                  <span>Saved</span>
-                </>
-              ) : (
-                <>
-                  <Bookmark size={14} aria-hidden="true" />
-                  <span>{savingToAccount ? 'Saving…' : 'Save'}</span>
-                </>
-              )}
-            </button>
-            <ShareTripButton onClick={openShareDialog} />
-            <button
-              type="button"
-              className="ghost-button"
-              onClick={() => {
-                cancelLiveGeneration();
-                setPlanningError(null);
-                setExplore('unopened');
-                setPlanningReplacement(!planningReplacement);
-              }}
-            >
-              {planningReplacement ? (
-                <>
-                  <ArrowLeft size={14} aria-hidden="true" />
-                  <span>Back to itinerary</span>
-                </>
-              ) : (
-                <>
-                  <Plus size={14} aria-hidden="true" />
-                  <span>New trip</span>
-                </>
-              )}
-            </button>
-          </div>
-        </div>
-      )}
       {accountOpen ? (
         <main className="mx-auto mt-8 grid w-[calc(100%-2rem)] max-w-2xl gap-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
           <div>
-            <h1 className="text-2xl font-bold text-slate-900">
-              Your Pear account
-            </h1>
+            <h1 className="editorial-heading">Your Pear account</h1>
             <p className="mt-2 text-slate-700">
               {shared.session
                 ? 'Your account and saved itineraries.'
@@ -1463,31 +1661,53 @@ function App() {
                               openingAccountItineraryId !== null ||
                               deletingAccountItineraryId !== null
                             }
-                            onClick={() =>
-                              void openSavedAccountItinerary(saved)
-                            }
+                            onClick={() => {
+                              if (!accountUserId) return;
+                              if (
+                                localTrip &&
+                                JSON.stringify(localTrip) !==
+                                  JSON.stringify(saved.itinerary)
+                              )
+                                setConfirmation({
+                                  kind: 'open',
+                                  existing: localTrip,
+                                  saved,
+                                  userId: accountUserId,
+                                });
+                              else void openSavedAccountItinerary(saved);
+                            }}
                           >
                             {openingAccountItineraryId === saved.itinerary.id
                               ? 'Opening…'
                               : 'Open'}
                           </button>
-                          <button
-                            type="button"
-                            className="ghost-button account-trip-delete"
-                            aria-label={`Delete ${saved.itinerary.city} from saved trips`}
-                            title="Delete saved trip"
-                            disabled={
-                              offline ||
-                              loadingAccountItineraries ||
-                              deletingAccountItineraryId !== null ||
-                              openingAccountItineraryId !== null
-                            }
-                            onClick={() =>
-                              void deleteSavedAccountItinerary(saved)
-                            }
+                          <ActionMenu
+                            label={`Actions for ${saved.itinerary.city}`}
                           >
-                            <Trash2 size={17} aria-hidden="true" />
-                          </button>
+                            <button
+                              type="button"
+                              className="context-destructive"
+                              aria-label={`Delete ${saved.itinerary.city} from saved trips`}
+                              title="Delete saved trip"
+                              disabled={
+                                offline ||
+                                loadingAccountItineraries ||
+                                deletingAccountItineraryId !== null ||
+                                openingAccountItineraryId !== null
+                              }
+                              onClick={() => {
+                                if (accountUserId)
+                                  setConfirmation({
+                                    kind: 'delete',
+                                    saved,
+                                    userId: accountUserId,
+                                  });
+                              }}
+                            >
+                              <Trash2 size={17} aria-hidden="true" /> Delete
+                              saved trip
+                            </button>
+                          </ActionMenu>
                         </div>
                       </li>
                     ))}
@@ -1524,17 +1744,25 @@ function App() {
           onRetry={shared.retry}
           onClose={leaveSharedTrip}
         />
-      ) : !trip || planningReplacement ? (
-        <main className="setup-layout">
-          <section className="hero-copy">
-            <h1>Any city, planned in seconds.</h1>
-            <p className="hero-text">
-              Walkable routes · Works offline · Shareable
-            </p>
-          </section>
+      ) : !trip || !viewingItinerary ? (
+        <main
+          className="setup-layout workspace-width"
+          hidden={explore === 'open'}
+        >
           <TripSetupForm
+            editingPreferences={editingPreferences}
+            resumeTrip={
+              localTrip && !editingPreferences ? (
+                <ResumeTrip
+                  destination={localTrip.city}
+                  days={localTrip.durationDays}
+                  status={localStatus}
+                  onResume={showItinerary}
+                />
+              ) : undefined
+            }
             curatedAvailable={Boolean(catalog)}
-            liveWorldwide={Boolean(worldwideDestination)}
+            hasDestination={Boolean(discoveryAnchor)}
             durationDays={plannedDuration}
             tripDates={tripDates}
             pacing={pacing}
@@ -1562,123 +1790,172 @@ function App() {
               setPlanningNotice('Live generation cancelled.');
             }}
             liveLoading={liveLoading}
+            liveProgress={liveProgress && generationStages[liveProgress]}
             planningError={planningError}
             destination={
               <NearbyDiscovery
                 destinationOnly
                 offline={offline}
-                initialAnchor={
-                  generationAnchor ?? {
-                    ...DEFAULT_GENERATION_ANCHOR,
-                    id: 'flatiron',
-                    label: 'New York City',
-                  }
-                }
+                initialAnchor={discoveryAnchor ?? undefined}
                 {...selectionProps}
                 onAnchorChange={(value) => {
-                  if (!value || value.id !== generationAnchor?.id)
+                  if (!value || value.id !== discoveryAnchor?.id)
                     cancelLiveGeneration();
-                  setLiveDestinationPending(!value);
                   setDiscoveryAnchor(value);
                 }}
               />
             }
-            onExplore={() =>
-              setExplore(explore === 'open' ? 'collapsed' : 'open')
-            }
+            onExplore={openExplore}
             liveDisabledReason={liveDisabledReason}
           />
+          <Suspense
+            fallback={
+              <div className="workspace-map setup-map-loading" role="status">
+                Loading destination map…
+              </div>
+            }
+          >
+            {explore !== 'open' && (
+              <DestinationMap destination={discoveryAnchor} offline={offline} />
+            )}
+          </Suspense>
         </main>
       ) : (
-        <TimelinePlanner
-          key={shared.snapshot?.id ?? trip.id}
-          trip={trip}
-          activeDay={activeSchedule?.dayNumber ?? activeDay}
-          activeSchedule={activeSchedule}
-          onDayChange={(day) => {
-            setActiveDay(day);
-            setSwappingStopId(null);
-          }}
-          onSelectStop={(stop) => setSelectedStopId(stop.id)}
-          onMoveStop={moveStop}
-          onRemoveStop={removeStop}
-          onChangeTransport={changeTransport}
-          onSwapStop={(index) => {
-            setPlanningError(null);
-            setSwappingStopId(activeSchedule?.stops[index]?.id ?? null);
-          }}
-          nearbyDiscovery={
-            <NearbyDiscovery
-              className="nearby-discovery--slideout"
-              offline={offline}
-              searchOnOpen
-              {...selectionProps}
-              initialAnchor={
-                'destination' in trip
-                  ? trip.destination
-                  : lastActiveVenue
-                    ? { ...lastActiveVenue, label: lastActiveVenue.name }
-                    : (discoveryAnchor ?? undefined)
-              }
-              action={{
-                label: 'Add',
-                error: planningError,
-                dayNumbers: trip.days.map((day) => day.dayNumber),
-                activeDay: activeSchedule?.dayNumber,
-                resolve: resolvePlace,
-                availability: (venue) =>
-                  worldwideAutomatic
-                    ? undefined
-                    : activeAvailability?.[venue.id],
-                select: (venue, day) => selectLiveVenue(venue, day, addVenue),
-              }}
-            />
+        <Suspense
+          fallback={
+            <p className="workspace-width setup-help" role="status">
+              Opening your itinerary…
+            </p>
           }
-          addStopSlideoutRef={addStopSlideoutRef}
-        />
+        >
+          <TimelinePlanner
+            key={shared.snapshot?.id ?? trip.id}
+            trip={trip}
+            availabilityByVenue={activeAvailability}
+            offline={offline}
+            tripActions={
+              <div className="trip-actions">
+                {hasEditLink ? (
+                  <TripSyncStatus hasEditLink status={sharedStatus} />
+                ) : (
+                  <p role="status" className="trip-local-status">
+                    {accountTripIsSaved ? 'Saved to your account' : localStatus}
+                  </p>
+                )}
+                <div className="trip-action-buttons">
+                  <button
+                    type="button"
+                    className="ghost-button"
+                    disabled={offline || savingToAccount || accountTripIsSaved}
+                    title={
+                      accountTripIsSaved
+                        ? 'Saved to your account'
+                        : shared.session
+                          ? 'Save a copy to your account'
+                          : 'Sign in to save to your account'
+                    }
+                    onClick={() => void saveCurrentTripToAccount()}
+                  >
+                    {accountTripIsSaved ? (
+                      <>
+                        <Check size={14} aria-hidden="true" />
+                        <span>Saved</span>
+                      </>
+                    ) : (
+                      <>
+                        <Bookmark size={14} aria-hidden="true" />
+                        <span>{savingToAccount ? 'Saving…' : 'Save'}</span>
+                      </>
+                    )}
+                  </button>
+                  <ShareTripButton onClick={openShareDialog} />
+                  <ActionMenu label="Trip actions">
+                    <button type="button" onClick={startNewTrip}>
+                      <Plus size={15} aria-hidden="true" /> New trip
+                    </button>
+                    <button type="button" onClick={editTripPreferences}>
+                      Edit trip preferences
+                    </button>
+                    {hasEditLink && (
+                      <button
+                        type="button"
+                        onClick={() => setLeaveDialogOpen(true)}
+                      >
+                        <LogOut size={15} aria-hidden="true" /> Leave shared
+                        trip
+                      </button>
+                    )}
+                  </ActionMenu>
+                </div>
+              </div>
+            }
+            activeDay={activeSchedule?.dayNumber ?? activeDay}
+            activeSchedule={activeSchedule}
+            onDayChange={(day) => {
+              setActiveDay(day);
+              setSwappingStopId(null);
+            }}
+            onSelectStop={(stop) => setSelectedStopId(stop.id)}
+            onMoveStop={moveStop}
+            moveUnavailable={(index, direction) =>
+              proposedMove(index, direction).error
+            }
+            onRemoveStop={removeStop}
+            onChangeTransport={changeTransport}
+            onSwapStop={(index) => {
+              setPlanningError(null);
+              setSwappingStopId(activeSchedule?.stops[index]?.id ?? null);
+            }}
+            nearbyDiscovery={
+              <NearbyDiscovery
+                className="nearby-discovery--slideout"
+                offline={offline}
+                searchOnOpen
+                {...selectionProps}
+                initialAnchor={
+                  'destination' in trip
+                    ? trip.destination
+                    : lastActiveVenue
+                      ? { ...lastActiveVenue, label: lastActiveVenue.name }
+                      : (discoveryAnchor ?? undefined)
+                }
+                action={{
+                  label: 'Add',
+                  error: planningError,
+                  dayNumbers: trip.days.map((day) => day.dayNumber),
+                  activeDay: activeSchedule?.dayNumber,
+                  resolve: resolvePlace,
+                  availability: (venue) =>
+                    worldwideAutomatic
+                      ? undefined
+                      : activeAvailability?.[venue.id],
+                  select: (venue, day) => selectLiveVenue(venue, day, addVenue),
+                }}
+              />
+            }
+            addStopSlideoutRef={addStopSlideoutRef}
+          />
+        </Suspense>
       )}
       {showSetup && explore !== 'unopened' && (
         <div
           id="explore-places"
           hidden={explore !== 'open'}
-          className="mx-auto mb-8 w-[calc(100%-2rem)] max-w-[1080px]"
+          className="workspace-width explore-workspace"
         >
+          <h1 className="editorial-heading">Explore places</h1>
           <NearbyDiscovery
             key={trip?.id ?? 'setup'}
             offline={offline}
-            searchOnOpen
+            searchOnOpen={explore === 'open'}
             {...selectionProps}
-            initialAnchor={
-              trip && 'destination' in trip
-                ? trip.destination
-                : lastActiveVenue
-                  ? { ...lastActiveVenue, label: lastActiveVenue.name }
-                  : (discoveryAnchor ?? undefined)
-            }
-            action={
-              trip && !planningReplacement
-                ? {
-                    label: 'Add',
-                    error: planningError,
-                    dayNumbers: trip.days.map((day) => day.dayNumber),
-                    activeDay: activeSchedule?.dayNumber,
-                    resolve: resolvePlace,
-                    availability: (venue) =>
-                      worldwideAutomatic
-                        ? undefined
-                        : activeAvailability?.[venue.id],
-                    select: (venue, day) =>
-                      selectLiveVenue(venue, day, addVenue),
-                  }
-                : undefined
-            }
+            initialAnchor={discoveryAnchor ?? undefined}
           />
         </div>
       )}
       {planningSelected && (
         <SelectedTripDraft
           selections={selectedPlaces}
-          replacing={localTrip?.city}
           build={buildSelectedTrip}
           save={saveSelectedTrip}
           close={() => setPlanningSelected(false)}
@@ -1725,117 +2002,38 @@ function App() {
       )}
 
       {activeSwapStop && (
-        <div className="modal-backdrop" onClick={() => setSwappingStopId(null)}>
-          <div
-            className="venue-modal swap-modal"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <button
-              className="modal-close"
-              onClick={() => setSwappingStopId(null)}
-            >
-              <X size={18} />
-            </button>
-            <span className="category-label">
-              {activeSwapStop.venue.category}
-            </span>
-            <h2>Swap {activeSwapStop.venue.name}</h2>
-            <p>
-              {activeSwapStop.isMealSlot
-                ? 'Choose a Food venue for this protected meal.'
-                : 'Choose an activity from any category.'}{' '}
-              Times and travel will be recalculated.
-            </p>
-            {planningError && (
-              <div className="swap-error" role="alert">
-                <AlertCircle size={18} aria-hidden="true" />
-                <span>{planningError}</span>
-              </div>
-            )}
-
-            <details>
-              <summary>Find places nearby</summary>
-              <NearbyDiscovery
-                key={activeSwapStop.id}
-                offline={offline}
-                initialAnchor={{
-                  ...activeSwapStop.venue,
-                  label: activeSwapStop.venue.name,
-                }}
-                foodOnly={activeSwapStop.isMealSlot}
-                {...selectionProps}
-                action={{
-                  label: 'Swap in',
-                  resolve: resolvePlace,
-                  availability: (venue) => activeAvailability?.[venue.id],
-                  select: (venue) =>
-                    selectLiveVenue(venue, activeDay, handleSelectAlternative),
-                }}
-              />
-            </details>
-            <div
-              className="alternatives-list"
-              style={{
-                marginTop: '1rem',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: '0.75rem',
-              }}
-            >
-              {!catalog ? (
-                <p>
-                  {catalogError
-                    ? `Catalog unavailable: ${catalogError}`
-                    : 'Loading the local venue catalog…'}
-                </p>
-              ) : (
-                alternativeVenues.map((venue) => (
-                  <div
-                    key={venue.id}
-                    className="stop-card"
-                    style={{ cursor: 'pointer', padding: '0.85rem', margin: 0 }}
-                    onClick={() => handleSelectAlternative(venue)}
-                  >
-                    <h3>{venue.name}</h3>
-                    <p>{venue.address}</p>
-                    {(() => {
-                      const availability = manualAvailability[venue.id];
-
-                      return (
-                        <p className="swap-hours">
-                          <strong>Hours:</strong>{' '}
-                          {availability?.status === 'published'
-                            ? availability.intervals
-                                .map(([open, close]) => {
-                                  const closingLabel =
-                                    close % 1440 === 0 && close > open
-                                      ? 'midnight'
-                                      : formatVenueHour(close / 60);
-
-                                  return `${formatVenueHour(open / 60)}–${closingLabel}`;
-                                })
-                                .join(', ')
-                            : 'hours unavailable'}
-                        </p>
-                      );
-                    })()}
-                    <div className="modal-meta" style={{ marginTop: '0.5rem' }}>
-                      <span>{venue.category}</span>
-                      <span>{venue.dwellTimeMinutes} min visit</span>
-                      {!isLiveVenue(venue) && <span>{venue.costTier}</span>}
-                    </div>
-                  </div>
-                ))
-              )}
-              {catalog && alternativeVenues.length === 0 && (
-                <p>
-                  No unvisited {activeSwapStop.isMealSlot ? 'Food ' : ''}venues
-                  remain.
-                </p>
-              )}
-            </div>
-          </div>
-        </div>
+        <SwapStopDialog
+          stop={activeSwapStop}
+          catalogState={
+            catalog
+              ? null
+              : (catalogError ?? 'Loading the local venue catalog…')
+          }
+          alternatives={alternativeVenues}
+          availability={manualAvailability}
+          error={planningError}
+          onSwap={handleSelectAlternative}
+          onClose={() => setSwappingStopId(null)}
+        >
+          <NearbyDiscovery
+            key={activeSwapStop.id}
+            className="nearby-discovery--slideout"
+            offline={offline}
+            initialAnchor={{
+              ...activeSwapStop.venue,
+              label: activeSwapStop.venue.name,
+            }}
+            foodOnly={activeSwapStop.isMealSlot}
+            {...selectionProps}
+            action={{
+              label: 'Swap in',
+              resolve: resolvePlace,
+              availability: (venue) => activeAvailability?.[venue.id],
+              select: (venue) =>
+                selectLiveVenue(venue, activeDay, handleSelectAlternative),
+            }}
+          />
+        </SwapStopDialog>
       )}
     </div>
   );
@@ -1848,6 +2046,92 @@ function App() {
         </p>
       )}
       {app}
+      {confirmation && (
+        <ConfirmationDialog
+          title={
+            confirmation.kind === 'replace'
+              ? 'Ready for a new adventure?'
+              : confirmation.kind === 'open'
+                ? 'Open saved trip?'
+                : 'Delete saved trip?'
+          }
+          description={
+            confirmation.kind === 'replace'
+              ? 'Creating a new trip will replace the current itinerary on this device.'
+              : confirmation.kind === 'open'
+                ? `Opening ${confirmation.saved.itinerary.city} will replace ${confirmation.existing.city} on this device. The account copy will stay saved.`
+                : `Delete ${confirmation.saved.itinerary.city} from your account? This cannot be undone.`
+          }
+          confirmLabel={
+            confirmation.kind === 'replace'
+              ? 'Create new trip'
+              : confirmation.kind === 'open'
+                ? 'Open saved trip'
+                : 'Delete saved trip'
+          }
+          busy={confirmationBusy}
+          confirmDisabled={replacementSignIn && !shared.session}
+          error={confirmationError}
+          onCancel={closeConfirmation}
+          onConfirm={() => void confirmTripAction()}
+        >
+          {confirmation.kind === 'replace' && (
+            <div className="mt-4 grid gap-3">
+              <div className="flex items-center gap-3 rounded-xl border border-[var(--pear-border)] bg-white p-3">
+                <MapPin
+                  size={22}
+                  className="shrink-0 text-[var(--pear-forest)]"
+                  aria-hidden="true"
+                />
+                <div>
+                  <p className="font-semibold">{confirmation.existing.city}</p>
+                  <p className="text-sm text-[var(--pear-muted)]">
+                    {confirmation.existing.durationDays}-day trip · Saved
+                    locally
+                  </p>
+                </div>
+              </div>
+              {supabase &&
+                shared.authReady &&
+                !offline &&
+                (shared.session ? (
+                  accountSavedSnapshot?.userId === shared.session.user.id &&
+                  accountSavedSnapshot.itinerary === confirmation.existing ? (
+                    <p role="status">Existing trip saved to your account.</p>
+                  ) : (
+                    <button
+                      type="button"
+                      className="ghost-button justify-center"
+                      disabled={confirmationBusy}
+                      onClick={() => void saveReplacementCopy()}
+                    >
+                      Save existing trip to account
+                    </button>
+                  )
+                ) : replacementSignIn ? (
+                  <div className="grid gap-2">
+                    <AuthModal client={supabase} session={null} />
+                    <button
+                      type="button"
+                      className="ghost-button justify-self-start"
+                      onClick={() => setReplacementSignIn(false)}
+                    >
+                      Back to replacement options
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    className="ghost-button justify-center"
+                    onClick={() => setReplacementSignIn(true)}
+                  >
+                    Sign in &amp; save existing trip
+                  </button>
+                ))}
+            </div>
+          )}
+        </ConfirmationDialog>
+      )}
     </>
   );
 }

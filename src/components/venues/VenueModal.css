@@ -200,3 +200,8 @@
   border-radius: 999px;
   background: #9ab79d;
 }
+
+.venue-detail-media {
+  width: 88px;
+  margin-block: 10px;
+}

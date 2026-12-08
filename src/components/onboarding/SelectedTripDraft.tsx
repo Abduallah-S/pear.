@@ -13,7 +13,6 @@ import {
 
 interface SelectedTripDraftProps {
   selections: readonly SelectedPlace[];
-  replacing?: string;
   build: (
     destination: LocationSuggestion,
     stops: readonly PlannedPlace[],
@@ -25,7 +24,6 @@ interface SelectedTripDraftProps {
 
 export function SelectedTripDraft({
   selections,
-  replacing,
   build,
   save,
   close,
@@ -37,9 +35,9 @@ export function SelectedTripDraft({
   const [destinationId, setDestinationId] = useState(
     selections[0]?.destination.id,
   );
-  const [proposal, setProposal] = useState<SelectedItinerary>();
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const submission = useRef(false);
   const dialog = useRef<HTMLDialogElement>(null);
   const destinations = [
     ...new Map(
@@ -68,13 +66,12 @@ export function SelectedTripDraft({
   }
 
   async function submit() {
-    if (!destination || busy) return;
+    if (!destination || submission.current) return;
+    submission.current = true;
     setBusy(true);
     setError('');
     try {
-      const candidate = proposal ?? (await build(destination, group, duration));
-      if (replacing && !proposal) setProposal(candidate);
-      else await save(candidate);
+      await save(await build(destination, group, duration));
     } catch (failure) {
       setError(
         failure instanceof Error
@@ -82,6 +79,7 @@ export function SelectedTripDraft({
           : 'Pear could not create this itinerary.',
       );
     } finally {
+      submission.current = false;
       setBusy(false);
     }
   }
@@ -99,142 +97,135 @@ export function SelectedTripDraft({
       <h2 id="selected-trip-title" className="text-xl font-bold">
         Plan selected places
       </h2>
-      {proposal ? (
-        <p className="my-4">
-          Replace your itinerary for {replacing} with {proposal.city}? Your
-          saved place selections will still be available.
-        </p>
-      ) : (
-        <fieldset disabled={busy} className="my-4 grid gap-3">
-          <label className="grid gap-1">
-            Destination
-            <select
-              className="rounded border p-2"
-              value={destinationId}
-              onChange={(event) => setDestinationId(event.target.value)}
-            >
-              {destinations.map(({ id, label }) => (
-                <option key={id} value={id}>
-                  {label}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="grid gap-1">
-            Trip duration
-            <select
-              className="rounded border p-2"
-              value={duration}
-              onChange={(event) => {
-                const days = Number(event.target.value);
-                if (isTripDuration(days)) {
-                  setDuration(days);
-                  setRows((current) =>
-                    current.map((row) =>
-                      row.day > days ? { ...row, day: days } : row,
-                    ),
-                  );
-                }
-              }}
-            >
-              {TRIP_DURATIONS.map((days) => (
-                <option key={days} value={days}>
-                  {days} {days === 1 ? 'day' : 'days'}
-                </option>
-              ))}
-            </select>
-          </label>
-          {Array.from({ length: duration }, (_, day) => day + 1).map((day) => {
-            const dayRows = group.filter((row) => row.day === day);
-            return (
-              <section key={day} aria-label={`Draft day ${day}`}>
-                <h3 className="mb-2 font-semibold">Day {day}</h3>
-                {dayRows.map((row, position) => {
-                  const index = rows.indexOf(row);
-                  return (
-                    <div
-                      key={row.place.id}
-                      className="mb-2 grid gap-2 rounded border border-slate-200 p-3"
-                    >
-                      <strong>{row.place.name}</strong>
-                      <div className="flex flex-wrap items-center gap-2">
+      <fieldset disabled={busy} className="my-4 grid gap-3">
+        <label className="grid gap-1">
+          Destination
+          <select
+            className="rounded border p-2"
+            value={destinationId}
+            onChange={(event) => setDestinationId(event.target.value)}
+          >
+            {destinations.map(({ id, label }) => (
+              <option key={id} value={id}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="grid gap-1">
+          Trip duration
+          <select
+            className="rounded border p-2"
+            value={duration}
+            onChange={(event) => {
+              const days = Number(event.target.value);
+              if (isTripDuration(days)) {
+                setDuration(days);
+                setRows((current) =>
+                  current.map((row) =>
+                    row.day > days ? { ...row, day: days } : row,
+                  ),
+                );
+              }
+            }}
+          >
+            {TRIP_DURATIONS.map((days) => (
+              <option key={days} value={days}>
+                {days} {days === 1 ? 'day' : 'days'}
+              </option>
+            ))}
+          </select>
+        </label>
+        {Array.from({ length: duration }, (_, day) => day + 1).map((day) => {
+          const dayRows = group.filter((row) => row.day === day);
+          return (
+            <section key={day} aria-label={`Draft day ${day}`}>
+              <h3 className="mb-2 font-semibold">Day {day}</h3>
+              {dayRows.map((row, position) => {
+                const index = rows.indexOf(row);
+                return (
+                  <div
+                    key={row.place.id}
+                    className="mb-2 grid gap-2 rounded border border-slate-200 p-3"
+                  >
+                    <strong>{row.place.name}</strong>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <select
+                        aria-label={`Day for ${row.place.name}`}
+                        className="rounded border p-2"
+                        value={row.day}
+                        onChange={(event) =>
+                          update(index, { day: Number(event.target.value) })
+                        }
+                      >
+                        {Array.from({ length: duration }, (_, offset) => (
+                          <option key={offset} value={offset + 1}>
+                            Day {offset + 1}
+                          </option>
+                        ))}
+                      </select>
+                      {row.place.categories.includes('Food') && (
                         <select
-                          aria-label={`Day for ${row.place.name}`}
+                          aria-label={`Meal for ${row.place.name}`}
                           className="rounded border p-2"
-                          value={row.day}
-                          onChange={(event) =>
-                            update(index, { day: Number(event.target.value) })
-                          }
-                        >
-                          {Array.from({ length: duration }, (_, offset) => (
-                            <option key={offset} value={offset + 1}>
-                              Day {offset + 1}
-                            </option>
-                          ))}
-                        </select>
-                        {row.place.categories.includes('Food') && (
-                          <select
-                            aria-label={`Meal for ${row.place.name}`}
-                            className="rounded border p-2"
-                            value={row.meal}
-                            onChange={(event) => {
-                              const meal = event.target.value;
-                              if (
-                                meal === '' ||
-                                meal === 'lunch' ||
-                                meal === 'dinner'
-                              )
-                                update(index, { meal });
-                            }}
-                          >
-                            <option value="">Activity</option>
-                            <option value="lunch">Protected lunch</option>
-                            <option value="dinner">Protected dinner</option>
-                          </select>
-                        )}
-                        <button
-                          type="button"
-                          className="ghost-button"
-                          disabled={!position}
-                          aria-label={`Move ${row.place.name} up`}
-                          onClick={() =>
-                            move(index, rows.indexOf(dayRows[position - 1]))
-                          }
-                        >
-                          Up
-                        </button>
-                        <button
-                          type="button"
-                          className="ghost-button"
-                          disabled={position === dayRows.length - 1}
-                          aria-label={`Move ${row.place.name} down`}
-                          onClick={() =>
-                            move(index, rows.indexOf(dayRows[position + 1]))
-                          }
-                        >
-                          Down
-                        </button>
-                        <button
-                          type="button"
-                          className="ghost-button"
-                          aria-label={`Remove ${row.place.name} from draft`}
-                          onClick={() =>
-                            setRows((current) =>
-                              current.filter((item) => item !== row),
+                          value={row.meal}
+                          onChange={(event) => {
+                            const meal = event.target.value;
+                            if (
+                              meal === '' ||
+                              meal === 'lunch' ||
+                              meal === 'dinner'
                             )
-                          }
+                              update(index, { meal });
+                          }}
                         >
-                          Remove
-                        </button>
-                      </div>
+                          <option value="">Activity</option>
+                          <option value="lunch">Protected lunch</option>
+                          <option value="dinner">Protected dinner</option>
+                        </select>
+                      )}
+                      <button
+                        type="button"
+                        className="ghost-button"
+                        disabled={!position}
+                        aria-label={`Move ${row.place.name} up`}
+                        onClick={() =>
+                          move(index, rows.indexOf(dayRows[position - 1]))
+                        }
+                      >
+                        Up
+                      </button>
+                      <button
+                        type="button"
+                        className="ghost-button"
+                        disabled={position === dayRows.length - 1}
+                        aria-label={`Move ${row.place.name} down`}
+                        onClick={() =>
+                          move(index, rows.indexOf(dayRows[position + 1]))
+                        }
+                      >
+                        Down
+                      </button>
+                      <button
+                        type="button"
+                        className="ghost-button"
+                        aria-label={`Remove ${row.place.name} from draft`}
+                        onClick={() =>
+                          setRows((current) =>
+                            current.filter((item) => item !== row),
+                          )
+                        }
+                      >
+                        Remove
+                      </button>
                     </div>
-                  );
-                })}
-              </section>
-            );
-          })}
-        </fieldset>
-      )}
+                  </div>
+                );
+              })}
+            </section>
+          );
+        })}
+      </fieldset>
       {error && (
         <p role="alert" className="my-3 text-red-800">
           {error}
@@ -247,26 +238,15 @@ export function SelectedTripDraft({
           disabled={busy || !group.length}
           onClick={() => void submit()}
         >
-          {busy
-            ? 'Working…'
-            : proposal
-              ? 'Replace itinerary'
-              : 'Create itinerary'}
+          {busy ? 'Working…' : 'Create itinerary'}
         </button>
         <button
           type="button"
           className="ghost-button"
           disabled={busy}
-          onClick={
-            proposal
-              ? () => {
-                  setProposal(undefined);
-                  setError('');
-                }
-              : close
-          }
+          onClick={close}
         >
-          {proposal ? 'Back to draft' : 'Cancel'}
+          Cancel
         </button>
       </div>
     </dialog>

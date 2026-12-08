@@ -23,6 +23,16 @@ export interface DiscoveryCacheEntry {
 }
 
 const DISCOVERY_CACHE_LIMIT = 256;
+export const PHOTO_CACHE_PREFIX = 'venue-photo:';
+const PHOTO_CACHE_LIMIT = 256;
+export const ROUTE_CACHE_PREFIX = 'itinerary-route:';
+const ROUTE_CACHE_LIMIT = 128;
+
+function cachePartition(key: string) {
+  if (key.startsWith(PHOTO_CACHE_PREFIX)) return PHOTO_CACHE_PREFIX;
+  if (key.startsWith(ROUTE_CACHE_PREFIX)) return ROUTE_CACHE_PREFIX;
+  return 'discovery';
+}
 
 export class PearDatabase extends Dexie {
   trips!: Table<StoredTripRecord, string>;
@@ -71,12 +81,19 @@ export async function writeDiscoveryCache(entry: DiscoveryCacheEntry) {
         .belowOrEqual(Date.now())
         .delete();
       await db.discoveryCache.put(entry);
-      const excess = (await db.discoveryCache.count()) - DISCOVERY_CACHE_LIMIT;
+      const namespace = cachePartition(entry.key);
+      const partition = db.discoveryCache
+        .orderBy('expiresAt')
+        .filter((row) => cachePartition(row.key) === namespace);
+      const limit =
+        namespace === PHOTO_CACHE_PREFIX
+          ? PHOTO_CACHE_LIMIT
+          : namespace === ROUTE_CACHE_PREFIX
+            ? ROUTE_CACHE_LIMIT
+            : DISCOVERY_CACHE_LIMIT;
+      const excess = (await partition.count()) - limit;
       if (excess > 0) {
-        const keys = await db.discoveryCache
-          .orderBy('expiresAt')
-          .limit(excess)
-          .primaryKeys();
+        const keys = await partition.limit(excess).primaryKeys();
         await db.discoveryCache.bulkDelete(keys);
       }
     });

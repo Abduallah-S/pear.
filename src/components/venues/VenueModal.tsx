@@ -8,6 +8,7 @@ import {
 } from '../../lib/venueFilters';
 import type { ScheduledStop } from '../../types/trip';
 import './VenueModal.css';
+import { VenueMedia } from './VenueMedia';
 import type { ManualVenueAvailability } from '../../lib/venueFilters';
 
 interface VenueModalProps {
@@ -128,6 +129,9 @@ export function VenueModal({ stop, onClose, availability }: VenueModalProps) {
       </button>
       <span className="category-label">{stop.venue.category}</span>
       <h2 id="venue-title">{stop.venue.name}</h2>
+      <div className="venue-detail-media">
+        <VenueMedia venue={stop.venue} meal={stop.isMealSlot} />
+      </div>
       {description && <p className="venue-description">{description}</p>}
       <div className="hours-block">
         <strong className="block">
@@ -143,6 +147,7 @@ export function VenueModal({ stop, onClose, availability }: VenueModalProps) {
               ? 'Hours unverified'
               : 'Hours unavailable'}
         </p>
+        {availability?.message && <p>{availability.message}</p>}
         {availability?.status === 'published' && (
           <p
             role="status"
@@ -163,7 +168,7 @@ export function VenueModal({ stop, onClose, availability }: VenueModalProps) {
           {formatVisitDuration(stop.venue.dwellTimeMinutes)}
           {isLiveVenue(stop.venue) ? '' : ' visit'}
         </span>
-        {price && <span>{price}</span>}
+        <span>{price ?? 'Admission price unverified'}</span>
       </div>
       <a
         className="primary-button map-link"

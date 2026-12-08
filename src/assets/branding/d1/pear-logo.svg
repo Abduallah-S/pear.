@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 144 48" aria-labelledby="title">
+  <title id="title">Pear</title>
+  <style>
+    .wordmark { fill: #365737 }
+    @media (prefers-color-scheme: dark) { .wordmark { fill: #F8F8EE } }
+  </style>
+  <rect width="48" height="48" rx="10.5" fill="#365737"/>
+  <g transform="scale(.75)">
+    <path d="M32 23c-1-5 1-9 5-12" fill="none" stroke="#A8C66C" stroke-width="3" stroke-linecap="round"/>
+    <path d="M35 18c4-7 10-8 15-6-3 7-9 9-15 6Z" fill="#F8F8EE"/>
+    <path fill="#A8C66C" fill-rule="evenodd" d="M32 21c-7 0-8 8-12 14-3 4-6 7-6 12 0 8 8 12 18 12s18-4 18-12c0-5-3-8-6-12-4-6-5-14-12-14Zm0 15a6 6 0 1 0 0 12 6 6 0 0 0 0-12Z" transform="translate(3 2) scale(.9)"/>
+  </g>
+  <path class="wordmark" fill-rule="evenodd" d="M56 16h5v3c2-2 5-4 8-4 6 0 10 5 10 11s-4 11-10 11c-3 0-6-1-8-4v10h-5V16Zm12 4c-4 0-7 2-7 6s3 6 7 6 6-2 6-6-2-6-6-6Zm34 8H86c1 3 3 5 7 5 2 0 4-1 5-3l4 2c-2 3-5 5-9 5-7 0-12-5-12-11s5-11 11-11 10 4 10 10v3Zm-16-4h11c0-3-2-5-5-5s-5 2-6 5Zm19-4c2-3 5-5 10-5 6 0 9 3 9 9v12h-5v-3c-2 3-4 4-8 4s-7-3-7-7 3-6 8-7l7-1c0-2-2-3-4-3-3 0-5 1-6 3l-4-2Zm14 6-6 1c-2 0-4 1-4 3s1 3 4 3 6-2 6-5v-2Zm8-10h5v4c2-4 5-5 8-4v5c-6-1-8 2-8 6v9h-5V16Z" transform="translate(1 0) scale(.97 1)"/>
+  <circle class="wordmark" cx="140" cy="33.5" r="3"/>
+</svg>

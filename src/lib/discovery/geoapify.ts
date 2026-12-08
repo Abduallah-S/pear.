@@ -1,9 +1,23 @@
 import { calculateDistanceMiles } from '../../engine/haversine';
+import {
+  createItineraryRouteResolver,
+  parseRouteResponse,
+  routeParameters,
+  type RouteResult,
+} from './itineraryRouting';
+import { subscribeToLookup, type PendingLookup } from './pendingLookup';
 import { GEOAPIFY_CATEGORIES, mapGeoapifyCategories } from './categories';
 import { DISCOVERY_LANGUAGE } from './language';
 import {
+  commonsFile,
+  readVenuePhotoReferences,
+  type VenuePhotoReferences,
+} from './venuePhotoEvidence';
+import type { VenuePhotoIdentity } from './venuePhotoVerification';
+import {
   readDiscoveryCache,
   writeDiscoveryCache,
+  PHOTO_CACHE_PREFIX,
   type DiscoveryCacheEntry,
 } from '../storage/dexieStorage';
 import {
@@ -28,6 +42,7 @@ import type {
 
 const PAGE_SIZE = 20;
 const REQUEST_SPACING_MS = 334;
+const MAX_ROUTING_IN_FLIGHT = 2;
 const TIMEOUT_MS = 8_000;
 const PLACES_TIMEOUT_MS = 12_000;
 const DETAILS_PATH = '/v2/place-details';
@@ -45,15 +60,28 @@ const MAX_CACHE_CHARS = 65_536;
 const HOUR_MS = 3_600_000;
 const SEARCH_CACHE_MS = HOUR_MS / 4;
 
+interface PlacePhotoHints {
+  references: VenuePhotoReferences;
+  osm?: string;
+  countryCode?: string;
+}
+
 interface GeoapifyOptions {
   apiKey?: string;
   fetcher?: typeof fetch;
 }
 
-interface PendingSearch<Result> {
-  controller: AbortController;
-  result: Promise<Result>;
-  subscribers: number;
+type DispatchTurn =
+  | { kind: 'start' | 'aborted' | 'budget-exhausted' }
+  | { kind: 'rate-limited'; retryAt: number };
+type RequestFailure =
+  | { kind: 'aborted' | 'timed-out' | 'unauthorized' | 'unavailable' }
+  | { kind: 'rate-limited'; retryAt: number };
+
+interface QueuedRequest {
+  routing: boolean;
+  permit?: () => boolean;
+  finish: (turn: DispatchTurn) => void;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -76,6 +104,104 @@ function shortDescription(value: unknown): string | undefined {
 function rawProperties(entry: Record<string, unknown>) {
   const datasource = isRecord(entry.datasource) ? entry.datasource : undefined;
   return datasource && isRecord(datasource.raw) ? datasource.raw : undefined;
+}
+
+function osmObject(properties: Record<string, unknown>) {
+  const raw = rawProperties(properties);
+  const type = raw?.osm_type;
+  const id = raw?.osm_id;
+  if (
+    (type === 'n' || type === 'w' || type === 'r') &&
+    (typeof id === 'number' || typeof id === 'string') &&
+    /^[1-9]\d*$/.test(String(id))
+  )
+    return `${type}:${id}`;
+}
+
+function placePhotoHints(
+  properties: Record<string, unknown>,
+): PlacePhotoHints | undefined {
+  const media = isRecord(properties.wiki_and_media)
+    ? properties.wiki_and_media
+    : undefined;
+  const raw = rawProperties(properties);
+  const wikidata = media?.wikidata ?? raw?.wikidata;
+  const wikipedia = media?.wikipedia ?? raw?.wikipedia;
+  const brandWikidata = raw?.['brand:wikidata'] ?? properties['brand:wikidata'];
+  const brandWikipedia =
+    raw?.['brand:wikipedia'] ?? properties['brand:wikipedia'];
+  const references = readVenuePhotoReferences({
+    wikidata,
+    wikipedia,
+    file:
+      commonsFile(media?.wikimedia_commons ?? raw?.wikimedia_commons) ??
+      commonsFile(media?.image ?? raw?.image),
+  });
+  if (!references) return;
+  if (
+    (raw?.wikidata && media?.wikidata && raw.wikidata !== media.wikidata) ||
+    (raw?.wikipedia && media?.wikipedia && raw.wikipedia !== media.wikipedia) ||
+    (references.wikidata && references.wikidata === brandWikidata) ||
+    (references.wikipedia && references.wikipedia === brandWikipedia)
+  )
+    return;
+  return {
+    references,
+    osm: osmObject(properties),
+    countryCode: locationMetadata(properties).countryCode,
+  };
+}
+
+function readPlacePhotoHints(payload: unknown, id: string, osm?: string) {
+  return readMatchingPhotoHints(
+    payload,
+    (properties) =>
+      properties.place_id === id ||
+      Boolean(osm && osmObject(properties) === osm),
+  );
+}
+
+function readMatchingPhotoHints(
+  payload: unknown,
+  matches: (properties: Record<string, unknown>) => boolean,
+) {
+  if (!isRecord(payload) || !Array.isArray(payload.features)) return;
+  const matchesDetails: Record<string, unknown>[] = [];
+  for (const feature of payload.features as unknown[]) {
+    if (!isRecord(feature) || !isRecord(feature.properties)) continue;
+    const properties = feature.properties;
+    if (properties.feature_type === 'details' && matches(properties))
+      matchesDetails.push(properties);
+  }
+  if (matchesDetails.length === 1) return placePhotoHints(matchesDetails[0]);
+}
+
+function comparableAddress(value: string | undefined) {
+  return value
+    ?.normalize('NFKC')
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .trim();
+}
+
+function matchesCoordinatePhotoVenue(
+  properties: Record<string, unknown>,
+  venue: VenuePhotoIdentity,
+) {
+  const address = comparableAddress(venue.address?.split(',')[0]);
+  const street = nonempty(properties.street);
+  const number = nonempty(properties.housenumber);
+  const reported =
+    street && number
+      ? `${number} ${street}`
+      : nonempty(properties.address_line1);
+  return Boolean(
+    address &&
+    /^\d+[a-z]?\s/u.test(address) &&
+    comparableAddress(reported) === address &&
+    comparableAddress(nonempty(properties.name)) ===
+      comparableAddress(venue.name),
+  );
 }
 
 function originalName(
@@ -258,8 +384,10 @@ function parseLocations(payload: unknown): LocationResult {
       nonempty(raw?.['formatted:local']) ??
       nonempty(raw?.name) ??
       nonempty(entry.name);
+    const resultType = nonempty(entry.result_type);
     suggestions.set(id, {
       id,
+      ...(resultType && { resultType }),
       label,
       ...(originalLabel && originalLabel !== label && { originalLabel }),
       lat,
@@ -313,36 +441,107 @@ function retryTime(value: string | null): number {
     : now + COOLDOWN_MS;
 }
 
-function sleep(delay: number, signal: AbortSignal): Promise<void> {
-  if (delay <= 0 || signal.aborted) return Promise.resolve();
-  return new Promise((resolve) => {
-    const timer = setTimeout(finish, delay);
-    signal.addEventListener('abort', finish, { once: true });
-
-    function finish() {
-      clearTimeout(timer);
-      signal.removeEventListener('abort', finish);
-      resolve();
-    }
-  });
-}
-
 export function createGeoapifyDiscovery({
   apiKey = import.meta.env.VITE_GEOAPIFY_API_KEY,
   fetcher = fetch,
-}: GeoapifyOptions = {}): PlaceDiscovery {
+}: GeoapifyOptions = {}): PlaceDiscovery & {
+  resolveRoute: ReturnType<typeof createItineraryRouteResolver>;
+  readCachedVenuePhotoHints(
+    id: string,
+    signal: AbortSignal,
+  ): Promise<PlacePhotoHints | undefined>;
+  lookupVenuePhotoHints(
+    venue: VenuePhotoIdentity,
+    signal: AbortSignal,
+    observe?: DiscoveryLookup,
+  ): Promise<
+    | { kind: 'details'; hints?: PlacePhotoHints }
+    | {
+        kind:
+          | 'missing-key'
+          | 'aborted'
+          | 'timed-out'
+          | 'unauthorized'
+          | 'unavailable'
+          | 'rate-limited';
+      }
+  >;
+} {
   const key = apiKey?.trim();
   const cache = new Map<string, DiscoveryCacheEntry>();
-  const nearby = new Map<string, PendingSearch<NearbyResult>>();
-  const details = new Map<string, PendingSearch<PlaceHoursResult>>();
-  const locations = new Map<string, PendingSearch<LocationResult>>();
+  const nearby = new Map<string, PendingLookup<NearbyResult>>();
+  const details = new Map<string, PendingLookup<PlaceHoursResult>>();
+  const locations = new Map<string, PendingLookup<LocationResult>>();
+  const photoHints = new Map<
+    string,
+    { expiresAt: number; hints: PlacePhotoHints }
+  >();
   let nextStart = 0;
   let retryAt = 0;
-  let queue = Promise.resolve();
+  const queue: QueuedRequest[] = [];
+  let dispatchTimer: ReturnType<typeof setTimeout> | undefined;
+  let routingInFlight = 0;
 
-  async function request<
-    T extends NearbyResult | LocationResult | PlaceHoursResult,
-  >(
+  function queueDispatch() {
+    if (dispatchTimer !== undefined || queue.length === 0) return;
+    if (
+      routingInFlight >= MAX_ROUTING_IN_FLIGHT &&
+      queue.every(({ routing }) => routing)
+    )
+      return;
+    dispatchTimer = setTimeout(dispatch, Math.max(0, nextStart - Date.now()));
+  }
+
+  function dispatch() {
+    dispatchTimer = undefined;
+    if (retryAt > Date.now()) {
+      for (const entry of queue.splice(0))
+        entry.finish({ kind: 'rate-limited', retryAt });
+      return;
+    }
+    const primary = queue.findIndex(({ routing }) => !routing);
+    if (primary < 0 && routingInFlight >= MAX_ROUTING_IN_FLIGHT) return;
+    const [entry] = queue.splice(Math.max(0, primary), 1);
+    if (!entry) return;
+    if (entry.permit && !entry.permit()) {
+      entry.finish({ kind: 'budget-exhausted' });
+    } else {
+      if (entry.routing) routingInFlight++;
+      nextStart = Date.now() + REQUEST_SPACING_MS;
+      entry.finish({ kind: 'start' });
+    }
+    queueDispatch();
+  }
+
+  function awaitDispatch(signal: AbortSignal, permit?: () => boolean) {
+    return new Promise<DispatchTurn>((resolve) => {
+      if (signal.aborted) return resolve({ kind: 'aborted' });
+      if (retryAt > Date.now())
+        return resolve({ kind: 'rate-limited', retryAt });
+      const entry: QueuedRequest = {
+        routing: Boolean(permit),
+        permit,
+        finish(turn) {
+          signal.removeEventListener('abort', cancel);
+          resolve(turn);
+        },
+      };
+      function cancel() {
+        const index = queue.indexOf(entry);
+        if (index >= 0) queue.splice(index, 1);
+        entry.finish({ kind: 'aborted' });
+      }
+      signal.addEventListener('abort', cancel, { once: true });
+      queue.push(entry);
+      if (!entry.routing && nextStart <= Date.now()) {
+        clearTimeout(dispatchTimer);
+        dispatch();
+      } else queueDispatch();
+    });
+  }
+
+  // Keep the discovery contract free of routing-only budget failures.
+  function request<T>(
     path: string,
     params: URLSearchParams,
     parse: (json: unknown) => T,
@@ -350,18 +549,30 @@ export function createGeoapifyDiscovery({
     timeoutMs: number,
     observe: DiscoveryLookup | undefined,
     save: (result: T, json: unknown) => T,
-  ): Promise<T | Exclude<LocationResult, { kind: 'results' }>> {
-    const turn = queue.then(async () => {
-      if (signal.aborted || retryAt > Date.now()) return;
-      await sleep(nextStart - Date.now(), signal);
-      if (!signal.aborted && retryAt <= Date.now())
-        nextStart = Date.now() + REQUEST_SPACING_MS;
-    });
-    queue = turn;
-    await turn;
-
-    if (signal.aborted) return { kind: 'aborted' };
-    if (retryAt > Date.now()) return { kind: 'rate-limited', retryAt };
+  ): Promise<T | RequestFailure>;
+  function request<T>(
+    path: string,
+    params: URLSearchParams,
+    parse: (json: unknown) => T,
+    signal: AbortSignal,
+    timeoutMs: number,
+    observe: DiscoveryLookup | undefined,
+    save: (result: T, json: unknown) => T,
+    permit: () => boolean,
+  ): Promise<T | RequestFailure | { kind: 'budget-exhausted' }>;
+  async function request<T>(
+    path: string,
+    params: URLSearchParams,
+    parse: (json: unknown) => T,
+    signal: AbortSignal,
+    timeoutMs: number,
+    observe: DiscoveryLookup | undefined,
+    save: (result: T, json: unknown) => T,
+    permit?: () => boolean,
+  ): Promise<T | RequestFailure | { kind: 'budget-exhausted' }> {
+    const turn = await awaitDispatch(signal, permit);
+    if (turn.kind !== 'start')
+      return turn.kind === 'rate-limited' ? turn : { kind: turn.kind };
 
     const timeout = new AbortController();
     const timer = setTimeout(() => timeout.abort(), timeoutMs);
@@ -372,6 +583,7 @@ export function createGeoapifyDiscovery({
     url.searchParams.set('apiKey', key ?? '');
 
     try {
+      if (signal.aborted) return { kind: 'aborted' };
       observe?.('dispatch');
       const response = await fetcher(url, {
         signal: timeout.signal,
@@ -399,34 +611,11 @@ export function createGeoapifyDiscovery({
     } finally {
       clearTimeout(timer);
       signal.removeEventListener('abort', cancelRequest);
-    }
-  }
-
-  function subscribe<T>(
-    search: PendingSearch<T>,
-    remove: () => void,
-    signal?: AbortSignal,
-  ): Promise<T | typeof aborted> {
-    search.subscribers++;
-    return new Promise((resolve) => {
-      signal?.addEventListener('abort', cancel, { once: true });
-      void search.result.then((result) => {
-        signal?.removeEventListener('abort', cancel);
-        if (!signal?.aborted) {
-          search.subscribers--;
-          resolve(result);
-        }
-      });
-
-      function cancel() {
-        search.subscribers--;
-        if (search.subscribers === 0) {
-          search.controller.abort();
-          remove();
-        }
-        resolve(aborted);
+      if (permit) {
+        routingInFlight--;
+        queueDispatch();
       }
-    });
+    }
   }
 
   function remember(entry: DiscoveryCacheEntry) {
@@ -442,6 +631,21 @@ export function createGeoapifyDiscovery({
     `${path}?${params}`;
   const detailsParams = (id: string) =>
     new URLSearchParams({ id, lang: DISCOVERY_LANGUAGE });
+  // Derek's Details lookup in e04a69e uses the same cache as hours for live IDs.
+  function photoDetailsParams(venue: VenuePhotoIdentity) {
+    return venue.id.startsWith('geoapify:')
+      ? venue.id.length > 9
+        ? detailsParams(venue.id.slice(9))
+        : undefined
+      : isCoordinate(venue.lat, venue.lng) &&
+          /^\s*\d+[a-z]?\s/iu.test(venue.address ?? '')
+        ? new URLSearchParams({
+            lat: String(venue.lat),
+            lon: String(venue.lng),
+            lang: DISCOVERY_LANGUAGE,
+          })
+        : undefined;
+  }
 
   async function freshEntry(queryKey: string) {
     const stored = cache.get(queryKey);
@@ -450,10 +654,37 @@ export function createGeoapifyDiscovery({
       : readDiscoveryCache(queryKey);
   }
 
+  function rememberPlacesMedia(
+    json: unknown,
+    places: DiscoveryPlace[],
+    expiresAt: number,
+  ) {
+    if (!isRecord(json) || !Array.isArray(json.features)) return;
+    const ids = new Set(places.map((place) => place.source.placeId));
+    for (const feature of json.features.slice(0, PAGE_SIZE) as unknown[]) {
+      if (!isRecord(feature) || !isRecord(feature.properties)) continue;
+      const id = nonempty(feature.properties.place_id);
+      if (!id || !ids.has(id) || photoHints.get(id)?.expiresAt === expiresAt)
+        continue;
+      const hints = placePhotoHints(feature.properties);
+      if (!hints) continue;
+      photoHints.delete(id);
+      photoHints.set(id, { expiresAt, hints });
+      const oldest = photoHints.keys().next().value;
+      if (photoHints.size > CACHE_ENTRIES && oldest !== undefined)
+        photoHints.delete(oldest);
+      void writeDiscoveryCache({
+        key: `${PHOTO_CACHE_PREFIX}places:${id}`,
+        expiresAt,
+        payload: hints,
+      });
+    }
+  }
+
   function lookup<T extends NearbyResult | LocationResult | PlaceHoursResult>(
     pending: Map<
       string,
-      PendingSearch<T | Exclude<LocationResult, { kind: 'results' }>>
+      PendingLookup<T | Exclude<LocationResult, { kind: 'results' }>>
     >,
     path: string,
     params: URLSearchParams,
@@ -461,18 +692,20 @@ export function createGeoapifyDiscovery({
     signal?: AbortSignal,
     timeoutMs = TIMEOUT_MS,
     observe?: DiscoveryLookup,
-    withExpiry: (result: T, expiresAt: number) => T = (result) => result,
+    withExpiry: (result: T, expiresAt: number, payload: unknown) => T = (
+      result,
+    ) => result,
   ) {
     if (signal?.aborted) return Promise.resolve(aborted);
     const queryKey = lookupKey(path, params);
     const existing = pending.get(queryKey);
     if (existing) {
       observe?.('coalesced');
-      return subscribe(existing, () => remove(existing), signal);
+      return subscribeToLookup(existing, () => remove(existing), signal);
     }
     const controller = new AbortController();
     const remove = (
-      search: PendingSearch<T | Exclude<LocationResult, { kind: 'results' }>>,
+      search: PendingLookup<T | Exclude<LocationResult, { kind: 'results' }>>,
     ) => {
       if (pending.get(queryKey) === search) pending.delete(queryKey);
     };
@@ -482,7 +715,7 @@ export function createGeoapifyDiscovery({
       if (entry) {
         remember(entry);
         observe?.('cache-hit');
-        return withExpiry(parse(entry.payload), entry.expiresAt);
+        return withExpiry(parse(entry.payload), entry.expiresAt, entry.payload);
       }
       observe?.('cache-miss');
       return request(
@@ -506,7 +739,7 @@ export function createGeoapifyDiscovery({
             remember(entry);
             void writeDiscoveryCache(entry);
           }
-          return withExpiry(response, entry.expiresAt);
+          return withExpiry(response, entry.expiresAt, payload);
         },
       );
     })();
@@ -517,10 +750,100 @@ export function createGeoapifyDiscovery({
       subscribers: 0,
     };
     pending.set(queryKey, search);
-    return subscribe(search, () => remove(search), signal);
+    return subscribeToLookup(search, () => remove(search), signal);
   }
 
   return {
+    resolveRoute: createItineraryRouteResolver({
+      configured: Boolean(key),
+      request: (leg, signal, permit): Promise<RouteResult> =>
+        request(
+          '/v1/routing',
+          routeParameters(leg),
+          (json) => parseRouteResponse(json, leg),
+          signal,
+          TIMEOUT_MS,
+          undefined,
+          (result) => result,
+          permit,
+        ),
+    }),
+    async lookupVenuePhotoHints(venue, signal, observe) {
+      if (!key) return { kind: 'missing-key' };
+      const params = photoDetailsParams(venue);
+      if (!params) return { kind: 'unavailable' };
+      const result = await lookup(
+        details,
+        DETAILS_PATH,
+        params,
+        parsePlaceHours,
+        signal,
+        TIMEOUT_MS,
+        observe,
+      );
+      if (result.kind !== 'details') return result;
+      const entry = await freshEntry(lookupKey(DETAILS_PATH, params));
+      if (signal.aborted) return { kind: 'aborted' };
+      const id = params.get('id');
+      return {
+        kind: 'details',
+        hints: id
+          ? readPlacePhotoHints(entry?.payload, id)
+          : readMatchingPhotoHints(entry?.payload, (properties) =>
+              matchesCoordinatePhotoVenue(properties, venue),
+            ),
+      };
+    },
+    async readCachedVenuePhotoHints(id, signal) {
+      if (signal.aborted) return;
+      const memory = photoHints.get(id);
+      const stored =
+        memory && memory.expiresAt > Date.now()
+          ? undefined
+          : await readDiscoveryCache(`${PHOTO_CACHE_PREFIX}places:${id}`);
+      const payload =
+        stored && isRecord(stored.payload) ? stored.payload : undefined;
+      const references = readVenuePhotoReferences(payload?.references);
+      const places =
+        memory && memory.expiresAt > Date.now()
+          ? memory.hints
+          : references && {
+              references,
+              osm: nonempty(payload?.osm),
+              countryCode: nonempty(payload?.countryCode),
+            };
+      const entry = await freshEntry(
+        lookupKey(DETAILS_PATH, detailsParams(id)),
+      );
+      if (signal.aborted) return;
+      const details =
+        entry && readPlacePhotoHints(entry.payload, id, places?.osm);
+      if (!places || !details) return places || details;
+      if (
+        places.countryCode &&
+        details.countryCode &&
+        places.countryCode !== details.countryCode
+      )
+        return;
+      for (const field of ['wikidata', 'wikipedia', 'file'] as const) {
+        if (
+          places.references[field] &&
+          details.references[field] &&
+          places.references[field] !== details.references[field]
+        )
+          return;
+      }
+      return {
+        ...places,
+        references: {
+          wikidata: places.references.wikidata ?? details.references.wikidata,
+          wikipedia:
+            places.references.wikipedia ?? details.references.wikipedia,
+          file: places.references.file ?? details.references.file,
+        },
+        countryCode: places.countryCode ?? details.countryCode,
+      };
+    },
     async readCachedPlaceHours(id, signal) {
       if (signal?.aborted) return;
       const entry = await new Promise<DiscoveryCacheEntry | undefined>(
@@ -636,8 +959,9 @@ export function createGeoapifyDiscovery({
         signal,
         PLACES_TIMEOUT_MS,
         observe,
-        (page, expiresAt) => {
+        (page, expiresAt, payload) => {
           if (page.kind === 'results') {
+            rememberPlacesMedia(payload, page.places, expiresAt);
             for (const place of page.places) {
               if (place.openingHours) place.hoursExpireAt = expiresAt;
             }

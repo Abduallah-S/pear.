@@ -26,7 +26,9 @@ describe('timeline stop addresses', () => {
 
   it('abbreviates trailing United States labels for itinerary headings', () => {
     expect(
-      abbreviateUnitedStates('Brooklyn, New York, NY, United States of America'),
+      abbreviateUnitedStates(
+        'Brooklyn, New York, NY, United States of America',
+      ),
     ).toBe('Brooklyn, New York, NY, USA');
   });
 });
@@ -87,10 +89,11 @@ describe('timeline planner header', () => {
     );
 
     expect(markup).toContain(
-      '<h1 class="eyebrow">YOUR ITINERARY · BROOKLYN, NEW YORK, NY, USA</h1>',
+      '<h1 class="editorial-heading">Brooklyn, New York, NY, USA</h1>',
     );
     expect(markup).not.toContain('A little more living.');
     expect(markup).not.toContain('UNITED STATES OF AMERICA');
-    expect(markup).toContain('3-day plan');
+    expect(markup).toContain('3 days');
+    expect(markup).toContain('Moderate pace');
   });
 });

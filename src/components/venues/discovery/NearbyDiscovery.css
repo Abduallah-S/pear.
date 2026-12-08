@@ -1,17 +1,12 @@
 .nearby-discovery {
-  width: min(100%, 680px);
-  margin: 20px auto 0;
-  padding: clamp(22px, 4vw, 36px);
-  border: 1px solid #dfe5dc;
-  border-radius: 22px;
-  background: #fff;
-  box-shadow: 0 18px 50px #263b2b12;
+  width: 100%;
+  margin: 0 auto;
 }
-.nearby-heading h2 {
-  margin: 0 0 20px;
-  color: #17231d;
-  font-size: 1.45rem;
+
+.explore-workspace > h1 {
+  margin-bottom: 20px;
 }
+
 .discovery-label,
 .nearby-controls label {
   display: grid;
@@ -36,11 +31,13 @@
 }
 .location-suggestions {
   position: absolute;
-  z-index: 2;
+  z-index: 15;
   top: 100%;
   left: 0;
   right: 0;
   margin: 4px 0 0;
+  max-height: min(44vh, 300px);
+  overflow-y: auto;
   padding: 4px;
   list-style: none;
   border: 1px solid #cbd5c9;
@@ -61,18 +58,18 @@
 }
 .location-suggestions button[aria-selected='true'],
 .location-suggestions button:hover {
-  background: #e7f2e7;
+  background: var(--pear-sage);
 }
 .nearby-controls {
   display: grid;
-  grid-template-columns: 1fr 1fr auto;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   align-items: end;
   gap: 12px;
   margin-top: 16px;
 }
 .nearby-controls .primary-button {
   min-height: 44px;
-  white-space: nowrap;
+  margin: 0;
 }
 .nearby-message {
   margin: 14px 0 0;
@@ -119,10 +116,9 @@
 }
 @media (max-width: 520px) {
   .nearby-controls {
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   }
   .nearby-controls .primary-button {
-    grid-column: 1 / -1;
     width: 100%;
     margin: 0;
   }
@@ -160,52 +156,84 @@
   margin-top: 12px;
 }
 
-.nearby-discovery--slideout {
-  width: 100%;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  border-radius: 0;
-  box-shadow: none;
-}
-.nearby-discovery--slideout .nearby-controls {
-  grid-template-columns: 1fr 1fr;
-}
-.nearby-discovery--slideout .nearby-controls .primary-button {
-  grid-column: 1 / -1;
-  width: 100%;
-  margin: 0;
-}
-.nearby-discovery--slideout .nearby-meta {
-  flex-direction: column;
-  gap: 3px;
-}
-.nearby-discovery--slideout .discovery-map-panel {
-  overflow: hidden;
-}
-.nearby-discovery:not(.nearby-discovery--slideout) {
-  width: min(100%, 1080px);
-  box-shadow: none;
-}
 .nearby-primary,
-.discovery-map-panel,
-.discovery-categories {
+.discovery-categories,
+.discovery-map-panel {
   min-width: 0;
 }
+
+.nearby-primary {
+  padding-bottom: 12px;
+}
+
+.nearby-results li {
+  overflow-wrap: anywhere;
+  background: var(--pear-surface);
+}
+
+.suggestion-wrap input[role='combobox'] {
+  padding-inline-start: 38px;
+}
+
+.suggestion-icon {
+  position: absolute;
+  z-index: 1;
+  left: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--pear-forest);
+  pointer-events: none;
+}
+
+.discovery-result-heading {
+  display: grid;
+  grid-template-columns: 50px minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+}
+
+.discovery-swap-actions {
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+  margin-top: 8px;
+}
+
+.discovery-map-tools,
+.discovery-tile-status {
+  margin: 0;
+  padding: 10px 14px;
+  background: var(--pear-surface);
+  color: var(--pear-muted);
+  font-size: 0.8rem;
+}
+
+.discovery-map-tools .primary-button {
+  margin: 0;
+}
+
 @media (min-width: 900px) {
-  .nearby-discovery:not(.nearby-discovery--slideout):has(.discovery-map-panel) {
+  .nearby-discovery[data-map-open='true'] {
     display: grid;
-    grid-template-columns: minmax(300px, 0.9fr) minmax(340px, 1.1fr);
-    column-gap: 22px;
+    grid-template-columns: minmax(0, 44fr) minmax(0, 56fr);
+    column-gap: clamp(16px, 2vw, 30px);
     align-items: start;
   }
-  .nearby-discovery:not(.nearby-discovery--slideout):has(.discovery-map-panel) > .nearby-primary {
+
+  .nearby-discovery > :not(.discovery-map-panel) {
     grid-column: 1;
   }
-  .nearby-discovery:not(.nearby-discovery--slideout):has(.discovery-map-panel) .discovery-categories,
-  .nearby-discovery:not(.nearby-discovery--slideout):has(.discovery-map-panel) .selected-places,
-  .nearby-discovery:not(.nearby-discovery--slideout):has(.discovery-map-panel) .nearby-attribution {
+
+  .nearby-discovery > .discovery-map-panel {
+    position: sticky;
+    top: 2px;
     grid-column: 2;
+    grid-row: 1 / span 5;
+    margin-top: 0;
+  }
+
+  .nearby-discovery .discovery-map-panel .discovery-map {
+    height: clamp(300px, 58svh, 600px);
   }
 }
 .discovery-category {
@@ -294,4 +322,20 @@
 .nearby-discovery input:focus-visible {
   outline: 3px solid #24745b;
   outline-offset: 2px;
+}
+
+.nearby-results .discovery-commit {
+  min-height: 44px;
+  margin: 0;
+  padding: 8px 13px;
+  font-size: 0.82rem;
+}
+
+@media (min-width: 610px) {
+  .nearby-discovery .nearby-primary {
+    position: sticky;
+    z-index: 3;
+    top: 0;
+    background: var(--pear-cream);
+  }
 }

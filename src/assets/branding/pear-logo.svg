@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 137 48" aria-labelledby="title">
+  <title id="title">Pear</title>
+  <style>
+    .wordmark { fill: #365737 }
+    .pear-leaf { color: #365737 }
+    @media (prefers-color-scheme: dark) { .wordmark { fill: #F8F8EE } .pear-leaf { color: #F8F8EE } }
+  </style>
+  <g class="pear-leaf" transform="translate(2 0) scale(.9)">
+    <path fill="#A8C66C" d="M20 12c-5 0-8 4-9 9-1 4-4 6-6 10-5 10 2 17 14 17 13 0 19-7 16-16-1-4-5-7-7-12-1-5-4-8-8-8Z"/>
+    <path d="M19 14c-1-5 1-9 4-11" fill="none" stroke="currentColor" stroke-width="2.7" stroke-linecap="round"/>
+    <path d="M22 10c3-7 9-8 14-6-3 6-8 8-14 6Z" fill="currentColor"/>
+  </g>
+  <path class="wordmark" fill-rule="evenodd" d="M56 16h5v3c2-2 5-4 8-4 6 0 10 5 10 11s-4 11-10 11c-3 0-6-1-8-4v10h-5V16Zm12 4c-4 0-7 2-7 6s3 6 7 6 6-2 6-6-2-6-6-6Zm34 8H86c1 3 3 5 7 5 2 0 4-1 5-3l4 2c-2 3-5 5-9 5-7 0-12-5-12-11s5-11 11-11 10 4 10 10v3Zm-16-4h11c0-3-2-5-5-5s-5 2-6 5Zm19-4c2-3 5-5 10-5 6 0 9 3 9 9v12h-5v-3c-2 3-4 4-8 4s-7-3-7-7 3-6 8-7l7-1c0-2-2-3-4-3-3 0-5 1-6 3l-4-2Zm14 6-6 1c-2 0-4 1-4 3s1 3 4 3 6-2 6-5v-2Zm8-10h5v4c2-4 5-5 8-4v5c-6-1-8 2-8 6v9h-5V16Z" transform="translate(-8 0) scale(.97 1)"/>
+  <circle class="wordmark" cx="131" cy="33.5" r="3"/>
+</svg>

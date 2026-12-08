@@ -336,3 +336,50 @@
     gap: 5px;
   }
 }
+
+.timeline .transit-divider {
+  margin: 5px 0;
+  gap: 0;
+  justify-content: flex-start;
+  padding-inline-start: 9px;
+}
+
+.timeline .transit-line {
+  display: none;
+}
+
+.timeline .transit-control {
+  min-width: 0;
+  max-width: 100%;
+  align-items: flex-start;
+}
+
+.timeline .transit-pill {
+  gap: 2px 7px;
+  max-width: 100%;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  padding: 1px 4px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  font-size: 0.78rem;
+}
+
+.timeline .transit-pill-segment {
+  min-width: 0;
+}
+
+.timeline
+  :is(.transit-mode-trigger, .transit-time-button, .transit-directions) {
+  display: inline-flex;
+  min-height: 36px;
+  align-items: center;
+}
+
+@media (max-width: 610px) {
+  .timeline .transit-pill-segment:has(.transit-directions) .transit-separator {
+    display: none;
+  }
+}

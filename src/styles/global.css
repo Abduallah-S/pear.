@@ -9,8 +9,23 @@
     BlinkMacSystemFont,
     'Segoe UI',
     sans-serif;
-  color: #17231d;
-  background: #f7f8f4;
+  --pear-forest: #365737;
+  --pear-green: #a8c66c;
+  --pear-cream: #f8f8ee;
+  --pear-sage: #dfe8d1;
+  --pear-honey: #ebcb79;
+  --pear-honey-light: #faf0d5;
+  --pear-surface: #fff;
+  --pear-ink: #202b23;
+  --pear-muted: #566257;
+  --pear-border: #d8ded1;
+  --pear-alert-ink: #664b15;
+  --pear-radius-panel: 18px;
+  --pear-radius-control: 8px;
+  --pear-display: Georgia, Cambria, 'Times New Roman', serif;
+  --workspace-gutter: clamp(14px, 3.1vw, 52px);
+  color: var(--pear-ink);
+  background: var(--pear-cream);
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
@@ -34,4 +49,19 @@ h1,
 h2,
 p {
   margin-top: 0;
+}
+
+:where(button, summary, a, input, select):focus-visible {
+  outline: 2px solid var(--pear-forest);
+  outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
 }
