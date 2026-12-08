@@ -701,7 +701,7 @@ export function NearbyDiscovery({
                                   <summary>Visit information</summary>
                                   <p>
                                     {isLiveVenue(venue)
-                                      ? `Hours unverified · Price unknown · Estimated visit ${venue.dwellTimeMinutes} min`
+                                      ? `Hours unverified · Estimated visit ${venue.dwellTimeMinutes} min`
                                       : `Curated catalog match · ${venue.dwellTimeMinutes} min visit`}
                                   </p>
                                   {availability && !isLiveVenue(venue) && (

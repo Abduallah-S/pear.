@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { AlertCircle, Sparkles } from 'lucide-react';
+import { AlertCircle, Sparkles, X } from 'lucide-react';
 import {
   TRIP_DURATIONS,
   type Category,
@@ -113,13 +113,16 @@ export function TripSetupForm({
           />
         </div>
         {hasDates && (
-          <button
-            type="button"
-            className="text-sm font-semibold text-slate-700 underline"
-            onClick={() => onDatesChange({ start: '', end: '' })}
-          >
-            Clear dates
-          </button>
+          <div className="mt-2 flex flex-wrap items-center justify-end gap-2">
+            <button
+              type="button"
+              className="ghost-button min-h-11"
+              onClick={() => onDatesChange({ start: '', end: '' })}
+            >
+              <X size={16} aria-hidden="true" />
+              Clear dates
+            </button>
+          </div>
         )}
       </fieldset>
       {hasDates && !durationDays && (
@@ -128,11 +131,6 @@ export function TripSetupForm({
           {tripDates.start && tripDates.end
             ? 'Choose an end date on or after the start date, with up to 7 days total.'
             : 'Choose an end date to complete your trip dates.'}
-        </p>
-      )}
-      {hasDates && durationDays && (
-        <p className="mt-2 text-sm text-slate-700" role="status">
-          {durationDays} {durationDays === 1 ? 'day' : 'days'} selected
         </p>
       )}
       {!hasDates && (

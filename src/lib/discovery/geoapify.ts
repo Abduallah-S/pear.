@@ -64,6 +64,15 @@ function nonempty(value: unknown): string | undefined {
   return typeof value === 'string' ? value.trim() || undefined : undefined;
 }
 
+function shortDescription(value: unknown): string | undefined {
+  const text = nonempty(value)?.replace(/\s+/g, ' ');
+  if (!text) return;
+  const characters = Array.from(text);
+  return characters.length <= 280
+    ? text
+    : `${characters.slice(0, 277).join('').trimEnd()}…`;
+}
+
 function rawProperties(entry: Record<string, unknown>) {
   const datasource = isRecord(entry.datasource) ? entry.datasource : undefined;
   return datasource && isRecord(datasource.raw) ? datasource.raw : undefined;
@@ -177,6 +186,9 @@ function parsePlaces(
     const localName = originalName(properties, englishName);
     const openingHours =
       nonempty(properties.opening_hours) ?? nonempty(raw?.opening_hours);
+    const description =
+      shortDescription(properties.description) ??
+      shortDescription(raw?.description);
 
     const id = `geoapify:${placeId.trim()}`;
     const existing = places.get(id);
@@ -184,6 +196,7 @@ function parsePlaces(
     if (existing) {
       Object.assign(existing, metadata);
       existing.openingHours ??= openingHours;
+      existing.description ??= description;
       existing.categories = Array.from(
         new Set([...existing.categories, ...categories]),
       );
@@ -193,6 +206,7 @@ function parsePlaces(
       id,
       name: englishName,
       ...(localName && { originalName: localName }),
+      ...(description && { description }),
       ...(openingHours && { openingHours }),
       ...(typeof formatted === 'string' && formatted.trim()
         ? { address: formatted.trim() }
@@ -277,9 +291,13 @@ function parsePlaceHours(payload: unknown): PlaceHoursResult {
     : undefined;
   const hours =
     properties.opening_hours ?? (isRecord(raw) ? raw.opening_hours : undefined);
+  const description =
+    shortDescription(properties.description) ??
+    (isRecord(raw) ? shortDescription(raw.description) : undefined);
   return {
     kind: 'details',
     openingHours: typeof hours === 'string' ? hours : null,
+    ...(description && { description }),
   };
 }
 

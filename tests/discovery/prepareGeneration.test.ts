@@ -69,6 +69,7 @@ function provider() {
     placeHours: vi.fn<PlaceDiscovery['placeHours']>().mockResolvedValue({
       kind: 'details',
       openingHours: 'Mo-Su 09:00-22:00',
+      description: 'A local venue with daily programming.',
     }),
   };
 }
@@ -116,6 +117,7 @@ it('bounds the requests, balances all six categories and preserves reported hour
     [...preferences, ...preferences].sort(),
   );
   const restored: Venue = JSON.parse(JSON.stringify(result.venues[0]));
+  expect(restored.description).toBe('A local venue with daily programming.');
   expect(getManualVenueAvailability(restored)).toMatchObject({
     status: 'reported',
     intervals: [[540, 1320]],
@@ -274,6 +276,7 @@ it('reads only the default Details feature and handles reported hours nested in 
             properties: {
               feature_type: 'details',
               datasource: { raw: { opening_hours: 'Mo-Su 10:00-17:00' } },
+              description: 'A neighborhood museum with rotating exhibits.',
             },
           },
         ],
@@ -284,6 +287,7 @@ it('reads only the default Details feature and handles reported hours nested in 
   expect(await discovery.placeHours('example')).toEqual({
     kind: 'details',
     openingHours: 'Mo-Su 10:00-17:00',
+    description: 'A neighborhood museum with rotating exhibits.',
     hoursExpireAt: expect.any(Number),
   });
   const url = fetcher.mock.calls[0][0] as URL;

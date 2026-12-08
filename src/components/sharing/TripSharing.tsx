@@ -62,7 +62,7 @@ function SharingDialog({ title, onClose, children }: SharingDialogProps) {
           <X size={18} aria-hidden="true" />
         </button>
       </header>
-      <div className="grid gap-3">{children}</div>
+      <div className="grid gap-4">{children}</div>
     </dialog>
   );
 }
@@ -165,7 +165,7 @@ function EditLink({ link }: { link: string }) {
       />
       <button
         type="button"
-        className="primary-button compact justify-self-start"
+        className="primary-button compact mt-2 justify-self-start"
         onClick={() => void copyLink()}
       >
         <Copy size={16} aria-hidden="true" /> Copy edit link
@@ -208,7 +208,7 @@ export function ShareTripDialog({
       <button
         type="button"
         disabled={busy}
-        className="primary-button compact justify-self-start"
+        className="primary-button compact mt-2 justify-self-start"
         onClick={onCreate}
       >
         {busy ? 'Creating link…' : 'Create edit link'}
@@ -219,10 +219,7 @@ export function ShareTripDialog({
   return (
     <SharingDialog title="Share trip" onClose={onClose}>
       {client && (
-        <p>
-          Anyone who signs in with this link can edit the trip live and forward
-          the link.
-        </p>
+        <p>Anyone with the link can edit this trip.</p>
       )}
       {error && (
         <p role="alert" className="text-red-800">
@@ -230,9 +227,6 @@ export function ShareTripDialog({
         </p>
       )}
       {content}
-      {client && session && (
-        <AuthModal key={session.user.id} client={client} session={session} />
-      )}
     </SharingDialog>
   );
 }

@@ -36,6 +36,45 @@
   font-size: 0.8rem;
 }
 
+.account-trip-actions {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 8px;
+}
+
+.account-trip-actions .primary-button.compact {
+  min-height: 44px;
+  margin: 0;
+}
+
+.account-trip-delete {
+  width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 1px solid #fecaca;
+  color: #b91c1c;
+  background: #fef2f2;
+  transition:
+    border-color 0.15s ease,
+    background-color 0.15s ease;
+}
+
+.account-trip-delete:hover:not(:disabled) {
+  border-color: #fca5a5;
+  background: #fee2e2;
+}
+
+.account-trip-delete:focus-visible {
+  outline: 2px solid #b91c1c;
+  outline-offset: 2px;
+}
+
+.account-trip-delete:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
 .category-label,
 .step-pill {
   padding: 5px 10px;

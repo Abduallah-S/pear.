@@ -9,13 +9,13 @@ import {
 import { TransitDivider } from './TransitDivider';
 import { AddStopSlideout } from '../venues/AddStopSlideout';
 import type { AddStopSlideoutHandle } from '../venues/AddStopSlideout';
-import type { ManualVenueAvailability } from '../../lib/venueFilters';
-import { hasReportedHours, isLiveVenue } from '../../lib/discovery/liveVenue';
+import { isLiveVenue } from '../../lib/discovery/liveVenue';
 import { tripDateAt } from '../../lib/storage/tripDates';
 import { LiveVenueAttribution } from '../venues/discovery/LiveVenueAttribution';
 import './TimelinePlanner.css';
 
 import type { LocalItinerary } from '../../lib/discovery/selectedItinerary';
+import { formatStopAddress } from './formatStopAddress';
 
 interface TimelinePlannerProps {
   trip: LocalItinerary;
@@ -33,7 +33,6 @@ interface TimelinePlannerProps {
   ) => string | undefined;
   nearbyDiscovery: ReactNode;
   addStopSlideoutRef: RefObject<AddStopSlideoutHandle | null>;
-  availabilityByVenue?: Record<string, ManualVenueAvailability>;
 }
 
 const dayDateFormatter = new Intl.DateTimeFormat('en-US', {
@@ -55,7 +54,6 @@ export function TimelinePlanner({
   onChangeTransport,
   nearbyDiscovery,
   addStopSlideoutRef,
-  availabilityByVenue,
 }: TimelinePlannerProps) {
   const visits = new Map<string, { name: string; days: number[] }>();
   for (const day of trip.days) {
@@ -200,27 +198,18 @@ export function TimelinePlanner({
                         {stop.venue.category}
                       </span>
                     )}
-                    <span className="cost">
-                      {isLiveVenue(stop.venue)
-                        ? 'Price unknown'
-                        : stop.venue.costTier}
-                    </span>
+                    {!isLiveVenue(stop.venue) && (
+                      <span className="cost">{stop.venue.costTier}</span>
+                    )}
                   </div>
                 </div>
                 <h2>{stop.venue.name}</h2>
                 <p className="stop-address">
                   <MapPin size={15} aria-hidden="true" />
-                  <span>{stop.venue.address}</span>
+                  <span>
+                    {formatStopAddress(stop.venue.name, stop.venue.address)}
+                  </span>
                 </p>
-                {isLiveVenue(stop.venue) && (
-                  <p>
-                    {hasReportedHours(stop.venue) ||
-                    availabilityByVenue?.[stop.venueId]?.status === 'reported'
-                      ? 'Provider-reported hours'
-                      : 'Hours unverified'}{' '}
-                    · Estimated visit {stop.venue.dwellTimeMinutes} min
-                  </p>
-                )}
                 <div className="stop-actions">
                   <button onClick={() => onSelectStop(stop)}>Details</button>
                   <button

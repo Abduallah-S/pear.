@@ -90,14 +90,14 @@ export function withReportedOpeningHours(
   venue: Venue,
   hours: string | null,
   expiresAt = Date.now() + 15 * 60_000,
+  description?: string,
 ): VenueWithReportedHours | undefined {
   if (!hours || !parseReportedWeek(hours)) return;
   return {
     ...venue,
     reportedOpeningHours: hours,
     reportedHoursExpireAt: expiresAt,
-    description:
-      'Opening hours are provider-reported. Admission prices and ticket requirements have not been verified.',
+    ...(description && { description }),
   };
 }
 

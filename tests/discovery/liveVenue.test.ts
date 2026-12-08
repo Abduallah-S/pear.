@@ -74,6 +74,19 @@ it('prefers a matching curated record and keeps nearby distinct businesses separ
   }
 });
 
+it('uses a provider description when one is available', () => {
+  const venue = normalizeDiscoveredVenue(
+    { ...place, description: 'A small gallery featuring local artists.' },
+    'Art',
+    [],
+  );
+  expect(venue?.description).toBe('A small gallery featuring local artists.');
+});
+
+it('leaves the description empty when the provider has none', () => {
+  expect(normalizeDiscoveredVenue(place, 'Art', [])?.description).toBe('');
+});
+
 it('keeps places with distinct Japanese names at the same address separate', () => {
   const first = normalizeDiscoveredVenue(
     {

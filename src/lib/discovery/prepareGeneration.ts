@@ -159,6 +159,9 @@ export async function prepareLiveCandidates(
       signal,
     );
     if (details.kind !== 'details') return details;
+    const detailedVenue = details.description
+      ? { ...venue, description: details.description }
+      : venue;
     const interval = commonReportedHours(details.openingHours ?? '')
       .map(([open, close]) => ({
         open,
@@ -170,17 +173,16 @@ export async function prepareLiveCandidates(
     const reported =
       dates &&
       withReportedOpeningHours(
-        venue,
+        detailedVenue,
         details.openingHours,
         details.hoursExpireAt,
+        details.description,
       );
     if (interval)
       venues.push({
-        ...(reported || venue),
+        ...(reported || detailedVenue),
         openingHour: interval.open / 60,
         closingHour: interval.close / 60,
-        description:
-          'Opening hours are provider-reported. Admission prices and ticket requirements have not been verified.',
       });
     else if (
       reported &&
@@ -734,6 +736,7 @@ export async function generateWorldwideTrip(
       venue,
       details.openingHours,
       details.hoursExpireAt,
+      details.description,
     );
     if (!reported) {
       hoursRejected++;
