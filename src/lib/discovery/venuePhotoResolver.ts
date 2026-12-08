@@ -11,7 +11,9 @@ import {
 import { geoapifyDiscovery } from './geoapify';
 import {
   commonsFile,
+  entityId,
   record,
+  text,
   wikipediaReference,
   type VenuePhotoReferences,
 } from './venuePhotoEvidence';
@@ -41,6 +43,27 @@ interface Pending<T> {
 const day = 86_400_000;
 const agent = 'Pear Travel Planner/1.0 (https://github.com/elginator/pear)';
 const cacheLimit = 256;
+const searchLimit = 3;
+type SearchCandidate = { wikidata: string; wikipedia: string };
+
+function searchCandidates(payload: unknown, language: string) {
+  if (!Array.isArray(payload) || payload.length > searchLimit) return;
+  const candidates = new Map<string, SearchCandidate>();
+  for (const item of payload as unknown[]) {
+    const page = record(item);
+    const props = record(page?.pageprops);
+    const id = entityId(props?.wikibase_item);
+    const title = text(page?.title);
+    if (!id || !title || !props || Object.hasOwn(props, 'disambiguation'))
+      continue;
+    const reference = `${language}:${title}`;
+    if (!wikipediaReference(reference)) continue;
+    const previous = candidates.get(id);
+    if (previous && previous.wikipedia !== reference) return;
+    candidates.set(id, { wikidata: id, wikipedia: reference });
+  }
+  return [...candidates.values()];
+}
 
 function subscribe<T>(
   pending: Map<string, Pending<T>>,
@@ -137,6 +160,7 @@ export function createVenuePhotoResolver({
     typeof navigator === 'undefined' || navigator.onLine !== false,
   spacingMs = 1000,
   enrichment,
+  wikipediaSearch,
 }: {
   fetcher?: typeof fetch;
   readHints?: typeof geoapifyDiscovery.readCachedVenuePhotoHints;
@@ -146,6 +170,11 @@ export function createVenuePhotoResolver({
   spacingMs?: number;
   enrichment?: {
     lookupDetails: typeof geoapifyDiscovery.lookupVenuePhotoHints;
+    observe?: (stage: string) => void;
+  };
+  wikipediaSearch?: {
+    city: string;
+    language: 'en' | 'fr';
     observe?: (stage: string) => void;
   };
 } = {}) {
@@ -208,6 +237,7 @@ export function createVenuePhotoResolver({
             response.status === 429 ||
             code === 'maxlag' ||
             code === 'ratelimited' ||
+            code === 'cirrussearch-too-busy-error' ||
             (response.status === 503 && response.headers.has('Retry-After'))
           ) {
             retryAt = Math.max(
@@ -228,10 +258,22 @@ export function createVenuePhotoResolver({
             params.action === 'wbgetentities'
               ? Object.values(record(payload.entities) ?? {})
               : record(payload.query)?.pages;
-          if (!Array.isArray(rows) || rows.length !== 1) return;
-          const row = record(rows[0]);
-          if (!row) return;
-          if (!Object.hasOwn(row, 'missing')) {
+          const search = params.generator === 'search';
+          const entityBatch =
+            site === 'www.wikidata' && Boolean(params.ids?.includes('|'));
+          if (search && !rows && !Object.hasOwn(payload, 'query'))
+            return { query: { pages: [] } };
+          if (
+            !Array.isArray(rows) ||
+            (search || entityBatch
+              ? rows.length > searchLimit
+              : rows.length !== 1)
+          )
+            return;
+          for (const item of rows as unknown[]) {
+            const row = record(item);
+            if (!row) return;
+            if (Object.hasOwn(row, 'missing')) continue;
             if (site === 'www.wikidata' && !record(row.claims)) return;
             if (
               params.action === 'query' &&
@@ -285,6 +327,82 @@ export function createVenuePhotoResolver({
     );
   }
 
+  // Derek's venue-and-city search from e04a69e runs through the D3A request queue.
+  // Search results provide entity references only. The venue verifier selects them.
+  async function discoverIdentity(
+    venue: VenuePhotoIdentity,
+    signal: AbortSignal,
+  ) {
+    if (!wikipediaSearch) return { kind: 'no-reference' } as const;
+    const { city, language, observe } = wikipediaSearch;
+    const query = `${venue.name.trim()} ${city.trim()}`;
+    if (!venue.name.trim() || !city.trim() || query.length > 240)
+      return { kind: 'no-reference' } as const;
+    const key = `${PHOTO_CACHE_PREFIX}search:${language}:${query}`;
+    const cached = await readCache(key);
+    if (signal.aborted) return { kind: 'aborted' } as const;
+    let candidates =
+      cached && cached.expiresAt > Date.now()
+        ? searchCandidates(cached.payload, language)
+        : undefined;
+    if (!candidates) {
+      observe?.('wikipedia-search');
+      const payload = await request(
+        `wikipedia:${language}`,
+        {
+          action: 'query',
+          generator: 'search',
+          gsrsearch: query,
+          gsrnamespace: '0',
+          gsrlimit: String(searchLimit),
+          prop: 'pageprops',
+          ppprop: 'wikibase_item|disambiguation',
+        },
+        signal,
+      );
+      const pages = record(payload?.query)?.pages;
+      candidates = searchCandidates(pages, language);
+      if (!candidates || signal.aborted) return { kind: 'temporary' } as const;
+      void writeCache({
+        key,
+        expiresAt: Date.now() + (candidates.length ? 7 : 1) * day,
+        payload: pages,
+      });
+    } else {
+      observe?.('wikipedia-search-cache-hit');
+    }
+    observe?.(`candidates:${candidates.length}`);
+    if (!candidates.length) return { kind: 'no-reference' } as const;
+    const payload = await request(
+      'www.wikidata',
+      {
+        action: 'wbgetentities',
+        props: 'claims|labels|aliases|sitelinks',
+        ids: candidates.map(({ wikidata }) => wikidata).join('|'),
+      },
+      signal,
+    );
+    const entities = record(payload?.entities);
+    if (!entities) return { kind: 'temporary' } as const;
+    const verified = candidates.flatMap((references) => {
+      const item = record(entities[references.wikidata]);
+      if (!item) return [];
+      const identity = verifyPhotoVenue(
+        { entities: { [references.wikidata]: item } },
+        venue,
+        references,
+        () => observe?.('geography-mismatch'),
+      );
+      return identity ? [{ identity, references }] : [];
+    });
+    if (verified.length !== 1) {
+      observe?.(verified.length ? 'ambiguous-venue' : 'identity-rejected');
+      return { kind: 'missing', reason: 'identity' } as const;
+    }
+    observe?.('identity-and-geography-verified');
+    return { kind: 'candidate', ...verified[0] } as const;
+  }
+
   // Derek's tagged-article pageimages lookup (e04a69e) supplies a filename.
   // An article image still needs independent Commons depiction and licensing.
   async function taggedArticleFile(
@@ -299,7 +417,7 @@ export function createVenuePhotoResolver({
     if (signal.aborted) return;
     const cachedFile = cached && commonsFile(cached.payload, true);
     if (cachedFile) return cachedFile;
-    enrichment?.observe?.('tagged-article');
+    (wikipediaSearch?.observe ?? enrichment?.observe)?.('tagged-article');
     const payload = await request(
       `wikipedia:${article.language}`,
       {
@@ -348,14 +466,18 @@ export function createVenuePhotoResolver({
     } else if (hints) {
       enrichment?.observe?.('cached-hints');
     }
-    if (!hints) return { kind: 'no-reference' };
-    const { references } = hints;
+    let references = hints?.references;
+    let identity: ReturnType<typeof verifyPhotoVenue>;
+    if (!references) {
+      const discovered = await discoverIdentity(venue, signal);
+      if (discovered.kind !== 'candidate') return discovered;
+      ({ identity, references } = discovered);
+    }
     if (references.wikidata || references.wikipedia)
       enrichment?.observe?.('entity-reference');
     if (references.file) enrichment?.observe?.('image-reference');
     const hasEntity = Boolean(references.wikidata || references.wikipedia);
-    let identity: ReturnType<typeof verifyPhotoVenue>;
-    if (hasEntity) {
+    if (hasEntity && !identity) {
       const entity = await fetchEntity(references, signal);
       if (!entity) return { kind: 'temporary' };
       identity = verifyPhotoVenue(entity, venue, references, () =>
@@ -365,7 +487,12 @@ export function createVenuePhotoResolver({
       enrichment?.observe?.('identity-and-geography-verified');
     }
     let expectedFile = identity?.file ?? references.file;
-    if (!expectedFile && identity && enrichment && references.wikipedia) {
+    if (
+      !expectedFile &&
+      identity &&
+      (enrichment || wikipediaSearch) &&
+      references.wikipedia
+    ) {
       const articleFile = await taggedArticleFile(
         references.wikipedia,
         identity.id,
@@ -417,7 +544,9 @@ export function createVenuePhotoResolver({
     }
     if (!identity || !verifyPhotoDepiction(depiction, identity, candidate))
       return { kind: 'missing', reason: 'depiction' };
-    enrichment?.observe?.('file-association-verified');
+    (wikipediaSearch?.observe ?? enrichment?.observe)?.(
+      'file-association-verified',
+    );
     const license = commonsPhotoLicense(
       candidate.licenseSummary,
       readCommonsStatements(depicted, candidate.pageId),
@@ -482,12 +611,20 @@ export function createVenuePhotoResolver({
             entry &&
             entry.expiresAt > Date.now() &&
             readCachedResult(entry.payload);
-          if (cached && (cached.kind === 'photo' || !enrichment)) return cached;
-          if (!providerId && !enrichment) return { kind: 'no-reference' };
+          if (
+            cached &&
+            (cached.kind === 'photo' || (!enrichment && !wikipediaSearch))
+          )
+            return cached;
+          if (!providerId && !enrichment && !wikipediaSearch)
+            return { kind: 'no-reference' };
           if (!isOnline()) return { kind: 'temporary' };
           const result = await verify(venue, providerId, workSignal);
           if (workSignal.aborted) return { kind: 'aborted' };
-          if (result.kind === 'photo' || result.kind === 'missing') {
+          if (
+            result.kind === 'photo' ||
+            (result.kind === 'missing' && !wikipediaSearch)
+          ) {
             const entry = {
               key,
               expiresAt: Date.now() + (result.kind === 'photo' ? 7 : 1) * day,

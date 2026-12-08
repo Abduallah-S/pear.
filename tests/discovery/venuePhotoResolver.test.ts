@@ -763,4 +763,127 @@ describe('venue photography', () => {
       expect(article.searchParams.has('generator')).toBe(false);
     },
   );
+
+  const searchPage = (title: string, id: string) => ({
+    title,
+    pageprops: { wikibase_item: id },
+  });
+
+  function searchSetup(
+    pages: ReturnType<typeof searchPage>[],
+    ...responses: unknown[]
+  ) {
+    const disk = new Map<string, DiscoveryCacheEntry>();
+    const queue = [{ query: { pages } }, ...responses];
+    const fetcher = vi.fn<typeof fetch>(async () =>
+      Response.json(queue.shift()),
+    );
+    const options = {
+      fetcher,
+      readHints: async () => undefined,
+      readCache: async (key: string) => disk.get(key),
+      writeCache: async (entry: DiscoveryCacheEntry) => {
+        disk.set(entry.key, entry);
+      },
+      spacingMs: 0,
+      wikipediaSearch: { language: 'en', city: 'Paris' } as const,
+    };
+    return {
+      fetcher,
+      disk,
+      options,
+      resolve: createVenuePhotoResolver(options).resolve,
+    };
+  }
+
+  it('coalesces opt-in article searches and caches only a verified photo for display', async () => {
+    const { fetcher, resolve, disk, options } = searchSetup(
+      [searchPage(venue.name, 'Q12345')],
+      entity(),
+      fileInfo(),
+      depicts('Q12345'),
+    );
+    const [first, second] = await Promise.all([
+      resolve(venue, signal()),
+      resolve(venue, signal()),
+    ]);
+    expect(first).toMatchObject({
+      kind: 'photo',
+      photo: { sourceUrl: source, license: 'CC BY 4.0' },
+    });
+    expect(second).toEqual(first);
+    const query = new URL(String(fetcher.mock.calls[0][0])).searchParams;
+    expect(query.get('gsrsearch')).toBe("Nicole's Paris");
+    expect(query.get('gsrlimit')).toBe('3');
+    expect(fetcher).toHaveBeenCalledTimes(4);
+    expect(
+      [...disk.keys()].some((key) => key.startsWith('venue-photo:search:')),
+    ).toBe(true);
+    expect(
+      await createVenuePhotoResolver({
+        ...options,
+        wikipediaSearch: undefined,
+      }).resolve(venue, signal()),
+    ).toEqual(first);
+    expect(fetcher).toHaveBeenCalledTimes(4);
+  });
+
+  it.each([
+    ['historical portrait subject with the exact name', entity({ type: 'Q5' })],
+    ['partial title match', entity({ name: 'Nicole' })],
+    [
+      'different branch with the exact name',
+      entity({ address: '35 rue du Canal' }),
+    ],
+  ])(
+    'rejects a search result for Nicole’s with a %s before contacting Commons',
+    async (_, candidate) => {
+      const { fetcher, resolve } = searchSetup(
+        [searchPage(venue.name, 'Q12345')],
+        candidate,
+      );
+      expect(await resolve(venue, signal())).toEqual({
+        kind: 'missing',
+        reason: 'identity',
+      });
+      expect(fetcher).toHaveBeenCalledTimes(2);
+    },
+  );
+
+  it('rejects two independently plausible search results without checking either image', async () => {
+    const first = entity().entities.Q12345;
+    const branchTitle = "Nicole's (Paris)";
+    const second = {
+      ...first,
+      id: 'Q67890',
+      sitelinks: { enwiki: { title: branchTitle } },
+    };
+    const { resolve, fetcher } = searchSetup(
+      [searchPage(venue.name, 'Q12345'), searchPage(branchTitle, 'Q67890')],
+      { entities: { Q12345: first, Q67890: second } },
+    );
+    expect(await resolve(venue, signal())).toEqual({
+      kind: 'missing',
+      reason: 'identity',
+    });
+    const query = new URL(String(fetcher.mock.calls[1][0])).searchParams;
+    expect(query.get('ids')).toBe('Q12345|Q67890');
+    expect(fetcher).toHaveBeenCalledTimes(2);
+  });
+
+  it('rejects a historical portrait even when the search found the correct venue', async () => {
+    const { resolve } = searchSetup(
+      [searchPage(venue.name, 'Q12345')],
+      entity(),
+      fileInfo({
+        description: 'Historical portrait of Nicole',
+        category: 'Category:Portrait photographs',
+      }),
+      depicts('Q12345'),
+    );
+    expect(await resolve(venue, signal())).toEqual({
+      kind: 'missing',
+      reason: 'depiction',
+    });
+  });
 });
