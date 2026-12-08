@@ -3,15 +3,19 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
+  X,
 } from 'lucide-react';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
-import { tripDateAt } from '../../lib/storage/tripDates';
+import {
+  tripDateAt,
+  tripDateDuration,
+  type TripDateRange,
+} from '../../lib/storage/tripDates';
 
 interface TripDatePickerProps {
-  label: 'Start date' | 'End date';
-  value: string;
-  range?: { start: string; end: string };
-  onChange: (date: string) => void;
+  value: TripDateRange;
+  maxDays?: number;
+  onChange: (dates: TripDateRange) => void;
 }
 
 const weekdays = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
@@ -48,6 +52,10 @@ function adjacentMonth(firstDay: Date, offset: number) {
   return date.toISOString().slice(0, 7);
 }
 
+function formatShortDate(isoDate: string) {
+  return `${isoDate.slice(5, 7)}/${isoDate.slice(8, 10)}/${isoDate.slice(0, 4)}`;
+}
+
 function calendarDates(firstDay: Date) {
   const lastDay = new Date(firstDay);
   lastDay.setUTCMonth(lastDay.getUTCMonth() + 1, 0);
@@ -62,9 +70,8 @@ function calendarDates(firstDay: Date) {
 }
 
 export function TripDatePicker({
-  label,
   value,
-  range,
+  maxDays = 7,
   onChange,
 }: TripDatePickerProps) {
   const fieldId = useId();
@@ -74,19 +81,26 @@ export function TripDatePicker({
   const focusedDay = useRef<HTMLButtonElement>(null);
   const [openMonth, setOpenMonth] = useState<string>();
   const [jump, setJump] = useState<{ month: string; year: string }>();
-  const firstDate = range?.start ?? '0001-01-01';
-  const lastDate = range?.end ?? '9999-12-31';
+
+  const start = tripDateAt(value.start, 0);
+  const end =
+    start && value.end && tripDateDuration(start, value.end) ? value.end : '';
+  const duration = start && end ? tripDateDuration(start, end) : undefined;
+  const hasDates = Boolean(value.start || value.end);
+  const selectingEnd = Boolean(start && !end);
+
+  const firstDate = selectingEnd ? start : '0001-01-01';
+  const lastDate = selectingEnd
+    ? tripDateAt(start, maxDays - 1) || '9999-12-31'
+    : '9999-12-31';
   const firstMonth = firstDate.slice(0, 7);
   const lastMonth = lastDate.slice(0, 7);
-  const validDate = tripDateAt(value, 0);
-  const selectedDate =
-    validDate >= firstDate && validDate <= lastDate ? validDate : '';
-  const initialMonth = (selectedDate || range?.start || '').slice(0, 7);
+  const initialMonth = (start || '').slice(0, 7);
   const month = openMonth ?? initialMonth;
   const firstDay = month ? dateFromISO(`${month}-01`) : undefined;
   const focusDate =
-    selectedDate && selectedDate.startsWith(month)
-      ? selectedDate
+    start && start.startsWith(month)
+      ? start
       : month === firstMonth
         ? firstDate
         : `${month}-01`;
@@ -127,6 +141,13 @@ export function TripDatePicker({
     trigger.current?.focus({ preventScroll: true });
   }
 
+  const displayValue =
+    start && end && duration
+      ? `${formatShortDate(start)} – ${formatShortDate(end)} (${duration} day${duration > 1 ? 's' : ''})`
+      : start
+        ? `${formatShortDate(start)} – Select end date`
+        : 'Select dates';
+
   return (
     <div
       ref={container}
@@ -146,43 +167,51 @@ export function TripDatePicker({
         }
       }}
     >
-      <label htmlFor={fieldId}>{label}</label>
-      <button
-        id={fieldId}
-        type="button"
-        ref={trigger}
-        className="trip-date-trigger"
-        disabled={!firstDate}
-        aria-haspopup="dialog"
-        aria-expanded={Boolean(openMonth)}
-        aria-controls={firstDay ? popupId : undefined}
-        aria-describedby={selectedDate ? `${fieldId}-value` : undefined}
-        onClick={() =>
-          openMonth ? close() : showMonth(initialMonth || localMonth())
-        }
-      >
-        <span id={`${fieldId}-value`}>
-          {selectedDate
-            ? `${selectedDate.slice(5, 7)}/${selectedDate.slice(8, 10)}/${selectedDate.slice(0, 4)}`
-            : 'mm/dd/yyyy'}
-        </span>
-        <CalendarDays size={16} aria-hidden="true" />
-      </button>
+      <label htmlFor={fieldId}>Trip dates</label>
+      <div className="flex flex-wrap items-center gap-2.5">
+        <button
+          id={fieldId}
+          type="button"
+          ref={trigger}
+          className="trip-date-trigger"
+          aria-haspopup="dialog"
+          aria-expanded={Boolean(openMonth)}
+          aria-controls={firstDay ? popupId : undefined}
+          aria-describedby={`${fieldId}-value`}
+          onClick={() =>
+            openMonth ? close() : showMonth(initialMonth || localMonth())
+          }
+        >
+          <span id={`${fieldId}-value`} className="truncate">
+            {displayValue}
+          </span>
+          <CalendarDays size={16} className="shrink-0" aria-hidden="true" />
+        </button>
+        {hasDates && (
+          <button
+            type="button"
+            className="ghost-button min-h-11 shrink-0"
+            onClick={() => {
+              hideCalendar();
+              onChange({ start: '', end: '' });
+            }}
+          >
+            <X size={16} aria-hidden="true" />
+            Clear dates
+          </button>
+        )}
+      </div>
       {firstDay && (
         <div
           id={popupId}
           role="dialog"
-          aria-label={
-            label === 'Start date'
-              ? 'Choose a start date'
-              : 'Choose an end date'
-          }
+          aria-label="Choose trip dates"
           hidden={!openMonth}
-          className="absolute right-0 top-full z-20 w-full rounded-lg border border-slate-300 bg-white p-2 text-sm text-slate-900 shadow-lg sm:w-72"
+          className="absolute left-0 top-full z-20 mt-1 w-full rounded-xl border border-slate-300 bg-white p-3 text-sm text-slate-900 shadow-xl sm:w-80"
         >
-          <div className="mb-1 flex items-center gap-1 px-1">
+          <div className="mb-2 flex items-center gap-1 px-1">
             <div className="mr-auto min-w-0 font-semibold" aria-live="polite">
-              {range ? (
+              {selectingEnd ? (
                 monthLabel.format(firstDay)
               ) : (
                 <button
@@ -225,8 +254,20 @@ export function TripDatePicker({
               <ChevronRight size={18} aria-hidden="true" />
             </button>
           </div>
-          {jump && (
-            <div className="mb-1 grid grid-cols-[minmax(0,1fr)_4.25rem_auto] gap-1 px-1">
+          {selectingEnd && (
+            <div className="mb-2 flex items-center justify-between gap-2 rounded-lg bg-slate-50 px-2.5 py-1.5 text-xs text-slate-700">
+              <span>Select end date (up to {maxDays} days)</span>
+              <button
+                type="button"
+                className="font-semibold text-green-800 hover:underline"
+                onClick={() => onChange({ start: '', end: '' })}
+              >
+                Reset
+              </button>
+            </div>
+          )}
+          {jump && !selectingEnd && (
+            <div className="mb-2 grid grid-cols-[minmax(0,1fr)_4.25rem_auto] gap-1 px-1">
               <select
                 aria-label="Month"
                 className="min-w-0 rounded border border-slate-300 bg-white p-1"
@@ -279,20 +320,26 @@ export function TripDatePicker({
               </span>
             ))}
             {calendarDates(firstDay).map((date) => {
-              const value = date.toISOString().split('T')[0];
-              const enabled = value >= firstDate && value <= lastDate;
+              const iso = date.toISOString().split('T')[0];
+              const enabled = iso >= firstDate && iso <= lastDate;
+              const isSelected = iso === start || iso === end;
               return (
                 <button
-                  key={value}
+                  key={iso}
                   type="button"
-                  ref={value === focusDate ? focusedDay : undefined}
+                  ref={iso === focusDate ? focusedDay : undefined}
                   aria-label={dayLabel.format(date)}
-                  aria-pressed={value === selectedDate}
+                  aria-pressed={isSelected}
                   disabled={!enabled}
-                  className="h-10 rounded text-sm enabled:hover:bg-green-50 aria-pressed:bg-green-800 aria-pressed:text-white aria-pressed:hover:bg-green-900 disabled:text-slate-400 sm:h-8"
+                  className="h-10 rounded text-sm enabled:hover:bg-green-50 aria-pressed:bg-green-800 aria-pressed:font-semibold aria-pressed:text-white aria-pressed:hover:bg-green-900 disabled:text-slate-300 sm:h-8"
                   onClick={() => {
-                    onChange(value);
-                    close();
+                    if (!selectingEnd) {
+                      onChange({ start: iso, end: '' });
+                      if (!openMonth) setOpenMonth(iso.slice(0, 7));
+                    } else {
+                      onChange({ start, end: iso });
+                      close();
+                    }
                   }}
                 >
                   {date.getUTCDate()}

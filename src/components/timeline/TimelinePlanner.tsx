@@ -15,7 +15,10 @@ import { LiveVenueAttribution } from '../venues/discovery/LiveVenueAttribution';
 import './TimelinePlanner.css';
 
 import type { LocalItinerary } from '../../lib/discovery/selectedItinerary';
-import { formatStopAddress } from './formatStopAddress';
+import {
+  abbreviateUnitedStates,
+  formatStopAddress,
+} from './formatStopAddress';
 
 interface TimelinePlannerProps {
   trip: LocalItinerary;
@@ -105,8 +108,9 @@ export function TimelinePlanner({
     <main className="planner">
       <section className="planner-heading">
         <div>
-          <p className="eyebrow">YOUR ITINERARY · {trip.city.toUpperCase()}</p>
-          <h1>A little more living.</h1>
+          <h1 className="eyebrow">
+            YOUR ITINERARY · {abbreviateUnitedStates(trip.city).toUpperCase()}
+          </h1>
           <p className="hero-text">{trip.durationDays}-day plan</p>
           {repeats.length > 0 && (
             <details className="hero-text">

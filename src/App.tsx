@@ -13,7 +13,17 @@ import {
 } from './lib/discovery/reportedHours';
 import type { LocationSuggestion } from './lib/discovery/types';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AlertCircle, Trash2, WifiOff, X } from 'lucide-react';
+import {
+  AlertCircle,
+  ArrowLeft,
+  Bookmark,
+  Check,
+  Plus,
+  Trash2,
+  User,
+  WifiOff,
+  X,
+} from 'lucide-react';
 import type {
   Category,
   DaySchedule,
@@ -51,7 +61,11 @@ import {
   tripDateDuration,
   type TripDateRange,
 } from './lib/storage/tripDates';
-import { createSharedTrip, sharedTripUrl } from './lib/storage/sharedTrip';
+import {
+  createSharedTrip,
+  describeSharedStatus,
+  sharedTripUrl,
+} from './lib/storage/sharedTrip';
 import {
   deleteAccountItinerary,
   listAccountItineraries,
@@ -63,9 +77,11 @@ import { supabase } from './lib/storage/supabase';
 import { useSharedTrip } from './lib/storage/useSharedTrip';
 import { TripSetupForm } from './components/onboarding/TripSetupForm';
 import {
+  LeaveSharedTripDialog,
   SharedTripEntry,
   ShareTripButton,
   ShareTripDialog,
+  TripSyncStatus,
 } from './components/sharing/TripSharing';
 import { TimelinePlanner } from './components/timeline/TimelinePlanner';
 import { VenueModal } from './components/venues/VenueModal';
@@ -145,7 +161,6 @@ function App() {
   );
   const selectedPlacesChanged = useRef(false);
   const [liveLoading, setLiveLoading] = useState(false);
-  const [liveProgress, setLiveProgress] = useState('');
   const liveRequest = useRef<AbortController | null>(null);
   const liveEditRequest = useRef<AbortController | null>(null);
   const [pacing, setPacing] = useState<PacingStyle>('Moderate');
@@ -158,6 +173,7 @@ function App() {
   const [selectedStopId, setSelectedStopId] = useState<string | null>(null);
   const [swappingStopId, setSwappingStopId] = useState<string | null>(null);
   const [shareDialogOpen, setShareDialogOpen] = useState(false);
+  const [leaveDialogOpen, setLeaveDialogOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
   const [savingToAccount, setSavingToAccount] = useState(false);
   const [accountItineraries, setAccountItineraries] = useState<
@@ -186,6 +202,16 @@ function App() {
   const [shareError, setShareError] = useState<string | null>(null);
   const shared = useSharedTrip(offline);
   const hasEditLink = shared.linkId !== null;
+  const sharedStatus = hasEditLink
+    ? describeSharedStatus({
+        offline,
+        saving: shared.saving,
+        isHost: shared.isHost,
+        presencePeers: shared.presencePeers,
+        snapshot: shared.snapshot,
+        notice: shared.notice,
+      })
+    : undefined;
   const accountUserId = shared.session?.user.id ?? null;
   const trip: LocalItinerary | null = hasEditLink
     ? (shared.snapshot?.trip ?? null)
@@ -252,12 +278,10 @@ function App() {
 
   const selectionProps = {
     selectedPlaces,
-    onPlanSelected: hasEditLink
-      ? undefined
-      : () => {
-          cancelLiveGeneration();
-          setPlanningSelected(true);
-        },
+    onPlanSelected: () => {
+      cancelLiveGeneration();
+      setPlanningSelected(true);
+    },
     onTogglePlace: toggleSelectedPlace,
     onRemovePlace: (id: string) =>
       setSelectedPlaces((current) =>
@@ -620,10 +644,16 @@ function App() {
   function leaveSharedTrip() {
     shared.leave();
     setShareDialogOpen(false);
+    setLeaveDialogOpen(false);
+    setPlanningReplacement(false);
     setSelectedStopId(null);
     setSwappingStopId(null);
     setPlanningError(null);
-    setPlanningNotice('');
+    setPlanningNotice(
+      localTrip
+        ? 'You left the shared trip. You are now viewing your local itinerary.'
+        : 'You left the shared trip.',
+    );
     setActiveDay(1);
   }
 
@@ -633,10 +663,12 @@ function App() {
     liveRequest.current?.abort();
     liveRequest.current = null;
     setLiveLoading(false);
-    setLiveProgress('');
   }
 
   function showGeneratedTrip(nextTrip: LocalItinerary) {
+    if (hasEditLink) shared.leave();
+    setShareDialogOpen(false);
+    setLeaveDialogOpen(false);
     setLocalTrip(nextTrip);
     if (!nextTrip.startDate) setUndatedDuration(nextTrip.durationDays);
     setPlanningReplacement(false);
@@ -726,7 +758,6 @@ function App() {
     const controller = new AbortController();
     liveRequest.current = controller;
     setLiveLoading(true);
-    setLiveProgress('');
     setPlanningError(null);
     const context = generationContext();
     try {
@@ -743,21 +774,6 @@ function App() {
             duration: plannedDuration,
             pace: pacing,
             interests: selectedCategories,
-            onProgress({ stage, category, eligibleVenues, checkedVenues }) {
-              if (liveRequest.current !== controller) return;
-              const label = {
-                searching: 'Searching nearby venues…',
-                'checking-hours': 'Checking reported opening hours…',
-                building: 'Building the itinerary…',
-                retrying: `Retrying ${category} venues…`,
-                expanding: `Searching a wider area for ${category} venues…`,
-              }[stage];
-              setLiveProgress(
-                checkedVenues
-                  ? `${label} ${eligibleVenues} eligible venues out of ${checkedVenues} checked.`
-                  : label,
-              );
-            },
             knownVenues:
               worldwideAutomatic?.destination.id === worldwideDestination.id
                 ? worldwideAutomatic.days.flatMap((day) =>
@@ -861,7 +877,6 @@ function App() {
       if (liveRequest.current === controller) {
         liveRequest.current = null;
         setLiveLoading(false);
-        setLiveProgress('');
       }
     }
   }
@@ -996,7 +1011,7 @@ function App() {
         transportation: retainTransportation(days, transportation),
         lastUpdated: new Date().toISOString(),
       };
-      if (hasEditLink && !('destination' in trip)) {
+      if (hasEditLink) {
         if (!shared.commit({ ...trip, ...changes }))
           return 'Wait for the current shared edit to finish saving.';
       } else {
@@ -1286,24 +1301,28 @@ function App() {
             if (opening) void refreshAccountItineraries();
           }}
         >
-          {accountOpen
-            ? 'Back'
-            : shared.session
-              ? `Welcome, ${shared.session.user.email?.split('@')[0] ?? 'traveler'}`
-              : 'Sign up / Sign in'}
+          {accountOpen ? (
+            <>
+              <ArrowLeft size={14} aria-hidden="true" />
+              <span>Back</span>
+            </>
+          ) : (
+            <>
+              <User size={14} aria-hidden="true" />
+              <span>{shared.session ? 'Account' : 'Sign up / Sign in'}</span>
+            </>
+          )}
         </button>
       </header>
 
       {trip && !accountOpen && (
-        <div className="mx-auto mt-4 flex w-[calc(100%-2rem)] max-w-[1080px] flex-wrap items-center justify-between gap-x-3 gap-y-2">
-          {hasEditLink && (
-            <p role="status" className="text-sm text-slate-700">
-              {offline
-                ? 'Shared trip · Reconnect to edit'
-                : shared.saving
-                  ? 'Saving shared changes…'
-                  : shared.notice || 'Shared trip · Live edits'}
-            </p>
+        <div className="trip-actions-bar">
+          {!planningReplacement && (
+            <TripSyncStatus
+              hasEditLink={hasEditLink}
+              status={sharedStatus}
+              onLeave={hasEditLink ? () => setLeaveDialogOpen(true) : undefined}
+            />
           )}
           <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
             <button
@@ -1315,42 +1334,45 @@ function App() {
                   ? 'Saved to your account'
                   : shared.session
                     ? 'Save a copy to your account'
-                    : undefined
+                    : 'Sign in to save to your account'
               }
               onClick={() => void saveCurrentTripToAccount()}
             >
-              {savingToAccount
-                ? 'Saving…'
-                : accountTripIsSaved
-                  ? 'Saved'
-                  : shared.session
-                    ? 'Save'
-                    : 'Sign in to save'}
+              {accountTripIsSaved ? (
+                <>
+                  <Check size={14} aria-hidden="true" />
+                  <span>Saved</span>
+                </>
+              ) : (
+                <>
+                  <Bookmark size={14} aria-hidden="true" />
+                  <span>{savingToAccount ? 'Saving…' : 'Save'}</span>
+                </>
+              )}
             </button>
             <ShareTripButton onClick={openShareDialog} />
-            {!hasEditLink && (
-              <button
-                type="button"
-                className="ghost-button"
-                onClick={() => {
-                  cancelLiveGeneration();
-                  setPlanningError(null);
-                  setExplore('unopened');
-                  setPlanningReplacement(!planningReplacement);
-                }}
-              >
-                {planningReplacement ? 'Back to itinerary' : 'New trip'}
-              </button>
-            )}
-            {hasEditLink && (
-              <button
-                type="button"
-                className="ghost-button"
-                onClick={leaveSharedTrip}
-              >
-                Leave trip
-              </button>
-            )}
+            <button
+              type="button"
+              className="ghost-button"
+              onClick={() => {
+                cancelLiveGeneration();
+                setPlanningError(null);
+                setExplore('unopened');
+                setPlanningReplacement(!planningReplacement);
+              }}
+            >
+              {planningReplacement ? (
+                <>
+                  <ArrowLeft size={14} aria-hidden="true" />
+                  <span>Back to itinerary</span>
+                </>
+              ) : (
+                <>
+                  <Plus size={14} aria-hidden="true" />
+                  <span>New trip</span>
+                </>
+              )}
+            </button>
           </div>
         </div>
       )}
@@ -1505,11 +1527,9 @@ function App() {
       ) : !trip || planningReplacement ? (
         <main className="setup-layout">
           <section className="hero-copy">
-            <h1>Make time for the moments that matter.</h1>
+            <h1>Any city, planned in seconds.</h1>
             <p className="hero-text">
-              Explore anywhere.
-              <br />
-              Build an itinerary for any city worldwide.
+              Walkable routes · Works offline · Shareable
             </p>
           </section>
           <TripSetupForm
@@ -1542,7 +1562,6 @@ function App() {
               setPlanningNotice('Live generation cancelled.');
             }}
             liveLoading={liveLoading}
-            liveProgress={liveProgress}
             planningError={planningError}
             destination={
               <NearbyDiscovery
@@ -1674,10 +1693,23 @@ function App() {
           busy={creatingShare}
           error={shareError}
           link={shared.snapshot ? sharedTripUrl(shared.snapshot.id) : null}
+          status={sharedStatus}
           onCreate={() => void shareLocalTrip()}
           onClose={() => {
             if (!creatingShare) setShareDialogOpen(false);
           }}
+        />
+      )}
+      {leaveDialogOpen && hasEditLink && trip && (
+        <LeaveSharedTripDialog
+          isHost={shared.isHost}
+          offline={offline}
+          canSaveCopy={Boolean(supabase && shared.session)}
+          isSavedToAccount={accountTripIsSaved}
+          savingCopy={savingToAccount}
+          onSaveCopy={() => void saveCurrentTripToAccount()}
+          onConfirmLeave={leaveSharedTrip}
+          onClose={() => setLeaveDialogOpen(false)}
         />
       )}
       {selectedStop && (

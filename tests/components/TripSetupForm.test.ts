@@ -9,7 +9,6 @@ const setup: ComponentProps<typeof TripSetupForm> = {
   tripDates: { start: '', end: '' },
   pacing: 'Moderate',
   selectedCategories: ['History', 'Food'],
-  onDurationChange: noop,
   onDatesChange: noop,
   onPacingChange: noop,
   onCategoriesChange: noop,
@@ -19,9 +18,9 @@ const setup: ComponentProps<typeof TripSetupForm> = {
   liveLoading: false,
 };
 
-function dateTrigger(markup: string, label: 'Start date' | 'End date') {
+function dateTrigger(markup: string) {
   const fieldId = markup.match(
-    new RegExp(`<label\\b[^>]* for="([^"]+)"[^>]*>${label}</label>`),
+    /<label\b[^>]* for="([^"]+)"[^>]*>Trip dates<\/label>/,
   )?.[1];
   return markup
     .match(/<button\b[^>]*>/g)
@@ -38,8 +37,7 @@ function enabledDecemberDays(markup: string) {
     .map(([, day]) => Number(day));
 }
 
-const startCalendarLabel = 'role="dialog" aria-label="Choose a start date"';
-const endCalendarLabel = 'role="dialog" aria-label="Choose an end date"';
+const calendarLabel = 'role="dialog" aria-label="Choose trip dates"';
 const setupWithStartDate = {
   ...setup,
   durationDays: undefined,
@@ -51,45 +49,44 @@ const setupWithDates: ComponentProps<typeof TripSetupForm> = {
   tripDates: { ...setupWithStartDate.tripDates, end: '2026-12-06' },
 };
 
-describe('trip setup calendar choices', () => {
-  it('disables the end-date calendar until a start date is chosen', () => {
+describe('trip setup single calendar choices', () => {
+  it('renders a single trip dates range trigger without redundant headings or day-count pills', () => {
     const markup = renderToStaticMarkup(createElement(TripSetupForm, setup));
-    const startTrigger = dateTrigger(markup, 'Start date');
-    const endTrigger = dateTrigger(markup, 'End date');
+    const trigger = dateTrigger(markup);
 
-    expect(startTrigger).toContain('aria-haspopup="dialog"');
-    expect(startTrigger).not.toContain('disabled=""');
-    expect(endTrigger).toContain('aria-haspopup="dialog"');
-    expect(endTrigger).toContain('disabled=""');
-    expect(markup).toContain('mm/dd/yyyy');
-    expect(markup).toContain('Trip dates (optional)');
-    expect(markup).toContain('How many days?');
+    expect(trigger).toContain('aria-haspopup="dialog"');
+    expect(trigger).not.toContain('disabled=""');
+    expect(markup).toContain('Select dates');
+    expect(markup).toContain('Trip dates');
+    expect(markup).not.toContain('Trip dates (optional)');
+    expect(markup).not.toContain('How many days?');
+    expect(markup).not.toContain('Tell us what sounds good.');
+    expect(markup).not.toContain('Start date');
+    expect(markup).not.toContain('End date');
   });
 
-  it('allows choosing a start date beyond the end-date calendar bounds', () => {
+  it('enables only the seven days beginning on the start date while picking an end date', () => {
     const markup = renderToStaticMarkup(
       createElement(TripSetupForm, setupWithStartDate),
     );
 
-    expect(markup).toContain(startCalendarLabel);
-    expect(markup).toContain(endCalendarLabel);
-    const startCalendar = markup.slice(
-      markup.indexOf(startCalendarLabel),
-      markup.indexOf(endCalendarLabel),
+    expect(markup).toContain(calendarLabel);
+    expect(markup).toContain('Select end date (up to 7 days)');
+    const calendar = markup.slice(markup.indexOf(calendarLabel));
+    expect(enabledDecemberDays(calendar)).toEqual([4, 5, 6, 7, 8, 9, 10]);
+  });
+
+  it('displays the selected date range, duration summary, and Clear dates button', () => {
+    const markup = renderToStaticMarkup(
+      createElement(TripSetupForm, setupWithDates),
     );
-    expect(enabledDecemberDays(startCalendar)).toEqual(
+
+    expect(markup).toContain('12/04/2026 – 12/06/2026 (3 days)');
+    expect(markup).toContain('Clear dates');
+    const calendar = markup.slice(markup.indexOf(calendarLabel));
+    expect(enabledDecemberDays(calendar)).toEqual(
       expect.arrayContaining([1, 11]),
     );
-  });
-
-  it('enables only the seven days beginning on the start date in the end calendar', () => {
-    const markup = renderToStaticMarkup(
-      createElement(TripSetupForm, setupWithStartDate),
-    );
-
-    expect(markup).toContain(endCalendarLabel);
-    const endCalendar = markup.slice(markup.indexOf(endCalendarLabel));
-    expect(enabledDecemberDays(endCalendar)).toEqual([4, 5, 6, 7, 8, 9, 10]);
   });
 
   it.each([
@@ -111,7 +108,23 @@ describe('trip setup calendar choices', () => {
         expect(button).toBeDefined();
         expect(button?.includes(' disabled=""')).toBe(disabled);
       }
-      if (props.tripDates.start) expect(markup).not.toContain('How many days?');
     },
   );
+
+  it('shows a compact loading spinner inside the generate button instead of verbose progress text', () => {
+    const markup = renderToStaticMarkup(
+      createElement(TripSetupForm, {
+        ...setup,
+        liveLoading: true,
+        liveProgress:
+          'Searching nearby venues… 16 eligible venues out of 18 checked.',
+      }),
+    );
+
+    expect(markup).toContain('aria-busy="true"');
+    expect(markup).toContain('setup-spinner');
+    expect(markup).toContain('Generating…');
+    expect(markup).not.toContain('>Cancel<');
+    expect(markup).not.toContain('16 eligible venues out of 18 checked');
+  });
 });

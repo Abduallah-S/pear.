@@ -5,6 +5,8 @@ import {
   fetchSharedTrip,
   isShareId,
   joinSharedTrip,
+  leaveSharedTrip,
+  normalizeSharedSnapshot,
   saveSharedTrip,
   sharedTripUrl,
   type SharedTripSnapshot,
@@ -50,11 +52,27 @@ function emptyView(scope: string): SharedView {
   };
 }
 
+function membershipChanged(
+  previous: SharedTripSnapshot,
+  next: SharedTripSnapshot,
+) {
+  return (
+    previous.hostId !== next.hostId ||
+    previous.hostActive !== next.hostActive ||
+    previous.activeCollaborators !== next.activeCollaborators ||
+    previous.hasCollaboratorJoined !== next.hasCollaboratorJoined
+  );
+}
+
 export function useSharedTrip(offline: boolean) {
   const incomingId = useSyncExternalStore(subscribeToLink, readLinkId);
   const [auth, setAuth] = useState<{ session: Session | null } | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [view, setView] = useState<SharedView | null>(null);
+  const [presence, setPresence] = useState<{
+    scope: string;
+    count: number;
+  } | null>(null);
   const [savingScope, setSavingScope] = useState<string | null>(null);
   const pendingSaves = useRef(new Set<string>());
   const userId = auth?.session?.user.id;
@@ -66,7 +84,10 @@ export function useSharedTrip(offline: boolean) {
   useEffect(() => {
     if (!supabase) return;
     const { data } = supabase.auth.onAuthStateChange((event, session) => {
-      if (event === 'SIGNED_OUT') setView(null);
+      if (event === 'SIGNED_OUT') {
+        setView(null);
+        setPresence(null);
+      }
       setAuth({ session });
     });
     return () => data.subscription.unsubscribe();
@@ -74,7 +95,7 @@ export function useSharedTrip(offline: boolean) {
 
   useEffect(() => {
     const client = supabase;
-    if (!client || !id || !scope || offline) return;
+    if (!client || !id || !scope || !userId || offline) return;
 
     let active = true;
     let channel: RealtimeChannel | undefined;
@@ -85,8 +106,20 @@ export function useSharedTrip(offline: boolean) {
       if (!active) return;
       setView((previous) => {
         const latest = previous?.scope === scope ? previous : emptyView(scope);
-        if (latest.snapshot && snapshot.revision <= latest.snapshot.revision) {
+        if (latest.snapshot && snapshot.revision < latest.snapshot.revision) {
           return latest.loadError ? { ...latest, loadError: null } : latest;
+        }
+        if (latest.snapshot && snapshot.revision === latest.snapshot.revision) {
+          const updatedMembership = membershipChanged(
+            latest.snapshot,
+            snapshot,
+          );
+          if (!updatedMembership && !latest.loadError) return latest;
+          return {
+            ...latest,
+            snapshot: updatedMembership ? snapshot : latest.snapshot,
+            loadError: null,
+          };
         }
         return {
           ...latest,
@@ -118,8 +151,21 @@ export function useSharedTrip(offline: boolean) {
       }));
     };
 
+    const syncPresence = () => {
+      if (!active || !channel) return;
+      const state = channel.presenceState<{ userId?: string }>();
+      const otherIds = new Set<string>();
+      for (const [key, presences] of Object.entries(state)) {
+        const entryId =
+          presences.find((item) => typeof item.userId === 'string')?.userId ??
+          key;
+        if (entryId && entryId !== userId) otherIds.add(entryId);
+      }
+      setPresence({ scope, count: otherIds.size });
+    };
+
     async function connect() {
-      if (!client || !id) return;
+      if (!client || !id || !userId) return;
       try {
         const snapshot = await joinSharedTrip(client, id);
         if (!active) return;
@@ -132,7 +178,10 @@ export function useSharedTrip(offline: boolean) {
         receive(snapshot);
 
         channel = client
-          .channel(`pear-trip:${id}:${++channelSequence}`)
+          .channel(`pear-trip:${id}:${++channelSequence}`, {
+            config: { presence: { key: userId } },
+          })
+          .on('presence', { event: 'sync' }, syncPresence)
           .on(
             'postgres_changes',
             {
@@ -142,15 +191,19 @@ export function useSharedTrip(offline: boolean) {
               filter: `id=eq.${id}`,
             },
             ({ new: row }) => {
-              if (row.id === id && row.trip && Number.isInteger(row.revision)) {
-                receive(row as SharedTripSnapshot);
+              const normalized = normalizeSharedSnapshot(row);
+              if (normalized && normalized.id === id) {
+                receive(normalized);
               } else {
                 void refresh();
               }
             },
           )
           .subscribe((status) => {
-            if (status === 'SUBSCRIBED') void refresh();
+            if (status === 'SUBSCRIBED') {
+              void refresh();
+              void channel?.track({ userId });
+            }
           });
 
         // Catch up after a suspended tab or missed websocket notification.
@@ -168,9 +221,12 @@ export function useSharedTrip(offline: boolean) {
       active = false;
       window.removeEventListener('focus', refresh);
       window.clearInterval(interval);
-      if (channel) void client.removeChannel(channel);
+      if (channel) {
+        void channel.untrack();
+        void client.removeChannel(channel);
+      }
     };
-  }, [attempt, id, offline, scope]);
+  }, [attempt, id, offline, scope, userId]);
 
   function openCreatedTrip(snapshot: SharedTripSnapshot) {
     if (!userId) return;
@@ -236,11 +292,34 @@ export function useSharedTrip(offline: boolean) {
     return true;
   }
 
+  function leave() {
+    const leavingId = id;
+    const client = supabase;
+    navigateToLink(null);
+    setView(null);
+    setPresence(null);
+    if (client && leavingId && !offline) {
+      void leaveSharedTrip(client, leavingId).catch(() => {
+        // Local disconnection still succeeds if the remote notification fails.
+      });
+    }
+  }
+
   return {
     linkId: incomingId,
     authReady: !supabase || auth !== null,
     session: auth?.session ?? null,
     snapshot: current?.snapshot ?? null,
+    isHost: Boolean(
+      userId &&
+      current?.snapshot?.hostId &&
+      userId === current.snapshot.hostId,
+    ),
+    presencePeers: offline
+      ? 0
+      : presence?.scope === scope
+        ? presence.count
+        : 0,
     error: invalidLink
       ? 'This edit link is invalid.'
       : (current?.loadError ?? null),
@@ -254,7 +333,7 @@ export function useSharedTrip(offline: boolean) {
       setAttempt((value) => value + 1);
     },
     openCreatedTrip,
-    leave: () => navigateToLink(null),
+    leave,
     commit,
   };
 }

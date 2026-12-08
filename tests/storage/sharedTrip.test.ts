@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest';
 import {
   createSharedTrip,
   joinSharedTrip,
+  leaveSharedTrip,
+  normalizeSharedSnapshot,
   saveSharedTrip,
 } from '../../src/lib/storage/sharedTrip';
 import type { TripWithTransportation } from '../../src/engine/recalculate';
@@ -163,6 +165,66 @@ describe('NYC sharing client compatibility', () => {
     expect(await saveSharedTrip(client, joined, trip)).toEqual({
       ...snapshot,
       revision: 2,
+    });
+  });
+
+  it('normalizes membership fields and calls pear_leave_shared_trip', async () => {
+    const trip: TripWithTransportation = {
+      id: 'nyc-leave-trip',
+      city: 'New York City',
+      durationDays: 1,
+      pacing: 'Moderate',
+      selectedCategories: ['History'],
+      days: [
+        {
+          dayNumber: 1,
+          stops: [],
+          totalWalkingMiles: 0,
+          totalDwellHours: 0,
+        },
+      ],
+      createdAt: timestamp,
+      lastUpdated: timestamp,
+    };
+    const rpcRow = {
+      id: sharedId,
+      trip,
+      revision: 1,
+      host_id: 'host-user',
+      host_active: false,
+      active_collaborators: 1,
+      has_collaborator_joined: true,
+    };
+    const fetchFixture: typeof fetch = async (input, init) => {
+      const request = new Request(input, init);
+      const path = new URL(request.url).pathname;
+      const body: unknown = await request.json();
+      if (path === '/auth/v1/token') {
+        return Response.json({
+          access_token: 'fixture-token',
+          refresh_token: 'fixture-refresh',
+          token_type: 'bearer',
+          expires_in: 3600,
+          user: { id: 'host-user', email: 'pear@example.test' },
+        });
+      }
+      expect(path).toBe('/rest/v1/rpc/pear_leave_shared_trip');
+      expect(body).toEqual({ p_id: sharedId });
+      return Response.json(rpcRow);
+    };
+    const client = await authenticatedClient(fetchFixture);
+
+    expect(normalizeSharedSnapshot({ id: sharedId, trip, revision: 1 })).toEqual(
+      { id: sharedId, trip, revision: 1 },
+    );
+    expect(await leaveSharedTrip(client, sharedId)).toEqual({
+      id: sharedId,
+      trip,
+      revision: 1,
+      hostId: 'host-user',
+      hostActive: false,
+      activeCollaborators: 1,
+      hasCollaboratorJoined: true,
     });
   });
 });

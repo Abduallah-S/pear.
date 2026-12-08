@@ -39,12 +39,23 @@
 
 .topbar .ghost-button {
   position: absolute;
-  right: 24px;
+  right: 16px;
+}
+
+.trip-actions-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  width: min(calc(100% - 32px), 1080px);
+  margin: 16px auto 0;
+  padding: 0 16px;
 }
 
 .setup-topbar {
   position: relative;
-  width: auto;
+  width: min(calc(100% - 32px), 1080px);
   height: 48px;
   margin-top: 16px;
   border: 0;
@@ -87,18 +98,20 @@
   font-size: 0.82rem;
 }
 
-.setup-layout,
-.planner {
-  max-width: 1080px;
-  margin: 0 auto;
-  padding: 8vw 6vw;
-}
-
 .setup-layout {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 34px;
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: clamp(24px, 4vw, 44px) 20px;
+  gap: 24px;
+}
+
+.planner {
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 8vw 6vw;
 }
 
 .hero-copy {
@@ -106,8 +119,7 @@
   text-align: center;
 }
 
-.hero-copy h1,
-.planner-heading h1 {
+.hero-copy h1 {
   max-width: 720px;
   margin: 0 auto 16px;
   color: #17231d;
@@ -132,9 +144,9 @@
   gap: 30px;
 }
 
-.planner-heading h1 {
-  margin-bottom: 12px;
-  font-size: clamp(2.5rem, 5vw, 4.2rem);
+.planner-heading .hero-text {
+  margin-left: 0;
+  margin-right: 0;
 }
 
 .compact {
@@ -147,7 +159,8 @@
 }
 
 @media (max-width: 720px) {
-  .topbar {
+  .topbar,
+  .trip-actions-bar {
     width: calc(100% - 24px);
     margin-top: 12px;
   }
