@@ -2,8 +2,14 @@ import { calculateDistanceMiles } from '../../engine/haversine';
 import { GEOAPIFY_CATEGORIES, mapGeoapifyCategories } from './categories';
 import { DISCOVERY_LANGUAGE } from './language';
 import {
+  commonsFile,
+  readVenuePhotoReferences,
+  type VenuePhotoReferences,
+} from './venuePhotoEvidence';
+import {
   readDiscoveryCache,
   writeDiscoveryCache,
+  PHOTO_CACHE_PREFIX,
   type DiscoveryCacheEntry,
 } from '../storage/dexieStorage';
 import {
@@ -45,6 +51,12 @@ const MAX_CACHE_CHARS = 65_536;
 const HOUR_MS = 3_600_000;
 const SEARCH_CACHE_MS = HOUR_MS / 4;
 
+interface PlacePhotoHints {
+  references: VenuePhotoReferences;
+  osm?: string;
+  countryCode?: string;
+}
+
 interface GeoapifyOptions {
   apiKey?: string;
   fetcher?: typeof fetch;
@@ -76,6 +88,63 @@ function shortDescription(value: unknown): string | undefined {
 function rawProperties(entry: Record<string, unknown>) {
   const datasource = isRecord(entry.datasource) ? entry.datasource : undefined;
   return datasource && isRecord(datasource.raw) ? datasource.raw : undefined;
+}
+
+function osmObject(properties: Record<string, unknown>) {
+  const raw = rawProperties(properties);
+  const type = raw?.osm_type;
+  const id = raw?.osm_id;
+  if (
+    (type === 'n' || type === 'w' || type === 'r') &&
+    (typeof id === 'number' || typeof id === 'string') &&
+    /^[1-9]\d*$/.test(String(id))
+  )
+    return `${type}:${id}`;
+}
+
+function placePhotoHints(
+  properties: Record<string, unknown>,
+): PlacePhotoHints | undefined {
+  const media = isRecord(properties.wiki_and_media)
+    ? properties.wiki_and_media
+    : undefined;
+  const raw = rawProperties(properties);
+  const wikidata = media?.wikidata ?? raw?.wikidata;
+  const wikipedia = media?.wikipedia ?? raw?.wikipedia;
+  const brandWikidata = raw?.['brand:wikidata'] ?? properties['brand:wikidata'];
+  const brandWikipedia =
+    raw?.['brand:wikipedia'] ?? properties['brand:wikipedia'];
+  const references = readVenuePhotoReferences({
+    wikidata,
+    wikipedia,
+    file:
+      commonsFile(media?.wikimedia_commons ?? raw?.wikimedia_commons) ??
+      commonsFile(media?.image ?? raw?.image),
+  });
+  if (!references) return;
+  if (
+    (raw?.wikidata && media?.wikidata && raw.wikidata !== media.wikidata) ||
+    (raw?.wikipedia && media?.wikipedia && raw.wikipedia !== media.wikipedia) ||
+    (references.wikidata && references.wikidata === brandWikidata) ||
+    (references.wikipedia && references.wikipedia === brandWikipedia)
+  )
+    return;
+  return {
+    references,
+    osm: osmObject(properties),
+    countryCode: locationMetadata(properties).countryCode,
+  };
+}
+
+function readPlacePhotoHints(payload: unknown, id: string, osm?: string) {
+  if (!isRecord(payload) || !Array.isArray(payload.features)) return;
+  for (const feature of payload.features as unknown[]) {
+    if (!isRecord(feature) || !isRecord(feature.properties)) continue;
+    const properties = feature.properties;
+    if (properties.feature_type !== 'details') continue;
+    if (properties.place_id === id || (osm && osmObject(properties) === osm))
+      return placePhotoHints(properties);
+  }
 }
 
 function originalName(
@@ -332,12 +401,21 @@ function sleep(delay: number, signal: AbortSignal): Promise<void> {
 export function createGeoapifyDiscovery({
   apiKey = import.meta.env.VITE_GEOAPIFY_API_KEY,
   fetcher = fetch,
-}: GeoapifyOptions = {}): PlaceDiscovery {
+}: GeoapifyOptions = {}): PlaceDiscovery & {
+  readCachedVenuePhotoHints(
+    id: string,
+    signal: AbortSignal,
+  ): Promise<PlacePhotoHints | undefined>;
+} {
   const key = apiKey?.trim();
   const cache = new Map<string, DiscoveryCacheEntry>();
   const nearby = new Map<string, PendingSearch<NearbyResult>>();
   const details = new Map<string, PendingSearch<PlaceHoursResult>>();
   const locations = new Map<string, PendingSearch<LocationResult>>();
+  const photoHints = new Map<
+    string,
+    { expiresAt: number; hints: PlacePhotoHints }
+  >();
   let nextStart = 0;
   let retryAt = 0;
   let queue = Promise.resolve();
@@ -452,6 +530,33 @@ export function createGeoapifyDiscovery({
       : readDiscoveryCache(queryKey);
   }
 
+  function rememberPlacesMedia(
+    json: unknown,
+    places: DiscoveryPlace[],
+    expiresAt: number,
+  ) {
+    if (!isRecord(json) || !Array.isArray(json.features)) return;
+    const ids = new Set(places.map((place) => place.source.placeId));
+    for (const feature of json.features.slice(0, PAGE_SIZE) as unknown[]) {
+      if (!isRecord(feature) || !isRecord(feature.properties)) continue;
+      const id = nonempty(feature.properties.place_id);
+      if (!id || !ids.has(id) || photoHints.get(id)?.expiresAt === expiresAt)
+        continue;
+      const hints = placePhotoHints(feature.properties);
+      if (!hints) continue;
+      photoHints.delete(id);
+      photoHints.set(id, { expiresAt, hints });
+      const oldest = photoHints.keys().next().value;
+      if (photoHints.size > CACHE_ENTRIES && oldest !== undefined)
+        photoHints.delete(oldest);
+      void writeDiscoveryCache({
+        key: `${PHOTO_CACHE_PREFIX}places:${id}`,
+        expiresAt,
+        payload: hints,
+      });
+    }
+  }
+
   function lookup<T extends NearbyResult | LocationResult | PlaceHoursResult>(
     pending: Map<
       string,
@@ -463,7 +568,9 @@ export function createGeoapifyDiscovery({
     signal?: AbortSignal,
     timeoutMs = TIMEOUT_MS,
     observe?: DiscoveryLookup,
-    withExpiry: (result: T, expiresAt: number) => T = (result) => result,
+    withExpiry: (result: T, expiresAt: number, payload: unknown) => T = (
+      result,
+    ) => result,
   ) {
     if (signal?.aborted) return Promise.resolve(aborted);
     const queryKey = lookupKey(path, params);
@@ -484,7 +591,7 @@ export function createGeoapifyDiscovery({
       if (entry) {
         remember(entry);
         observe?.('cache-hit');
-        return withExpiry(parse(entry.payload), entry.expiresAt);
+        return withExpiry(parse(entry.payload), entry.expiresAt, entry.payload);
       }
       observe?.('cache-miss');
       return request(
@@ -508,7 +615,7 @@ export function createGeoapifyDiscovery({
             remember(entry);
             void writeDiscoveryCache(entry);
           }
-          return withExpiry(response, entry.expiresAt);
+          return withExpiry(response, entry.expiresAt, payload);
         },
       );
     })();
@@ -523,6 +630,56 @@ export function createGeoapifyDiscovery({
   }
 
   return {
+    async readCachedVenuePhotoHints(id, signal) {
+      if (signal.aborted) return;
+      const memory = photoHints.get(id);
+      const stored =
+        memory && memory.expiresAt > Date.now()
+          ? undefined
+          : await readDiscoveryCache(`${PHOTO_CACHE_PREFIX}places:${id}`);
+      const payload =
+        stored && isRecord(stored.payload) ? stored.payload : undefined;
+      const references = readVenuePhotoReferences(payload?.references);
+      const places =
+        memory && memory.expiresAt > Date.now()
+          ? memory.hints
+          : references && {
+              references,
+              osm: nonempty(payload?.osm),
+              countryCode: nonempty(payload?.countryCode),
+            };
+      const entry = await freshEntry(
+        lookupKey(DETAILS_PATH, detailsParams(id)),
+      );
+      if (signal.aborted) return;
+      const details =
+        entry && readPlacePhotoHints(entry.payload, id, places?.osm);
+      if (!places || !details) return places || details;
+      if (
+        places.countryCode &&
+        details.countryCode &&
+        places.countryCode !== details.countryCode
+      )
+        return;
+      for (const field of ['wikidata', 'wikipedia', 'file'] as const) {
+        if (
+          places.references[field] &&
+          details.references[field] &&
+          places.references[field] !== details.references[field]
+        )
+          return;
+      }
+      return {
+        ...places,
+        references: {
+          wikidata: places.references.wikidata ?? details.references.wikidata,
+          wikipedia:
+            places.references.wikipedia ?? details.references.wikipedia,
+          file: places.references.file ?? details.references.file,
+        },
+        countryCode: places.countryCode ?? details.countryCode,
+      };
+    },
     async readCachedPlaceHours(id, signal) {
       if (signal?.aborted) return;
       const entry = await new Promise<DiscoveryCacheEntry | undefined>(
@@ -638,8 +795,9 @@ export function createGeoapifyDiscovery({
         signal,
         PLACES_TIMEOUT_MS,
         observe,
-        (page, expiresAt) => {
+        (page, expiresAt, payload) => {
           if (page.kind === 'results') {
+            rememberPlacesMedia(payload, page.places, expiresAt);
             for (const place of page.places) {
               if (place.openingHours) place.hoursExpireAt = expiresAt;
             }

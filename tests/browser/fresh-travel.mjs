@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { chromium } from 'playwright';
 import { build, preview } from 'vite';
+import { exerciseVenuePhotography } from './venue-photography.mjs';
 
 const review =
   process.env.PEAR_REVIEW_DIR ?? join(tmpdir(), 'pear-ui-redesign-review');
@@ -93,7 +94,7 @@ const browser = await chromium.launch({
   args: ['--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1'],
 });
 
-function apiPayload(url) {
+function apiPayload(url, pendingPhoto) {
   if (url.pathname.endsWith('/autocomplete')) {
     return {
       results: [
@@ -157,6 +158,10 @@ function apiPayload(url) {
         formatted: `${index + 1} rue du Canal, Paris, France`,
         city: 'Paris',
         country_code: 'fr',
+        ...(pendingPhoto &&
+          name === 'Maison des Arts' && {
+            wiki_and_media: { wikidata: 'Q991001' },
+          }),
         categories: [
           food ? 'catering.restaurant' : 'entertainment.culture.gallery',
         ],
@@ -230,7 +235,7 @@ function mockAccountRoutes() {
 async function newSession(
   base,
   width,
-  { pwa = false, failTiles = false, seed } = {},
+  { pwa = false, failTiles = false, seed, photoRoute, pendingPhoto } = {},
 ) {
   const context = await browser.newContext({
     viewport: { width, height: width === desktop ? 980 : 900 },
@@ -277,8 +282,9 @@ async function newSession(
       return accountRoute(url, route);
     if (url.hostname === 'api.geoapify.com') {
       requests.push(url.pathname);
-      return route.fulfill({ json: apiPayload(url) });
+      return route.fulfill({ json: apiPayload(url, pendingPhoto) });
     }
+    if (photoRoute) return photoRoute(url, route);
     return route.abort();
   });
   const page = await context.newPage();
@@ -466,6 +472,7 @@ function verifyTileRequests(paths) {
 
 let configured;
 let unconfigured;
+let nycPhotoTrip;
 try {
   unconfigured = await serve('unconfigured', false);
   const offlineBase = unconfigured.resolvedUrls.local[0]
@@ -523,6 +530,7 @@ try {
           { cause: error },
         );
       });
+    nycPhotoTrip = await readTrip(page);
     await markers(page).first().waitFor();
     const first = markers(page).first();
     await first.click();
@@ -582,10 +590,38 @@ try {
       second.venue.lat = first.venue.lat;
       second.venue.lng = first.venue.lng;
     }
+    let releasePhoto;
+    const pendingPhoto =
+      width === desktop
+        ? new Promise((resolve) => {
+            releasePhoto = resolve;
+          })
+        : undefined;
     const { context, page, requests, errors, tileRequests } = await newSession(
       onlineBase,
       width,
-      { seed, failTiles: width === 768 },
+      {
+        seed,
+        failTiles: width === 768,
+        pendingPhoto,
+        photoRoute:
+          pendingPhoto &&
+          (async (url, route) => {
+            if (url.hostname === 'www.wikidata.org') {
+              if (route.request().method() === 'OPTIONS') {
+                return route.fulfill({
+                  status: 204,
+                  headers: {
+                    'access-control-allow-origin': '*',
+                    'access-control-allow-headers': '*',
+                  },
+                });
+              }
+              await pendingPhoto;
+            }
+            return route.abort();
+          }),
+      },
     );
     try {
       const workspace = page.locator('.setup-layout');
@@ -757,11 +793,29 @@ try {
           );
           assert.equal(requests.length, before);
         }
+        const photoLookup =
+          pendingPhoto &&
+          page.waitForRequest(
+            (request) =>
+              request.url().startsWith('https://www.wikidata.org/') &&
+              request.method() === 'GET',
+          );
         await generate.click();
         await page
           .getByRole('heading', { name: 'Paris, France', exact: true })
           .waitFor();
         parisTrip = await readTrip(page);
+        if (photoLookup) {
+          await photoLookup;
+          await page
+            .getByRole('article', { name: /Maison des Arts/ })
+            .locator('.venue-media svg')
+            .waitFor();
+          releasePhoto();
+          console.log(
+            'PASS itinerary generation and persistence while a venue photo lookup is pending',
+          );
+        }
         assert.equal(parisTrip.durationDays, 2);
         if (width === desktop) assert.equal(parisTrip.startDate, '2026-03-28');
         assert.ok(
@@ -1189,9 +1243,17 @@ try {
       assert.deepEqual(errors, []);
       console.log(`PASS Fresh Travel at ${width}px`);
     } finally {
+      releasePhoto?.();
       await context.close();
     }
   }
+  if (onlineBase)
+    await exerciseVenuePhotography(
+      onlineBase,
+      nycPhotoTrip,
+      newSession,
+      review,
+    );
 } finally {
   await browser.close();
   await Promise.all(

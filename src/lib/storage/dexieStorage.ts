@@ -23,6 +23,8 @@ export interface DiscoveryCacheEntry {
 }
 
 const DISCOVERY_CACHE_LIMIT = 256;
+export const PHOTO_CACHE_PREFIX = 'venue-photo:';
+const PHOTO_CACHE_LIMIT = 256;
 
 export class PearDatabase extends Dexie {
   trips!: Table<StoredTripRecord, string>;
@@ -71,12 +73,21 @@ export async function writeDiscoveryCache(entry: DiscoveryCacheEntry) {
         .belowOrEqual(Date.now())
         .delete();
       await db.discoveryCache.put(entry);
-      const excess = (await db.discoveryCache.count()) - DISCOVERY_CACHE_LIMIT;
+      const photos = entry.key.startsWith(PHOTO_CACHE_PREFIX);
+      const partition = db.discoveryCache
+        .orderBy('expiresAt')
+        .filter((row) => row.key.startsWith(PHOTO_CACHE_PREFIX) === photos);
+      const photoCount = await db.discoveryCache
+        .where('key')
+        .startsWith(PHOTO_CACHE_PREFIX)
+        .count();
+      const excess = photos
+        ? photoCount - PHOTO_CACHE_LIMIT
+        : (await db.discoveryCache.count()) -
+          photoCount -
+          DISCOVERY_CACHE_LIMIT;
       if (excess > 0) {
-        const keys = await db.discoveryCache
-          .orderBy('expiresAt')
-          .limit(excess)
-          .primaryKeys();
+        const keys = await partition.limit(excess).primaryKeys();
         await db.discoveryCache.bulkDelete(keys);
       }
     });

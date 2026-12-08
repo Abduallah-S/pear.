@@ -641,7 +641,11 @@ export function NearbyDiscovery({
                                 <VenueMedia
                                   venue={
                                     venue ?? {
+                                      id: place.id,
                                       name: place.name,
+                                      lat: place.lat,
+                                      lng: place.lng,
+                                      address: place.address ?? '',
                                       category: sectionCategory,
                                     }
                                   }
