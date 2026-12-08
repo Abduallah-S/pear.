@@ -2,9 +2,23 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import * as L from 'leaflet';
 import type { Coordinates } from '../../lib/discovery/types';
 import type { ScheduledStop } from '../../types/trip';
+import {
+  transportChoiceFor,
+  type TransportChoice,
+  type TripWithTransportation,
+} from '../../engine/recalculate';
+import {
+  routeKey,
+  type RouteLeg,
+  type RouteProfile,
+} from '../../lib/discovery/itineraryRouting';
+import { isCoordinate } from '../../lib/discovery/nearbyArea';
 import { MapCanvas } from '../maps/MapCanvas';
+import { projectRoute } from './itineraryRouteGeometry';
+import { useItineraryRoutes } from './useItineraryRoutes';
 import {
   mapAnimationAllowed,
+  geoapifyMapAttribution,
   useGeoapifyTiles,
   useLeafletMap,
   crossesMapSeam,
@@ -13,10 +27,19 @@ import {
 } from '../maps/useLeafletMap';
 
 const stopPadding = 42;
+const routeProfiles = {
+  walk: 'walk',
+  bike: 'bicycle',
+  drive: 'drive',
+  subway: null,
+  bus: null,
+} satisfies Record<TransportChoice['mode'], RouteProfile | null>;
 
 interface ItineraryMapProps {
   destination?: Coordinates;
   stops: readonly ScheduledStop[];
+  tripId: string;
+  transportation: TripWithTransportation['transportation'];
   day: number;
   selectedId: string | null;
   onSelect: (id: string) => void;
@@ -45,6 +68,8 @@ function stopGroups(visits: MapVisit[]) {
 export default function ItineraryMap({
   destination,
   stops,
+  tripId,
+  transportation,
   day,
   selectedId,
   onSelect,
@@ -75,6 +100,43 @@ export default function ItineraryMap({
         : [],
     );
   }, [stops, shifted]);
+  const { connections, legs } = useMemo(() => {
+    const legs: RouteLeg[] = [];
+    const connections = stops.slice(1).flatMap((stop, index) => {
+      const { venue: origin } = stops[index];
+      const { venue: destination } = stop;
+      if (
+        !isCoordinate(origin.lat, origin.lng) ||
+        !isCoordinate(destination.lat, destination.lng) ||
+        (origin.lat === destination.lat &&
+          mapLongitude(origin.lng, false) ===
+            mapLongitude(destination.lng, false))
+      )
+        return [];
+      const mode =
+        transportChoiceFor(transportation, origin, destination, stop.dayNumber)
+          ?.mode ?? 'walk';
+      const profile = routeProfiles[mode];
+      const leg = profile ? { origin, destination, profile } : undefined;
+      if (leg) legs.push(leg);
+      return [
+        {
+          key: leg && routeKey(leg),
+          fallback: [[origin, destination]],
+        },
+      ];
+    });
+    return { connections, legs };
+  }, [stops, transportation]);
+  const { geometry, loading } = useItineraryRoutes(
+    legs,
+    JSON.stringify([tripId, day]),
+    offline,
+  );
+  const mappedCount = connections.filter(
+    ({ key }) => key && geometry.has(key),
+  ).length;
+  const isRouting = connections.some(({ key }) => key && loading.has(key));
 
   const fitDay = useCallback(
     (instance: L.Map) => {
@@ -132,19 +194,26 @@ export default function ItineraryMap({
     const instance = map.current;
     if (!instance) return;
     const layers = L.layerGroup().addTo(instance);
-    if (visits.length > 1) {
-      L.polyline(
-        visits.map(({ point }) => point),
-        {
-          className: 'approximate-connections',
-          color: '#365737',
-          dashArray: '7 7',
-          weight: 3,
-          interactive: false,
-        },
-      ).addTo(layers);
+    for (const { key, fallback } of connections) {
+      const route = key ? geometry.get(key) : undefined;
+      L.polyline(projectRoute(route ?? fallback, shifted), {
+        className: route ? 'mapped-route' : 'approximate-connections',
+        color: route ? 'var(--pear-forest)' : 'var(--pear-approximate-route)',
+        dashArray: route ? undefined : '7 7',
+        weight: route ? 4 : 3,
+        interactive: false,
+        attribution: route ? geoapifyMapAttribution : undefined,
+      }).addTo(layers);
     }
+    return () => {
+      layers.remove();
+    };
+  }, [connections, geometry, map, shifted]);
 
+  useEffect(() => {
+    const instance = map.current;
+    if (!instance) return;
+    const layers = L.layerGroup().addTo(instance);
     const markerIndex = markers.current;
     for (const group of stopGroups(visits)) {
       const lead = group[0];
@@ -237,11 +306,22 @@ export default function ItineraryMap({
       />
       <figcaption>
         <strong>Day {day} on the map</strong>
-        {visits.length > 1
-          ? 'Dashed lines show approximate connections in stop order.'
-          : visits.length
-            ? 'The pin matches the stop on your itinerary.'
-            : 'Add a stop to see it on the map.'}
+        {connections.length > 0 ? (
+          <>
+            <div className="itinerary-route-legend">
+              <span>Mapped route</span>
+              <span>Approximate connection</span>
+            </div>
+            <span className="sr-only" role="status">
+              {mappedCount} of {connections.length} connections mapped.
+              {isRouting && ' Loading routes.'}
+            </span>
+          </>
+        ) : visits.length ? (
+          'Pins match the stops on your itinerary.'
+        ) : (
+          'Add a stop to see it on the map.'
+        )}
         {(offline ||
           tileError ||
           !import.meta.env.VITE_GEOAPIFY_API_KEY?.trim()) && (

@@ -4,6 +4,12 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { chromium } from 'playwright';
 import { build, preview } from 'vite';
+import {
+  assertRouteRequests,
+  exerciseItineraryRouting,
+  mockRouteGeometry,
+  routeRequestsForDay,
+} from './itinerary-routing.mjs';
 import { exerciseVenuePhotography } from './venue-photography.mjs';
 
 const review =
@@ -235,7 +241,15 @@ function mockAccountRoutes() {
 async function newSession(
   base,
   width,
-  { pwa = false, failTiles = false, seed, photoRoute, pendingPhoto } = {},
+  {
+    pwa = false,
+    failTiles = false,
+    seed,
+    photoRoute,
+    pendingPhoto,
+    routingResponse,
+    exhaustedRouting = false,
+  } = {},
 ) {
   const context = await browser.newContext({
     viewport: { width, height: width === desktop ? 980 : 900 },
@@ -244,6 +258,7 @@ async function newSession(
     timezoneId: 'America/New_York',
   });
   const requests = [];
+  const routingRequests = [];
   const tileRequests = [];
   const accountRoute = mockAccountRoutes();
   await context.routeWebSocket('wss://pear-test.supabase.co/**', (socket) => {
@@ -265,6 +280,14 @@ async function newSession(
         localStorage.setItem('active_trip', JSON.stringify(trip));
     }, seed);
   }
+  if (exhaustedRouting) {
+    await context.addInitScript(() => {
+      sessionStorage.setItem(
+        'pear-itinerary-route-dispatches',
+        JSON.stringify(Array(30).fill('previous-day')),
+      );
+    });
+  }
   await context.route('**/*', async (route) => {
     const url = new URL(route.request().url());
     if (url.origin === base) {
@@ -281,6 +304,13 @@ async function newSession(
     if (url.hostname === 'pear-test.supabase.co')
       return accountRoute(url, route);
     if (url.hostname === 'api.geoapify.com') {
+      if (url.pathname === '/v1/routing') {
+        routingRequests.push(
+          `${url.searchParams.get('mode')}/${url.searchParams.get('waypoints')}`,
+        );
+        if (routingResponse) await routingResponse(url);
+        return route.fulfill({ json: mockRouteGeometry(url) });
+      }
       requests.push(url.pathname);
       return route.fulfill({ json: apiPayload(url, pendingPhoto) });
     }
@@ -293,7 +323,7 @@ async function newSession(
   page.setDefaultTimeout(10000);
   await page.clock.setFixedTime(fixedTime);
   await page.goto(base);
-  return { context, page, errors, requests, tileRequests };
+  return { context, page, errors, requests, routingRequests, tileRequests };
 }
 
 const readTrip = (page) =>
@@ -591,19 +621,25 @@ try {
       second.venue.lng = first.venue.lng;
     }
     let releasePhoto;
+    let releaseRoute;
     const pendingPhoto =
       width === desktop
         ? new Promise((resolve) => {
             releasePhoto = resolve;
           })
         : undefined;
-    const { context, page, requests, errors, tileRequests } = await newSession(
-      onlineBase,
-      width,
-      {
+    const pendingRoute =
+      width === desktop
+        ? new Promise((resolve) => {
+            releaseRoute = resolve;
+          })
+        : undefined;
+    const { context, page, requests, routingRequests, errors, tileRequests } =
+      await newSession(onlineBase, width, {
         seed,
         failTiles: width === 768,
         pendingPhoto,
+        routingResponse: pendingRoute && (() => pendingRoute),
         photoRoute:
           pendingPhoto &&
           (async (url, route) => {
@@ -621,8 +657,7 @@ try {
             }
             return route.abort();
           }),
-      },
-    );
+      });
     try {
       const workspace = page.locator('.setup-layout');
       if (seed) {
@@ -800,11 +835,32 @@ try {
               request.url().startsWith('https://www.wikidata.org/') &&
               request.method() === 'GET',
           );
+        const routingLookup =
+          pendingRoute &&
+          page.waitForRequest((request) =>
+            request.url().startsWith('https://api.geoapify.com/v1/routing?'),
+          );
         await generate.click();
         await page
           .getByRole('heading', { name: 'Paris, France', exact: true })
           .waitFor();
         parisTrip = await readTrip(page);
+        if (routingLookup) {
+          await routingLookup;
+          await page.getByText('Saved locally', { exact: true }).waitFor();
+          await page
+            .locator('.itinerary-map path.approximate-connections')
+            .first()
+            .waitFor();
+          assert.equal(
+            await page.locator('.itinerary-map path.mapped-route').count(),
+            0,
+          );
+          releaseRoute();
+          console.log(
+            'PASS generated and saved locally before mocked route geometry arrived',
+          );
+        }
         if (photoLookup) {
           await photoLookup;
           await page
@@ -867,9 +923,9 @@ try {
         await markers(page).count(),
         (await readTrip(page)).days[0].stops.length - (width === 768 ? 1 : 0),
       );
-      await page
-        .locator('.approximate-connections')
-        .waitFor({ state: 'attached' });
+      const firstDayRoutes = routeRequestsForDay(await readTrip(page), 1);
+      await assertRouteRequests(page, routingRequests, [], firstDayRoutes);
+      const routingBeforeInteraction = [...routingRequests];
       const marker = markers(page).first();
       const firstVenue = (await readTrip(page)).days[0].stops[0].venue.name;
       const card = page.getByRole('article', {
@@ -894,6 +950,7 @@ try {
       const map = page.getByRole('region', { name: /Itinerary map/ });
       await map.getByRole('button', { name: 'Zoom out' }).click();
       assert.equal(requests.length, beforePan);
+      assert.deepEqual(routingRequests, routingBeforeInteraction);
 
       await dayTab(page, 2).click();
       await page
@@ -903,6 +960,12 @@ try {
       assert.equal(
         await markers(page).count(),
         (await readTrip(page)).days[1].stops.length,
+      );
+      await assertRouteRequests(
+        page,
+        routingRequests,
+        routingBeforeInteraction,
+        routeRequestsForDay(await readTrip(page), 2),
       );
 
       if (width === desktop) {
@@ -958,6 +1021,7 @@ try {
           },
         );
         const tripBeforeSwap = await readTrip(page);
+        const routingBeforeSwap = [...routingRequests];
         const usedNames = new Set(
           tripBeforeSwap.days.flatMap((day) =>
             day.stops.map((stop) => stop.venue.name),
@@ -985,6 +1049,13 @@ try {
             exact: true,
           })
           .waitFor();
+        await assertRouteRequests(
+          page,
+          routingRequests,
+          routingBeforeSwap,
+          routeRequestsForDay(await readTrip(page), 2),
+          'Swap',
+        );
 
         const constrainedMap = await page.addStyleTag({
           content: '.discovery-map .map-surface { height:36px !important; }',
@@ -1038,6 +1109,7 @@ try {
         );
         await add.getByLabel('Focus category').waitFor({ state: 'visible' });
         const beforeEdit = (await readTrip(page)).days[1].stops.length;
+        const routingBeforeAdd = [...routingRequests];
         await add
           .getByRole('button', { name: 'Add Studio du Pont to day' })
           .click();
@@ -1054,11 +1126,19 @@ try {
         });
         await add.getByRole('button', { name: 'Close', exact: true }).click();
         assert.equal(await markers(page).count(), beforeEdit + 1);
+        await assertRouteRequests(
+          page,
+          routingRequests,
+          routingBeforeAdd,
+          routeRequestsForDay(await readTrip(page), 2),
+          'Add',
+        );
         const inserted = page.getByRole('article', { name: /Studio du Pont/ });
         const position = Number(
           (await inserted.getAttribute('aria-label')).match(/Stop (\d+)/)[1],
         );
         await inserted.getByLabel('Actions for Studio du Pont').click();
+        const routingBeforeMove = [...routingRequests];
         const moveUp = inserted.getByRole('button', { name: 'Move stop up' });
         if (await moveUp.isEnabled()) await moveUp.click();
         else
@@ -1071,14 +1151,29 @@ try {
               (pin) =>
                 pin.getAttribute('aria-label')?.endsWith(': Studio du Pont'),
             );
+            const saved = JSON.parse(localStorage.getItem('active_trip'));
+            const savedPosition =
+              saved.days[1].stops.findIndex(
+                ({ venue }) => venue.name === 'Studio du Pont',
+              ) + 1;
             return (
               match &&
+              savedPosition > 0 &&
+              savedPosition !== position &&
               !match.getAttribute('aria-label').startsWith(`Stop ${position}:`)
             );
           },
           { position },
         );
+        await assertRouteRequests(
+          page,
+          routingRequests,
+          routingBeforeMove,
+          routeRequestsForDay(await readTrip(page), 2),
+          'Move',
+        );
         await inserted.getByLabel('Actions for Studio du Pont').click();
+        const routingBeforeRemove = [...routingRequests];
         await inserted.getByRole('button', { name: 'Remove stop' }).click();
         await inserted.waitFor({ state: 'detached' });
         assert.equal(await markers(page).count(), beforeEdit);
@@ -1089,6 +1184,13 @@ try {
           0,
         );
         await page.getByText('Saved locally', { exact: true }).waitFor();
+        await assertRouteRequests(
+          page,
+          routingRequests,
+          routingBeforeRemove,
+          routeRequestsForDay(await readTrip(page), 2),
+          'Remove',
+        );
 
         await page.getByRole('button', { name: 'Sign up / Sign in' }).click();
         await page.getByRole('textbox', { name: 'Email' }).fill(mockUser.email);
@@ -1244,6 +1346,7 @@ try {
       console.log(`PASS Fresh Travel at ${width}px`);
     } finally {
       releasePhoto?.();
+      releaseRoute?.();
       await context.close();
     }
   }
@@ -1254,6 +1357,17 @@ try {
       newSession,
       review,
     );
+  if (onlineBase && parisTrip)
+    await exerciseItineraryRouting({
+      base: onlineBase,
+      trip: parisTrip,
+      newSession,
+      review,
+      readTrip,
+      dayTab,
+      mapCamera,
+      openMap,
+    });
 } finally {
   await browser.close();
   await Promise.all(

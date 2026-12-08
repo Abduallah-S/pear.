@@ -38,10 +38,33 @@
 }
 
 .itinerary-map {
+  --pear-approximate-route: #604b35;
   display: grid;
   grid-template-rows: minmax(0, 1fr) auto;
   height: clamp(400px, 70svh, 710px);
   margin: 0;
+}
+
+.itinerary-route-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+}
+
+.itinerary-route-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.itinerary-route-legend span::before {
+  width: 22px;
+  border-top: 3px solid var(--pear-forest);
+  content: '';
+}
+
+.itinerary-route-legend span + span::before {
+  border-top: 3px dashed var(--pear-approximate-route);
 }
 
 .itinerary-pin {

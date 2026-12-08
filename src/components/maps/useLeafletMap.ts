@@ -5,7 +5,9 @@ import worldLand from '../../assets/maps/world-land.json';
 import 'leaflet/dist/leaflet.css';
 import './maps.css';
 
-const attribution =
+export { crossesMapSeam, mapLongitude } from './mapCoordinates';
+
+export const geoapifyMapAttribution =
   '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> · Powered by <a href="https://www.geoapify.com/">Geoapify</a>';
 
 const worldGeometry: MultiPolygon = {
@@ -17,15 +19,6 @@ const mercatorLimit = 85.05112878;
 
 // Leaflet 1.9 accepts reset in setView even though its types omit it.
 export const instantMapView = { animate: false, reset: true };
-
-export function crossesMapSeam(longitude: number) {
-  return Math.abs(mapLongitude(longitude, false)) > 150;
-}
-
-export function mapLongitude(longitude: number, shifted: boolean) {
-  const west = shifted ? 0 : -180;
-  return ((((longitude - west) % 360) + 360) % 360) + west;
-}
 
 export function showWorldOverview(map: L.Map) {
   const { x, y } = map.getSize();
@@ -179,7 +172,7 @@ export function useGeoapifyTiles(
     const tiles = L.tileLayer(
       `https://maps.geoapify.com/v1/tile/osm-carto/{z}/{x}/{y}.png?apiKey=${encodeURIComponent(key)}`,
       {
-        attribution,
+        attribution: geoapifyMapAttribution,
         maxZoom: 19,
         maxNativeZoom: 19,
         noWrap: !shifted,

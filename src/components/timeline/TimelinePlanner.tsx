@@ -280,6 +280,8 @@ export function TimelinePlanner({
             <ItineraryMap
               destination={'destination' in trip ? trip.destination : undefined}
               stops={stops}
+              tripId={trip.id}
+              transportation={trip.transportation}
               day={activeDay}
               selectedId={selectedId}
               onSelect={selectFromMap}

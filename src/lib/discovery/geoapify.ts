@@ -1,4 +1,11 @@
 import { calculateDistanceMiles } from '../../engine/haversine';
+import {
+  createItineraryRouteResolver,
+  parseRouteResponse,
+  routeParameters,
+  type RouteResult,
+} from './itineraryRouting';
+import { subscribeToLookup, type PendingLookup } from './pendingLookup';
 import { GEOAPIFY_CATEGORIES, mapGeoapifyCategories } from './categories';
 import { DISCOVERY_LANGUAGE } from './language';
 import {
@@ -34,6 +41,7 @@ import type {
 
 const PAGE_SIZE = 20;
 const REQUEST_SPACING_MS = 334;
+const MAX_ROUTING_IN_FLIGHT = 2;
 const TIMEOUT_MS = 8_000;
 const PLACES_TIMEOUT_MS = 12_000;
 const DETAILS_PATH = '/v2/place-details';
@@ -62,10 +70,17 @@ interface GeoapifyOptions {
   fetcher?: typeof fetch;
 }
 
-interface PendingSearch<Result> {
-  controller: AbortController;
-  result: Promise<Result>;
-  subscribers: number;
+type DispatchTurn =
+  | { kind: 'start' | 'aborted' | 'budget-exhausted' }
+  | { kind: 'rate-limited'; retryAt: number };
+type RequestFailure =
+  | { kind: 'aborted' | 'timed-out' | 'unauthorized' | 'unavailable' }
+  | { kind: 'rate-limited'; retryAt: number };
+
+interface QueuedRequest {
+  routing: boolean;
+  permit?: () => boolean;
+  finish: (turn: DispatchTurn) => void;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -384,24 +399,11 @@ function retryTime(value: string | null): number {
     : now + COOLDOWN_MS;
 }
 
-function sleep(delay: number, signal: AbortSignal): Promise<void> {
-  if (delay <= 0 || signal.aborted) return Promise.resolve();
-  return new Promise((resolve) => {
-    const timer = setTimeout(finish, delay);
-    signal.addEventListener('abort', finish, { once: true });
-
-    function finish() {
-      clearTimeout(timer);
-      signal.removeEventListener('abort', finish);
-      resolve();
-    }
-  });
-}
-
 export function createGeoapifyDiscovery({
   apiKey = import.meta.env.VITE_GEOAPIFY_API_KEY,
   fetcher = fetch,
 }: GeoapifyOptions = {}): PlaceDiscovery & {
+  resolveRoute: ReturnType<typeof createItineraryRouteResolver>;
   readCachedVenuePhotoHints(
     id: string,
     signal: AbortSignal,
@@ -409,20 +411,79 @@ export function createGeoapifyDiscovery({
 } {
   const key = apiKey?.trim();
   const cache = new Map<string, DiscoveryCacheEntry>();
-  const nearby = new Map<string, PendingSearch<NearbyResult>>();
-  const details = new Map<string, PendingSearch<PlaceHoursResult>>();
-  const locations = new Map<string, PendingSearch<LocationResult>>();
+  const nearby = new Map<string, PendingLookup<NearbyResult>>();
+  const details = new Map<string, PendingLookup<PlaceHoursResult>>();
+  const locations = new Map<string, PendingLookup<LocationResult>>();
   const photoHints = new Map<
     string,
     { expiresAt: number; hints: PlacePhotoHints }
   >();
   let nextStart = 0;
   let retryAt = 0;
-  let queue = Promise.resolve();
+  const queue: QueuedRequest[] = [];
+  let dispatchTimer: ReturnType<typeof setTimeout> | undefined;
+  let routingInFlight = 0;
 
-  async function request<
-    T extends NearbyResult | LocationResult | PlaceHoursResult,
-  >(
+  function queueDispatch() {
+    if (dispatchTimer !== undefined || queue.length === 0) return;
+    if (
+      routingInFlight >= MAX_ROUTING_IN_FLIGHT &&
+      queue.every(({ routing }) => routing)
+    )
+      return;
+    dispatchTimer = setTimeout(dispatch, Math.max(0, nextStart - Date.now()));
+  }
+
+  function dispatch() {
+    dispatchTimer = undefined;
+    if (retryAt > Date.now()) {
+      for (const entry of queue.splice(0))
+        entry.finish({ kind: 'rate-limited', retryAt });
+      return;
+    }
+    const primary = queue.findIndex(({ routing }) => !routing);
+    if (primary < 0 && routingInFlight >= MAX_ROUTING_IN_FLIGHT) return;
+    const [entry] = queue.splice(Math.max(0, primary), 1);
+    if (!entry) return;
+    if (entry.permit && !entry.permit()) {
+      entry.finish({ kind: 'budget-exhausted' });
+    } else {
+      if (entry.routing) routingInFlight++;
+      nextStart = Date.now() + REQUEST_SPACING_MS;
+      entry.finish({ kind: 'start' });
+    }
+    queueDispatch();
+  }
+
+  function awaitDispatch(signal: AbortSignal, permit?: () => boolean) {
+    return new Promise<DispatchTurn>((resolve) => {
+      if (signal.aborted) return resolve({ kind: 'aborted' });
+      if (retryAt > Date.now())
+        return resolve({ kind: 'rate-limited', retryAt });
+      const entry: QueuedRequest = {
+        routing: Boolean(permit),
+        permit,
+        finish(turn) {
+          signal.removeEventListener('abort', cancel);
+          resolve(turn);
+        },
+      };
+      function cancel() {
+        const index = queue.indexOf(entry);
+        if (index >= 0) queue.splice(index, 1);
+        entry.finish({ kind: 'aborted' });
+      }
+      signal.addEventListener('abort', cancel, { once: true });
+      queue.push(entry);
+      if (!entry.routing && nextStart <= Date.now()) {
+        clearTimeout(dispatchTimer);
+        dispatch();
+      } else queueDispatch();
+    });
+  }
+
+  // Keep the discovery contract free of routing-only budget failures.
+  function request<T>(
     path: string,
     params: URLSearchParams,
     parse: (json: unknown) => T,
@@ -430,18 +491,30 @@ export function createGeoapifyDiscovery({
     timeoutMs: number,
     observe: DiscoveryLookup | undefined,
     save: (result: T, json: unknown) => T,
-  ): Promise<T | Exclude<LocationResult, { kind: 'results' }>> {
-    const turn = queue.then(async () => {
-      if (signal.aborted || retryAt > Date.now()) return;
-      await sleep(nextStart - Date.now(), signal);
-      if (!signal.aborted && retryAt <= Date.now())
-        nextStart = Date.now() + REQUEST_SPACING_MS;
-    });
-    queue = turn;
-    await turn;
-
-    if (signal.aborted) return { kind: 'aborted' };
-    if (retryAt > Date.now()) return { kind: 'rate-limited', retryAt };
+  ): Promise<T | RequestFailure>;
+  function request<T>(
+    path: string,
+    params: URLSearchParams,
+    parse: (json: unknown) => T,
+    signal: AbortSignal,
+    timeoutMs: number,
+    observe: DiscoveryLookup | undefined,
+    save: (result: T, json: unknown) => T,
+    permit: () => boolean,
+  ): Promise<T | RequestFailure | { kind: 'budget-exhausted' }>;
+  async function request<T>(
+    path: string,
+    params: URLSearchParams,
+    parse: (json: unknown) => T,
+    signal: AbortSignal,
+    timeoutMs: number,
+    observe: DiscoveryLookup | undefined,
+    save: (result: T, json: unknown) => T,
+    permit?: () => boolean,
+  ): Promise<T | RequestFailure | { kind: 'budget-exhausted' }> {
+    const turn = await awaitDispatch(signal, permit);
+    if (turn.kind !== 'start')
+      return turn.kind === 'rate-limited' ? turn : { kind: turn.kind };
 
     const timeout = new AbortController();
     const timer = setTimeout(() => timeout.abort(), timeoutMs);
@@ -452,6 +525,7 @@ export function createGeoapifyDiscovery({
     url.searchParams.set('apiKey', key ?? '');
 
     try {
+      if (signal.aborted) return { kind: 'aborted' };
       observe?.('dispatch');
       const response = await fetcher(url, {
         signal: timeout.signal,
@@ -479,34 +553,11 @@ export function createGeoapifyDiscovery({
     } finally {
       clearTimeout(timer);
       signal.removeEventListener('abort', cancelRequest);
-    }
-  }
-
-  function subscribe<T>(
-    search: PendingSearch<T>,
-    remove: () => void,
-    signal?: AbortSignal,
-  ): Promise<T | typeof aborted> {
-    search.subscribers++;
-    return new Promise((resolve) => {
-      signal?.addEventListener('abort', cancel, { once: true });
-      void search.result.then((result) => {
-        signal?.removeEventListener('abort', cancel);
-        if (!signal?.aborted) {
-          search.subscribers--;
-          resolve(result);
-        }
-      });
-
-      function cancel() {
-        search.subscribers--;
-        if (search.subscribers === 0) {
-          search.controller.abort();
-          remove();
-        }
-        resolve(aborted);
+      if (permit) {
+        routingInFlight--;
+        queueDispatch();
       }
-    });
+    }
   }
 
   function remember(entry: DiscoveryCacheEntry) {
@@ -560,7 +611,7 @@ export function createGeoapifyDiscovery({
   function lookup<T extends NearbyResult | LocationResult | PlaceHoursResult>(
     pending: Map<
       string,
-      PendingSearch<T | Exclude<LocationResult, { kind: 'results' }>>
+      PendingLookup<T | Exclude<LocationResult, { kind: 'results' }>>
     >,
     path: string,
     params: URLSearchParams,
@@ -577,11 +628,11 @@ export function createGeoapifyDiscovery({
     const existing = pending.get(queryKey);
     if (existing) {
       observe?.('coalesced');
-      return subscribe(existing, () => remove(existing), signal);
+      return subscribeToLookup(existing, () => remove(existing), signal);
     }
     const controller = new AbortController();
     const remove = (
-      search: PendingSearch<T | Exclude<LocationResult, { kind: 'results' }>>,
+      search: PendingLookup<T | Exclude<LocationResult, { kind: 'results' }>>,
     ) => {
       if (pending.get(queryKey) === search) pending.delete(queryKey);
     };
@@ -626,10 +677,24 @@ export function createGeoapifyDiscovery({
       subscribers: 0,
     };
     pending.set(queryKey, search);
-    return subscribe(search, () => remove(search), signal);
+    return subscribeToLookup(search, () => remove(search), signal);
   }
 
   return {
+    resolveRoute: createItineraryRouteResolver({
+      configured: Boolean(key),
+      request: (leg, signal, permit): Promise<RouteResult> =>
+        request(
+          '/v1/routing',
+          routeParameters(leg),
+          (json) => parseRouteResponse(json, leg),
+          signal,
+          TIMEOUT_MS,
+          undefined,
+          (result) => result,
+          permit,
+        ),
+    }),
     async readCachedVenuePhotoHints(id, signal) {
       if (signal.aborted) return;
       const memory = photoHints.get(id);
