@@ -67,22 +67,85 @@
   border-top: 3px dashed var(--pear-approximate-route);
 }
 
-.itinerary-pin {
-  display: grid;
-  place-items: center;
-  border: 3px solid white;
-  border-radius: 18px;
-  background: var(--pear-forest);
-  color: white;
-  box-shadow: 0 2px 6px #17251e52;
-  font-size: 0.93rem;
-  font-weight: 800;
+.pear-marker {
+  --pear-marker-fill: #365737;
+  color: #fff;
 }
 
-.itinerary-pin.selected-marker {
-  border-color: var(--pear-forest);
-  background: var(--pear-honey);
-  color: var(--pear-ink);
+.pear-marker.meal-marker {
+  --pear-marker-fill: #ebcb79;
+  color: #4b370c;
+}
+
+.pear-marker.discovery-anchor-marker {
+  --pear-marker-fill: #a8c66c;
+  color: #243d25;
+}
+
+.pear-marker-art {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.pear-marker-art svg {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  filter: drop-shadow(0 1px 2px #17251e80);
+}
+
+.pear-marker-art svg path:first-child {
+  fill: var(--pear-marker-fill);
+  stroke: #fff;
+  stroke-width: 2.4px;
+}
+
+.pear-marker-art svg path:last-child {
+  fill: #73974d;
+  stroke: #fff;
+  stroke-width: 1.25px;
+}
+
+.pear-marker.selected-marker .pear-marker-art::before {
+  position: absolute;
+  inset: 6px -1px -1px;
+  border: 2px solid #365737;
+  border-radius: 50%;
+  background: #dce9c9;
+  box-shadow: 0 0 0 1px #fff;
+  content: '';
+}
+
+.pear-marker:focus-visible {
+  outline: 2px solid #17251e;
+  outline-offset: 3px;
+}
+
+.pear-marker-number,
+.pear-marker-dot {
+  fill: currentColor;
+}
+
+.pear-marker-number {
+  font-size: 18px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.pear-marker-count {
+  position: absolute;
+  top: 20%;
+  right: -5px;
+  padding: 0 3px;
+  border: 1px solid #365737;
+  border-radius: 8px;
+  color: #243d25;
+  background: #fff;
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 12px;
 }
 
 .itinerary-pin-choices {
@@ -137,13 +200,6 @@
   min-height: 0;
 }
 
-.destination-marker {
-  border: 0;
-  border-radius: 0;
-  box-shadow: none;
-  filter: drop-shadow(0 2px 3px #17251e50);
-}
-
 .map-recenter {
   position: absolute;
   z-index: 1001;
@@ -181,12 +237,4 @@
   position: relative;
   z-index: 1;
   outline-offset: -3px;
-}
-.itinerary-pin.meal-marker {
-  background: var(--pear-honey);
-  color: var(--pear-alert-ink);
-}
-.itinerary-pin.meal-marker.selected-marker {
-  outline: 2px solid var(--pear-forest);
-  outline-offset: 2px;
 }

@@ -3,26 +3,6 @@
   height: clamp(280px, 40vw, 420px);
   background: #dceaf0;
 }
-.discovery-anchor-marker {
-  display: grid;
-  place-items: center;
-  border: 3px solid white;
-  border-radius: 50%;
-  background: #356b40;
-  color: white;
-  font-size: 18px;
-  box-shadow: 0 1px 7px #17231d88;
-}
 .leaflet-tile {
   max-width: none !important;
-}
-.discovery-place-marker {
-  border-radius: 50%;
-  background: #24745b;
-  border: 2px solid white;
-  box-shadow: 0 1px 5px #17231d88;
-}
-.discovery-place-marker.selected-marker {
-  background: #103827;
-  outline: 2px solid #103827;
 }

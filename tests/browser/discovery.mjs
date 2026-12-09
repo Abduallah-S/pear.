@@ -54,6 +54,7 @@ try {
   for (const width of [360, 1280]) {
     const context = await browser.newContext({
       viewport: { width, height: 900 },
+      reducedMotion: 'reduce',
     });
     // Traces can include request URLs. Only enable them for a build with the fixture key.
     if (process.env.PEAR_DISCOVERY_TRACE === '1')
@@ -72,7 +73,7 @@ try {
     const delayedResponse = new Promise((resolve) => {
       releaseDelayed = resolve;
     });
-    page.on('pageerror', (error) => errors.push(error.name));
+    page.on('pageerror', (error) => errors.push(error.message));
     await context.route('https://maps.geoapify.com/**', (route) =>
       route.abort(),
     );
@@ -221,7 +222,8 @@ try {
       await step(
         'worldwide autocomplete, automatic search and stale suggestions',
         async () => {
-          await page.getByRole('button', { name: 'Show map' }).click();
+          if (width < 900)
+            await page.getByRole('button', { name: 'Show map' }).click();
           await page.locator('.discovery-map').waitFor();
           await page.getByRole('button', { name: 'Zoom in' }).click();
           assert.equal(await area.isDisabled(), true);
@@ -286,7 +288,7 @@ try {
           );
           await page
             .locator('.discovery-place-marker[title="Park One"]')
-            .click();
+            .press('Enter');
           assert.equal(await category.inputValue(), 'Nature');
           await results
             .locator('li.selected-place')
@@ -296,6 +298,16 @@ try {
           await results.getByRole('button', { name: 'Cafe Two' }).click();
           await page.locator('.selected-marker[title="Cafe Two"]').waitFor();
           const map = page.locator('.discovery-map');
+          assert.equal(await map.locator('.pear-marker-dot').count(), 4);
+          assert.equal(await map.locator('.pear-marker-number').count(), 0);
+          if (process.env.PEAR_REVIEW_DIR)
+            await map.screenshot({
+              path: join(
+                process.env.PEAR_REVIEW_DIR,
+                `pear-discovery-${width}.png`,
+              ),
+            });
+          if (process.env.PEAR_DISCOVERY_MARKERS_ONLY === '1') return;
           const bounds = await map.boundingBox();
           await page.mouse.move(bounds.x + 50, bounds.y + 110);
           await page.mouse.down();
@@ -326,6 +338,11 @@ try {
             .waitFor();
         },
       );
+      if (process.env.PEAR_DISCOVERY_MARKERS_ONLY === '1') {
+        assert.deepEqual(errors, []);
+        console.log(`PASS discovery marker keyboard and card selection at ${width}px`);
+        continue;
+      }
       await step(
         'stale category result and map click reverse geocoding',
         async () => {

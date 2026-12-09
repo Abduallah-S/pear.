@@ -505,6 +505,23 @@ for (const [id, file, author, licensePath, attribution] of [
   });
 }
 
+const nycPhotoLocations = [
+  {
+    id: 'chelsea-market',
+    name: 'Chelsea Market',
+    lat: 40.7424,
+    lng: -74.0061,
+    street: '75 9th Ave',
+  },
+  {
+    id: 'katz-deli',
+    name: 'Katz’s Delicatessen',
+    lat: 40.7223,
+    lng: -73.9874,
+    street: '205 E Houston St',
+  },
+];
+
 function normalizedName(name: string) {
   return name
     .normalize('NFKD')
@@ -512,11 +529,31 @@ function normalizedName(name: string) {
     .replace(/[^\p{L}\p{N}]/gu, '');
 }
 
+function numberedStreet(address: string | undefined) {
+  const street = address?.split(',')[0].trim();
+  if (!street || !/^\d+[a-z]?\s/i.test(street)) return;
+  return normalizedName(
+    street
+      .replace(/\bavenue\b/gi, 'Ave')
+      .replace(/\bstreet\b/gi, 'St')
+      .replace(/\beast\b/gi, 'E'),
+  );
+}
+
 export function getCuratedVenuePhoto(venue: VenuePhotoIdentity) {
   const photo = photos.get(venue.id);
   if (photo) return photo;
 
   const name = normalizedName(venue.name);
+  const street = numberedStreet(venue.address);
+  const nycLocation = nycPhotoLocations.find(
+    (location) =>
+      normalizedName(location.name) === name &&
+      (!street || numberedStreet(location.street) === street) &&
+      calculateDistanceMiles(venue, location) * 1609.344 <= 100,
+  );
+  if (nycLocation) return photos.get(nycLocation.id);
+
   const landmark = landmarks.find(
     ([, lat, lng, names, maxDistance = 100]) =>
       names.some((candidate) => normalizedName(candidate) === name) &&
