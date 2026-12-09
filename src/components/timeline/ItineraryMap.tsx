@@ -14,6 +14,7 @@ import {
 } from '../../lib/discovery/itineraryRouting';
 import { isCoordinate } from '../../lib/discovery/nearbyArea';
 import { MapCanvas } from '../maps/MapCanvas';
+import { enablePearMarkerKeyboard, pearMarker } from '../maps/pearMarker';
 import { projectRoute } from './itineraryRouteGeometry';
 import { useItineraryRoutes } from './useItineraryRoutes';
 import {
@@ -223,18 +224,15 @@ export default function ItineraryMap({
           ? `Stop ${lead.number}: ${lead.name}`
           : `Stops ${numbers.join(', ')} at this location`;
       const marker = L.marker(lead.point, {
-        icon: L.divIcon({
-          className: group.every(({ meal }) => meal)
-            ? 'itinerary-pin meal-marker'
-            : 'itinerary-pin',
-          html: `<span aria-hidden="true">${numbers.join('·')}</span>`,
-          iconSize: [
-            group.length > 1 ? Math.max(44, numbers.length * 14) : 36,
-            36,
-          ],
+        icon: pearMarker({
+          kind: 'itinerary',
+          number: lead.number,
+          meal: group.every(({ meal }) => meal),
+          additionalStops: group.length - 1,
         }),
         title,
       }).addTo(layers);
+      enablePearMarkerKeyboard(marker);
       marker.getElement()?.setAttribute('aria-label', title);
       group.forEach(({ id }) => markerIndex.set(id, marker));
       if (group.length === 1) {

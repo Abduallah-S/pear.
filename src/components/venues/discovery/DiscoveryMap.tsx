@@ -15,6 +15,7 @@ import {
 } from '../../maps/useLeafletMap';
 import { areaCenter } from '../../../lib/discovery/nearbyArea';
 import { MapCanvas } from '../../maps/MapCanvas';
+import { enablePearMarkerKeyboard, pearMarker } from '../../maps/pearMarker';
 import './DiscoveryMap.css';
 
 interface DiscoveryMapProps {
@@ -33,17 +34,8 @@ interface DiscoveryMapProps {
 
 const searchPadding = 18;
 
-const anchorIcon = L.divIcon({
-  className: 'discovery-anchor-marker',
-  html: '<span aria-hidden="true">●</span>',
-  iconSize: [30, 30],
-  iconAnchor: [15, 15],
-});
-const placeIcon = L.divIcon({
-  className: 'discovery-place-marker',
-  iconSize: [22, 22],
-  iconAnchor: [11, 11],
-});
+const anchorIcon = pearMarker({ kind: 'discovery-anchor' });
+const placeIcon = pearMarker({ kind: 'discovery-place' });
 
 export default function DiscoveryMap({
   anchor,
@@ -181,6 +173,7 @@ export default function DiscoveryMap({
         })
           .addTo(instance)
           .bindTooltip(label);
+        enablePearMarkerKeyboard(marker);
         markers.current.set(place.id, marker);
       } else marker.setLatLng([place.lat, lng]);
       marker.off('click').on('click', () => onSelectPlace(place.id));

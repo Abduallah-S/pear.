@@ -9,6 +9,7 @@ import {
   exerciseItineraryRouting,
   mockRouteGeometry,
   routeRequestsForDay,
+  waitForRoutes,
 } from './itinerary-routing.mjs';
 import { exerciseVenuePhotography } from './venue-photography.mjs';
 
@@ -390,6 +391,15 @@ async function chooseDestination(page, query, label) {
     minZoom: zoom - 0.1,
     maxZoom: zoom + 0.1,
   });
+  if (label === 'Paris, France') {
+    const map = destinationMap(page);
+    const pin = map.locator('.destination-marker');
+    await assertPearAnchor(pin, map, destination.lat, destination.lon);
+    assert.equal(await pin.locator('.pear-marker-dot').count(), 1);
+    await map.screenshot({
+      path: join(review, `pear-destination-${page.viewportSize().width}.png`),
+    });
+  }
 }
 
 async function mapCamera(map) {
@@ -424,6 +434,184 @@ async function assertCamera(
   }
   assert.fail(
     `Unexpected map camera ${JSON.stringify(actual)}. Expected zoom ${minZoom}–${maxZoom} near ${latitude}, ${longitude}.`,
+  );
+}
+
+async function assertPearAnchor(marker, map, lat, lng) {
+  const drift = await map.evaluate(
+    async (element, { label, lat, lng }) => {
+      const instance = globalThis.__pearTestMaps.get(element);
+      let offset;
+      for (let frame = 0; frame < 60; frame++) {
+        const pin = [...element.querySelectorAll('.pear-marker')].find(
+          (candidate) => candidate.title === label,
+        );
+        const point = instance.latLngToContainerPoint([lat, lng]);
+        const mapRect = element.getBoundingClientRect();
+        const rect = pin.getBoundingClientRect();
+        offset = [
+          rect.x + rect.width / 2 - mapRect.x - point.x,
+          rect.bottom - 1 - mapRect.y - point.y,
+        ];
+        if (offset.every((axis) => Math.abs(axis) <= 1)) return offset;
+        await new Promise(requestAnimationFrame);
+      }
+      return offset;
+    },
+    { label: await marker.getAttribute('title'), lat, lng },
+  );
+  assert.ok(
+    drift.every((offset) => Math.abs(offset) <= 1),
+    `Marker drift: ${drift}`,
+  );
+}
+
+async function exercisePearRefinements(base, trip) {
+  const seed = structuredClone(trip);
+  const venues = [
+    {
+      id: 'geoapify:live-katz',
+      name: "Katz's Delicatessen",
+      address: '205 East Houston Street, New York',
+      lat: 40.7223,
+      lng: -73.9874,
+    },
+    {
+      id: 'geoapify:live-chelsea',
+      name: 'Chelsea Market',
+      address: '75 9th Avenue, New York',
+      lat: 40.7424,
+      lng: -74.0061,
+    },
+  ];
+  const original = seed.days[0].stops[0];
+  seed.days[0].stops = Array.from({ length: 11 }, (_, index) => {
+    const venue = venues[index] ?? {
+      id: `pear-fixture-venue-${index}`,
+      name: `Map fixture venue ${index + 1}`,
+      lat: 40.725 + Math.min(index, 9) * 0.0015,
+      lng: -73.992 - Math.min(index, 9) * 0.0015,
+    };
+    return {
+      ...original,
+      id: `pear-fixture-stop-${index}`,
+      venueId: venue.id,
+      venue: { ...original.venue, ...venue },
+      isMealSlot: index === 1,
+    };
+  });
+  for (const width of [desktop, 360]) {
+    const { context, page, errors, requests } = await newSession(base, width, {
+      seed,
+      pwa: true,
+    });
+    try {
+      await page.waitForFunction(
+        () => navigator.serviceWorker.controller !== null,
+      );
+      await context.setOffline(true);
+      await page.reload();
+      await page.getByRole('button', { name: 'Resume trip' }).click();
+      for (const [index, author, license] of [
+        [0, 'City Foodsters', 'CC BY 2.0'],
+        [1, 'Beyond My Ken', 'CC BY-SA 4.0'],
+      ]) {
+        const { name } = venues[index];
+        const card = page.getByRole('article', {
+          name: `Stop ${index + 1}: ${name}`,
+          exact: true,
+        });
+        await card.scrollIntoViewIfNeeded();
+        await card.locator('img[data-loaded=true]').waitFor();
+        await card
+          .getByRole('button', { name: `Photo credits for ${name}` })
+          .click();
+        const credits = page.getByRole('region', {
+          name: `Photo credits for ${name}`,
+        });
+        await credits.getByText(author, { exact: true }).waitFor();
+        assert.match(
+          await credits
+            .getByRole('link', { name: 'Original photo' })
+            .getAttribute('href'),
+          /^https:\/\/commons\.wikimedia\.org\/wiki\/File:/,
+        );
+        await credits
+          .getByRole('link', { name: license, exact: true })
+          .waitFor();
+        if (width === desktop)
+          await shot(page, `pear-photo-${index + 1}`, false);
+        await page.keyboard.press('Escape');
+      }
+      await page
+        .locator('[data-stop-id="pear-fixture-stop-2"] .venue-media svg')
+        .waitFor({ state: 'attached' });
+      await openMap(page, width);
+      const map = page.getByRole('region', { name: 'Itinerary map for day 1' });
+      const meal = map.locator('.meal-marker');
+      await assertPearAnchor(meal, map, venues[1].lat, venues[1].lng);
+      assert.equal(
+        await meal.locator('.pear-marker-number').textContent(),
+        '2',
+      );
+      assert.equal(
+        await meal
+          .locator('.pear-marker-number')
+          .evaluate((number) => getComputedStyle(number).fill),
+        'rgb(75, 55, 12)',
+      );
+      assert.equal(
+        await meal
+          .locator('svg path')
+          .first()
+          .evaluate((path) => getComputedStyle(path).fill),
+        'rgb(235, 203, 121)',
+      );
+      await meal.press('Enter');
+      await page
+        .locator('[data-stop-id="pear-fixture-stop-1"][data-selected=true]')
+        .waitFor();
+      if (width < 900) await openMap(page, width);
+      await map.locator('.meal-marker.selected-marker').waitFor();
+      await assertPearAnchor(meal, map, venues[1].lat, venues[1].lng);
+      if (width < 900)
+        await map.getByRole('button', { name: 'Zoom out' }).click();
+      await map.screenshot({
+        path: join(review, `pear-itinerary-${width}.png`),
+      });
+
+      const group = map.getByRole('button', {
+        name: 'Stops 10, 11 at this location',
+      });
+      assert.equal(
+        await group.locator('.pear-marker-number').textContent(),
+        '10',
+      );
+      assert.equal(
+        await group.locator('.pear-marker-count').textContent(),
+        '+1',
+      );
+      await group.press('Enter');
+      await map
+        .getByRole('button', { name: '11. Map fixture venue 11' })
+        .click();
+      await page
+        .locator('[data-stop-id="pear-fixture-stop-10"][data-selected=true]')
+        .waitFor();
+      if (width < 900) await openMap(page, width);
+      await map
+        .locator(
+          '.itinerary-pin.selected-marker[title="Stops 10, 11 at this location"]',
+        )
+        .waitFor();
+      assert.deepEqual(errors, []);
+      assert.deepEqual(requests, []);
+    } finally {
+      await context.close();
+    }
+  }
+  console.log(
+    'PASS pear marker positioning and keyboard selection, grouped stops, and offline live-venue photos at 360 and 1440 px',
   );
 }
 
@@ -613,6 +801,8 @@ try {
   } finally {
     await context.close();
   }
+
+  await exercisePearRefinements(offlineBase, nycPhotoTrip);
 
   if (!process.env.PEAR_BROWSER_OFFLINE_ONLY)
     configured = await serve('configured', true);
@@ -1439,6 +1629,13 @@ try {
         );
         assert.ok(move, 'The fixture needs a feasible meal movement.');
         await dayTab(page, move.day.dayNumber).click();
+        await openMap(page, width);
+        await waitForRoutes(
+          page,
+          routeRequestsForDay(starting, move.day.dayNumber).length,
+        );
+        if (width === mobile)
+          await page.getByRole('button', { name: 'List', exact: true }).click();
         const card = page.locator('.stop-card').nth(move.index);
         await card.getByLabel(`Actions for ${move.stop.venue.name}`).click();
         await shot(page, `d4-meal-available-${label}`, false);

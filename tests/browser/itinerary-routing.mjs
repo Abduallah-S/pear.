@@ -48,7 +48,7 @@ export function routeRequestsForDay(trip, day) {
   });
 }
 
-async function waitForRoutes(page, mapped, approximate) {
+export async function waitForRoutes(page, mapped, approximate) {
   await page.waitForFunction(
     ({ mapped, approximate }) => {
       const figure = document.querySelector('.itinerary-map');

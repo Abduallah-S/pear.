@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import * as L from 'leaflet';
-import pearPin from '../../assets/branding/pear-map-pin.svg';
 import { MapCanvas } from '../maps/MapCanvas';
+import { pearMarker } from '../maps/pearMarker';
 import type { LocationSuggestion } from '../../lib/discovery/types';
 import {
   instantMapView,
@@ -13,13 +13,7 @@ import {
   showWorldOverview,
 } from '../maps/useLeafletMap';
 
-const destinationIcon = L.icon({
-  iconUrl: pearPin,
-  className: 'destination-marker',
-  iconSize: [39, 46],
-  iconAnchor: [20, 44],
-  tooltipAnchor: [0, -41],
-});
+const destinationIcon = pearMarker({ kind: 'destination' });
 
 export default function DestinationMap({
   destination,
@@ -58,12 +52,12 @@ export default function DestinationMap({
     name.textContent = label ?? '';
     const marker = L.marker(point, {
       icon: destinationIcon,
-      alt: label,
       title: label,
     })
       .addTo(instance)
       .bindTooltip(name, { direction: 'top' })
       .openTooltip();
+    marker.getElement()?.setAttribute('aria-label', label ?? 'Destination');
     return () => {
       marker.remove();
     };
