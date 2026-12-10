@@ -2,8 +2,8 @@
 
 > **Course:** CISC 3171 – Introduction to Software Engineering  
 > **Team:** Pear (Menachem, Abduallah, Derek, Angel)  
-> **Target:** Local-First, Mobile-Responsive Travel Planner Web Application  
-> **Core Principle:** Maximum developer velocity, zero backend/DevOps overhead, 100% offline durability.
+> **Target:** Local-first, mobile-responsive travel planner
+> **Core Principle:** Plan locally by default; use optional services for live discovery and sharing.
 
 ---
 
@@ -11,7 +11,7 @@
 
 Planning a vacation or spontaneous weekend trip often involves hours of manual research—scanning countless review sites, calculating transit distances, and stitching together schedules.
 
-**Pear** creates one- to three-day itineraries from places you select worldwide. It also generates itineraries automatically from the curated New York City catalog or from eligible live venues in Manhattan. You can swap, reorder, or remove stops on the timeline. The cached app supports offline planning and editing with local data. Geoapify discovery and live generation require a connection.
+**Pear** creates one- to seven-day itineraries from places you select worldwide. It can also build a schedule from the bundled New York City catalog or eligible live venues near a searched destination. You can change transportation, add, swap, reorder, or remove stops, inspect venues and credited photographs, save trips locally, and optionally save trips to an account or share them. After the app has been cached, local planning and editing work offline. Live discovery, street tiles, routing, photo lookup, and cloud features need a connection.
 
 ---
 
@@ -24,12 +24,18 @@ Planning a vacation or spontaneous weekend trip often involves hours of manual r
 | **Tailwind CSS v4**       | Utility-first styling optimized for high-contrast mobile legibility |
 | **Lucide React**          | Lightweight, accessible SVG icons                                   |
 | **Dexie.js (IndexedDB)**  | High-performance, offline client-side storage persistence           |
+| **D3 Geo + Leaflet**      | Local interactive globe and street-map workspace                    |
+| **vite-plugin-pwa**       | App-shell and catalog precaching for offline use                    |
+| **Supabase (optional)**   | Authentication, account itineraries, and shared-trip sync           |
 
 ### Architectural Highlights
 
-- **Client-side SPA:** Pear runs the scheduler in the browser. Optional live discovery uses Geoapify, and optional sharing uses Supabase.
-- **Local storage:** Pear keeps one active itinerary in IndexedDB with a localStorage fallback. Selected places have their own localStorage record and survive replacing the itinerary.
-- **Curated NYC catalog:** Pear bundles 40 venues and their companion availability records for offline planning.
+- **Client-side planning:** The browser runs search orchestration, geographic checks, scheduling, stop edits, and travel estimates. Pear does not have a custom application server.
+- **Local storage:** Dexie stores the active itinerary, provider caches, and routing data in IndexedDB. localStorage provides itinerary and selected-place fallbacks. Account and shared-trip data use optional Supabase services.
+- **Curated catalog:** The app bundles the NYC venue catalog, availability data, and verified photo assets for offline planning.
+- **Maps:** D3 Geo renders a Natural Earth globe without making requests. The user can explicitly open the Leaflet street map; map tiles and routed geometry come from Geoapify when configured.
+
+See [the architecture and experience notes](docs/presentation-readiness.md) for the data flow, implemented motion techniques, and verified limits.
 
 ---
 
@@ -58,24 +64,40 @@ Open your browser to `http://localhost:5173`.
 3. In MyProjects, restrict the key to the development and deployed browser origins or HTTP referrers you use. Use separate keys for local development and deployment. Restart Vite after changing the key. [Geoapify key restrictions](https://myprojects.geoapify.com/help/api-keys/)
 4. For a deployment, supply `VITE_GEOAPIFY_API_KEY` at build time. Vite embeds this value in the client bundle, so browser users can see it. Keep it out of Git, test fixtures, screenshots, and request logs. A CORS setting alone does not restrict use of the key.
 
-The curated planner works without configuration. Supabase sharing has separate optional build variables, `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`.
+The curated planner works without configuration. Supabase account saving and sharing use the optional build variables `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`.
 
 ### Discover and schedule live places
 
-- **Explore Places** autocompletes addresses, landmarks, neighborhoods, and cities worldwide. Choosing a location automatically searches Food, Art, History, Nature, Architecture, and Nightlife. Move the map and choose **Search This Area** to search its bounds. Each category can load additional pages independently.
+- **Explore Places** autocompletes addresses, landmarks, neighborhoods, and cities worldwide. Choosing a location searches Food, Art, History, Nature, Architecture, and Nightlife. Move the map and choose **Search This Area** to search its bounds. Each category can load additional pages independently.
 - Save places to a selection grouped by destination. In **Plan selected places**, choose a destination, assign places to one to three days, and optionally mark one lunch and one dinner per day. Pear explains conflicts before saving. If you have an active itinerary, confirm replacement after the draft passes validation. Your selections stay available.
 - To add an Explore Places result to the active itinerary, choose **Add to Day** and select a day. Pear keeps the order of existing activities and protects assigned meals. **Add a stop** and **Swap** also offer discovery.
-- For selected-place trips, compatible places must be within 22 straight-line miles of the destination and agree with its country and time zone when both are known. Pear expects a destination country and can try to look it up online for map-picked locations. Schedules use destination-local clock times. If time-zone metadata is unavailable, Pear labels the time zone as unverified. Travel times are estimates.
-- **Generate with live venues** searches Manhattan around the selected anchor or the default Flatiron anchor. Pear admits only venues with a usable provider-reported window common to all seven days. If the live pool fails or offers no improvement, Pear can generate from the curated catalog and identifies that fallback.
+- For selected-place trips, compatible places must be within 22 straight-line miles of the destination and agree with its country and time zone when both are known. Automatic live generation searches a bounded area around the destination. Schedules use destination-local clock times. If time-zone metadata is unavailable, Pear labels the time zone as unverified. Travel times are estimates.
+- **Generate with live venues** admits places with provider-reported opening hours that support the requested schedule. If the live pool fails or has no usable itinerary, Pear can generate from the curated NYC catalog and identifies that fallback when applicable.
 - Provider hours can be stale or incomplete. Pear excludes unsupported dates and schedules from live automatic generation. Places with unverified hours can still be added manually. Live prices are unknown, and visit durations and walking times are estimates.
-- Geoapify's Free plan currently includes 3,000 credits per day. An initial six-category search can use six credits, and a Manhattan generation attempt can use about 18 credits for up to six Places pages and 12 Details calls. Autocomplete, map tiles, and additional search pages also count against the project allowance. Monitor usage in MyProjects. [Geoapify pricing details](https://www.geoapify.com/pricing-details/)
+- Automatic live generation enforces application-side ceilings of 12 Places pages, 60 Details lookups, four scheduling attempts, and 45 seconds per attempt. These are request and time limits, not a guarantee of provider-credit cost. Autocomplete, reverse geocoding, routing, tiles, and photo enrichment can also use provider quota; check the current allowance in Geoapify MyProjects.
 - After the production app has been cached, the curated planner and saved local itineraries work offline. Saved live stops retain their venue snapshot and attribution. Offline reload and editing use local data. New live searches, map tiles, and shared-trip synchronization require a connection. Pear's service worker precaches the app and catalog and does not cache Geoapify responses or tiles.
 - Pear shows venue photos when it can verify the venue, photo, and license. Open **Photo credits** for the author, source, and license. When offline, a photo can display if the browser still has the thumbnail. Otherwise Pear shows the venue's category icon.
-- Geoapify and OpenStreetMap credits appear with provider results, maps, and saved live venues. The bundled NYC and Manhattan boundary assets record their OpenStreetMap source and license. Routing integration (G6) is deferred.
+- Geoapify, OpenStreetMap, Natural Earth, and photograph credits are shown with the relevant maps, provider results, and saved venues.
 
 ### Run regression checks
 
-Run `npm test`, `npm run build`, `npm run typecheck`, `npm run lint`, `npm run format:check`, and `git diff --check`. The unit and integration suites use fixtures by default. Live API smoke tests require explicit opt-in and consume project credits.
+Run the local checks:
+
+```bash
+npm test
+npm run lint
+npm run build
+git diff --check
+```
+
+The Vitest suite skips opt-in live tests by default. The presentation browser checks build local production previews and mock external providers:
+
+```bash
+node tests/browser/globe-integration.mjs
+node tests/browser/fresh-travel.mjs
+```
+
+These browser checks do not use live Geoapify credits. Other browser scripts may need a running preview; see the script header and `PEAR_PREVIEW_URL` instructions before running them.
 
 To run the mocked Chromium flows, install the browser and start a preview with a fixture key.
 
@@ -94,12 +116,12 @@ PEAR_PREVIEW_URL=http://127.0.0.1:4180 node tests/browser/live-generation.mjs
 
 For the missing-key check, build with `VITE_GEOAPIFY_API_KEY=`, restart the preview, and run the discovery command with `PEAR_DISCOVERY_MISSING_KEY=1` as well.
 
-### Known issues
+### Known limitations
 
 - The three-day Packed stress case can reach the scheduler's existing search limit with either venue pool. Pear shows a generation error when it cannot complete a trip. Choose fewer days or a lighter pace.
-- The baseline TransitDivider omits the high-transit warning required above 45 minutes. Its unit test catches the omission at 46 minutes.
-- Three legacy browser scripts fail on the committed baseline. Manual customization uses an outdated default itinerary fixture. Acceptance equates the entire gap between stops with transit even when a meal window adds a wait. The venues script uses obsolete accessible button names. The current discovery and live-generation regression scripts cover the supported flows.
-- Production Geoapify origin restrictions and a real Supabase sharing round trip require deployment-side verification. Worldwide selected-place trips are local. Account-based itinerary storage and worldwide automatic generation are outside this release.
+- Live discovery depends on Geoapify data and quota. Provider hours may be stale or incomplete, live prices are unknown, and travel durations remain estimates.
+- Curated planning and saved local trips work offline after the app is cached. New live searches, street tiles, route lookups, photo lookups, and Supabase operations do not.
+- A deployed Geoapify key and real Supabase account and sharing round trips still need deployment-side verification. Automated browser checks use mocks and do not validate production credentials.
 
 ---
 

@@ -105,7 +105,6 @@ export function TripSetupForm({
 
   return (
     <section className="setup-card">
-      <p className="setup-tagline">Good trips grow here.</p>
       <h1 className="editorial-heading">
         {editingPreferences ? 'Edit trip preferences' : 'Where to next?'}
       </h1>

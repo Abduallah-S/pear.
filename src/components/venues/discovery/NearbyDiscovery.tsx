@@ -86,6 +86,9 @@ interface NearbyDiscoveryProps {
   offlineDestination?: LocationSuggestion;
   onChooseOfflineDestination?: () => void;
   onAnchorChange?: (anchor: LocationSuggestion | null) => void;
+  onGlobeSelectionReady?: (
+    select: ((suggestion: LocationSuggestion) => void) | null,
+  ) => void;
   foodOnly?: boolean;
   selectedPlaces: readonly SelectedPlace[];
   onTogglePlace: (
@@ -115,6 +118,7 @@ export function NearbyDiscovery({
   offlineDestination,
   onChooseOfflineDestination,
   onAnchorChange,
+  onGlobeSelectionReady,
   foodOnly,
   action,
   selectedPlaces,
@@ -183,6 +187,19 @@ export function NearbyDiscovery({
 
   const autocompleteController = useRef<AbortController | null>(null);
   const reverseController = useRef<AbortController | null>(null);
+  const globeSelection = useRef<((suggestion: LocationSuggestion) => void) | null>(null);
+
+  useEffect(() => {
+    globeSelection.current = (suggestion) => choose(suggestion, true);
+  });
+
+  useEffect(() => {
+    if (!onGlobeSelectionReady) return;
+    onGlobeSelectionReady((suggestion) =>
+      globeSelection.current?.(suggestion),
+    );
+    return () => onGlobeSelectionReady(null);
+  }, [onGlobeSelectionReady]);
 
   useEffect(() => {
     if (offline || text.trim().length < 3 || anchor?.label === text) {
@@ -242,6 +259,10 @@ export function NearbyDiscovery({
   }
 
   function choose(suggestion: LocationSuggestion, fromMap = false) {
+    if (offline && fromMap) {
+      setMessage('Connect to verify a location from the globe.');
+      return;
+    }
     autocompleteController.current?.abort();
     reverseController.current?.abort();
     setFindingLocations(false);

@@ -2,12 +2,6 @@
   min-width: 0;
 }
 
-.setup-tagline {
-  margin: 0 0 5px;
-  color: var(--pear-muted);
-  font-size: 0.93rem;
-}
-
 .setup-card .editorial-heading {
   margin: 0 0 22px;
 }

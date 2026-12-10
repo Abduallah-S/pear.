@@ -242,6 +242,15 @@ function App() {
   const [useOfflineCatalog, setUseOfflineCatalog] = useState(false);
   const [discoveryAnchor, setDiscoveryAnchor] =
     useState<LocationSuggestion | null>(null);
+  const globeSelection = useRef<
+    ((suggestion: LocationSuggestion) => void) | null
+  >(null);
+  const onGlobeSelectionReady = useCallback(
+    (select: ((suggestion: LocationSuggestion) => void) | null) => {
+      globeSelection.current = select;
+    },
+    [],
+  );
   const [selectedPlaces, setSelectedPlaces] = useState<SelectedPlace[]>(() =>
     selectedPlacesStore.load(),
   );
@@ -1885,6 +1894,7 @@ function App() {
                 onChooseOfflineDestination={() => setUseOfflineCatalog(true)}
                 initialAnchor={discoveryAnchor ?? undefined}
                 {...selectionProps}
+                onGlobeSelectionReady={onGlobeSelectionReady}
                 onAnchorChange={(value) => {
                   if (!value || value.id !== discoveryAnchor?.id) {
                     cancelGeneration();
@@ -1909,6 +1919,9 @@ function App() {
               <DestinationMap
                 destination={discoveryAnchor}
                 offline={offline || useOfflineCatalog}
+                onSelectLocation={(location) =>
+                  globeSelection.current?.(location)
+                }
               />
             )}
           </Suspense>
