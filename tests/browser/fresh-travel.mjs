@@ -1402,9 +1402,11 @@ try {
         await page
           .getByRole('button', { name: 'My trips', exact: true })
           .waitFor();
-        await page.getByRole('button', { name: 'Save', exact: true }).click();
         await page
-          .getByText('Saved to your account', { exact: true })
+          .getByRole('button', { name: 'Save to account', exact: true })
+          .click();
+        await page
+          .getByRole('button', { name: 'Saved to account', exact: true })
           .waitFor();
         await page
           .getByRole('button', { name: 'My trips', exact: true })

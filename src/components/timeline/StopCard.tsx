@@ -53,7 +53,7 @@ export function StopCard({
         <span className="stop-number" aria-hidden="true">
           {number}
         </span>
-        <span>
+        <span className="stop-clock">
           {stop.arrivalTime} <span aria-hidden="true">–</span>
           <span className="sr-only"> to </span> {stop.departureTime}
         </span>

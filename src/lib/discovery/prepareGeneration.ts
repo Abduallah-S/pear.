@@ -51,12 +51,12 @@ type PreparedPool =
       kind:
         | 'aborted'
         | 'missing-key'
-        | 'rate-limited'
         | 'timed-out'
         | 'unavailable'
         | 'unauthorized'
         | 'outside-manhattan';
-    };
+    }
+  | { kind: 'rate-limited'; retryAt?: number };
 
 interface LiveCandidate {
   venue: Venue;
@@ -111,6 +111,7 @@ export async function prepareLiveCandidates(
   curated: readonly Venue[],
   signal: AbortSignal,
   dates?: { startDate: string; duration: TripState['durationDays'] },
+  onCheckHours?: () => void,
 ): Promise<PreparedPool> {
   if (!isInManhattan(anchor)) return { kind: 'outside-manhattan' };
   const categories = (Object.keys(GEOAPIFY_CATEGORIES) as Category[]).filter(
@@ -152,6 +153,7 @@ export async function prepareLiveCandidates(
   }
 
   const venues: Venue[] = [];
+  if (shortlist.length) onCheckHours?.();
   for (const venue of shortlist) {
     if (signal.aborted) return { kind: 'aborted' };
     const details = await discovery.placeHours(

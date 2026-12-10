@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import * as L from 'leaflet';
 import type { Coordinates } from '../../lib/discovery/types';
 import type { ScheduledStop } from '../../types/trip';
@@ -18,7 +18,7 @@ import { enablePearMarkerKeyboard, pearMarker } from '../maps/pearMarker';
 import { projectRoute } from './itineraryRouteGeometry';
 import { useItineraryRoutes } from './useItineraryRoutes';
 import {
-  mapAnimationAllowed,
+  instantMapView,
   geoapifyMapAttribution,
   useGeoapifyTiles,
   useLeafletMap,
@@ -27,7 +27,12 @@ import {
   showWorldOverview,
 } from '../maps/useLeafletMap';
 
-const stopPadding = 42;
+// Keep pin artwork clear of the side controls and attribution.
+const controlPadding = 82;
+const pinTopPadding = 64;
+const attributionPadding = 48;
+const paddingTopLeft = L.point(controlPadding, pinTopPadding);
+const paddingBottomRight = L.point(controlPadding, attributionPadding);
 const routeProfiles = {
   walk: 'walk',
   bike: 'bicycle',
@@ -45,6 +50,7 @@ interface ItineraryMapProps {
   selectedId: string | null;
   onSelect: (id: string) => void;
   offline: boolean;
+  mobileMapVisible: boolean;
 }
 
 interface MapVisit {
@@ -75,12 +81,15 @@ export default function ItineraryMap({
   selectedId,
   onSelect,
   offline,
+  mobileMapVisible,
 }: ItineraryMapProps) {
   const element = useRef<HTMLDivElement>(null);
   const shifted = crossesMapSeam(stops[0]?.venue.lng ?? destination?.lng ?? 0);
-  const map = useLeafletMap(element, shifted);
+  const map = useLeafletMap(element, shifted, false);
   const markers = useRef(new Map<string, L.Marker>());
-  const previousView = useRef('');
+  const fittedDay = useRef<{ map: L.Map; day: number; tripId: string }>(
+    undefined,
+  );
   const [tileError, setTileError] = useState(false);
   const destinationLat = destination?.lat;
   const destinationLng = destination
@@ -141,57 +150,73 @@ export default function ItineraryMap({
 
   const fitDay = useCallback(
     (instance: L.Map) => {
-      instance.invalidateSize({ animate: false });
+      // Let fitBounds run before Leaflet enforces world bounds on resize's moveend.
+      instance.invalidateSize({ pan: false, debounceMoveend: true });
       if (visits.length) {
-        instance.fitBounds(L.latLngBounds(visits.map(({ point }) => point)), {
-          animate: false,
-          padding: [stopPadding, stopPadding],
-          maxZoom: 15,
+        const bounds = L.latLngBounds(visits.map(({ point }) => point));
+        // On a narrow map, fit at the available tile level to avoid loading
+        // a larger grid of street tiles for a fractional zoom.
+        const zoom =
+          instance.getSize().x <= 440
+            ? Math.floor(
+                instance.getBoundsZoom(
+                  bounds,
+                  false,
+                  paddingTopLeft.add(paddingBottomRight),
+                ),
+              )
+            : 15;
+        instance.fitBounds(bounds, {
+          ...instantMapView,
+          paddingTopLeft,
+          paddingBottomRight,
+          maxZoom: Math.min(15, zoom),
         });
       } else if (destinationLat !== undefined && destinationLng !== undefined) {
-        instance.setView([destinationLat, destinationLng], 12, {
-          animate: false,
-        });
+        instance.setView([destinationLat, destinationLng], 12, instantMapView);
       } else showWorldOverview(instance);
     },
     [destinationLat, destinationLng, visits],
   );
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const container = element.current;
     const instance = map.current;
     if (!container || !instance) return;
-    const view = JSON.stringify([
-      day,
-      visits.map(({ point }) => point),
-      destinationLat,
-      destinationLng,
-    ]);
-    function fitWhenVisible() {
+    if (
+      fittedDay.current?.map === instance &&
+      fittedDay.current.day === day &&
+      fittedDay.current.tripId === tripId
+    )
+      return;
+
+    const fitWhenVisible = () => {
       if (
-        !container ||
-        container.clientWidth <= stopPadding * 2 ||
-        container.clientHeight <= stopPadding * 2 ||
-        previousView.current === view
+        container.clientWidth <= controlPadding * 2 ||
+        container.clientHeight <= pinTopPadding + attributionPadding
       )
-        return;
-      previousView.current = view;
-      if (instance) fitDay(instance);
-    }
-    fitWhenVisible();
-    const observer = new ResizeObserver(fitWhenVisible);
+        return false;
+      fitDay(instance);
+      fittedDay.current = { map: instance, day, tripId };
+      return true;
+    };
+    if (fitWhenVisible()) return;
+    const observer = new ResizeObserver(() => {
+      if (fitWhenVisible()) observer.disconnect();
+    });
     observer.observe(container);
     return () => observer.disconnect();
-  }, [day, destinationLat, destinationLng, fitDay, map, visits]);
+  }, [day, fitDay, map, mobileMapVisible, tripId]);
 
   useGeoapifyTiles(
     map,
     !offline && (Boolean(destination) || visits.length > 0),
     shifted,
     setTileError,
+    true,
   );
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const instance = map.current;
     if (!instance) return;
     const layers = L.layerGroup().addTo(instance);
@@ -211,7 +236,7 @@ export default function ItineraryMap({
     };
   }, [connections, geometry, map, shifted]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const instance = map.current;
     if (!instance) return;
     const layers = L.layerGroup().addTo(instance);
@@ -259,8 +284,7 @@ export default function ItineraryMap({
     };
   }, [map, onSelect, visits]);
 
-  useEffect(() => {
-    const instance = map.current;
+  useLayoutEffect(() => {
     const selected = selectedId ? markers.current.get(selectedId) : undefined;
     for (const marker of new Set(markers.current.values())) {
       marker.setZIndexOffset(marker === selected ? 1000 : 0);
@@ -271,27 +295,17 @@ export default function ItineraryMap({
         .getElement()
         ?.setAttribute('aria-pressed', String(marker === selected));
     }
-    const container = element.current;
-    if (!instance || !selected || !container) return;
-    function panWhenVisible() {
-      if (container?.clientWidth && instance && selected)
-        instance.panInside(selected.getLatLng(), {
-          animate: mapAnimationAllowed(),
-          padding: [35, 35],
-        });
+  }, [selectedId, visits]);
+
+  useLayoutEffect(() => {
+    const selected = selectedId ? markers.current.get(selectedId) : undefined;
+    if (selected && element.current?.clientWidth) {
+      map.current?.panInside(selected.getLatLng(), {
+        animate: false,
+        padding: [35, 35],
+      });
     }
-    if (container.clientWidth) {
-      panWhenVisible();
-      return;
-    }
-    const observer = new ResizeObserver(() => {
-      if (!container.clientWidth) return;
-      panWhenVisible();
-      observer.disconnect();
-    });
-    observer.observe(container);
-    return () => observer.disconnect();
-  }, [map, selectedId, visits]);
+  }, [map, selectedId]);
 
   return (
     <figure className="workspace-map itinerary-map">

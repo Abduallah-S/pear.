@@ -1,8 +1,8 @@
 import { List, Map as MapIcon } from 'lucide-react';
 import {
-  lazy,
-  Suspense,
   useCallback,
+  useId,
+  useLayoutEffect,
   useRef,
   useState,
   type ReactNode,
@@ -26,18 +26,20 @@ import { PlanningAdjustments } from '../summary/PlanningAdjustments';
 import type { LocalItinerary } from '../../lib/discovery/selectedItinerary';
 import type { ManualVenueAvailability } from '../../lib/venueFilters';
 import { abbreviateUnitedStates } from './formatStopAddress';
+import ItineraryMap from './ItineraryMap';
+import { useItineraryEditFeedback } from './useItineraryEditFeedback';
 import './TimelinePlanner.css';
 
-const ItineraryMap = lazy(() => import('./ItineraryMap'));
 const noStops: readonly ScheduledStop[] = [];
 
 interface TimelinePlannerProps {
   trip: LocalItinerary;
+  revealed?: boolean;
   activeDay: number;
   activeSchedule: DaySchedule | undefined;
   onDayChange: (day: number) => void;
   onSelectStop: (stop: ScheduledStop) => void;
-  onMoveStop: (index: number, direction: -1 | 1) => void;
+  onMoveStop: (index: number, direction: -1 | 1) => boolean | void;
   moveUnavailable?: (index: number, direction: -1 | 1) => string | undefined;
   onRemoveStop: (index: number) => void;
   onSwapStop: (index: number) => void;
@@ -77,6 +79,7 @@ function tripCalendarLabel(trip: LocalItinerary) {
 
 export function TimelinePlanner({
   trip,
+  revealed = false,
   activeDay,
   activeSchedule,
   onDayChange,
@@ -95,6 +98,21 @@ export function TimelinePlanner({
   const [mapStopId, setMapStopId] = useState<string | null>(null);
   const [mobileView, setMobileView] = useState<'list' | 'map'>('list');
   const stopRows = useRef(new Map<string, HTMLDivElement>());
+  const heading = useRef<HTMLHeadingElement>(null);
+  const statistics = useRef<HTMLParagraphElement>(null);
+  const editStatus = useRef<HTMLSpanElement>(null);
+  const movedStop = useRef<string>(undefined);
+  const readyDescriptionId = useId();
+  useItineraryEditFeedback({
+    day: activeSchedule,
+    rows: stopRows,
+    statistics,
+    statusRef: editStatus,
+    movedStopRef: movedStop,
+  });
+  useLayoutEffect(() => {
+    if (revealed) heading.current?.focus({ preventScroll: true });
+  }, [revealed]);
   const stops = activeSchedule?.stops ?? noStops;
   const selectedId = stops.some(({ id }) => id === mapStopId)
     ? mapStopId
@@ -138,12 +156,23 @@ export function TimelinePlanner({
   }
 
   return (
-    <main className="planner">
+    <main className="planner" data-revealed={revealed || undefined}>
       <section className="planner-heading">
         <div className="planner-title">
-          <h1 className="editorial-heading">
+          <h1
+            className="editorial-heading"
+            ref={heading}
+            tabIndex={revealed ? -1 : undefined}
+            aria-describedby={revealed ? readyDescriptionId : undefined}
+          >
             {abbreviateUnitedStates(trip.city)}
           </h1>
+          {revealed && (
+            <span id={readyDescriptionId} className="sr-only">
+              Itinerary ready. Day {activeDay} has {stops.length}{' '}
+              {stops.length === 1 ? 'stop' : 'stops'}.
+            </span>
+          )}
           <p className="trip-meta">
             <span>{tripCalendarLabel(trip)}</span>
             <span>{trip.pacing} pace</span>
@@ -185,11 +214,12 @@ export function TimelinePlanner({
         trip={trip}
         availabilityByVenue={availabilityByVenue}
       />
+      <span className="sr-only" role="status" ref={editStatus} />
       <div className="timeline-toolbar">
         <div className="timeline-day-summary">
           <h2>Day {activeDay}</h2>
           {activeSchedule && (
-            <p>
+            <p ref={statistics}>
               {stops.length} {stops.length === 1 ? 'stop' : 'stops'} ·{' '}
               {activeSchedule.totalDwellHours} hrs of visits ·{' '}
               {activeSchedule.totalWalkingMiles} mi estimated walking
@@ -248,7 +278,10 @@ export function TimelinePlanner({
                 onFocus={() => setMapStopId(stop.id)}
                 onDetails={() => onSelectStop(stop)}
                 onSwap={() => onSwapStop(index)}
-                onMove={(direction) => onMoveStop(index, direction)}
+                onMove={(direction) => {
+                  if (onMoveStop(index, direction) !== false)
+                    movedStop.current = stop.id;
+                }}
                 onRemove={() => onRemoveStop(index)}
               />
             </div>
@@ -266,24 +299,17 @@ export function TimelinePlanner({
           )}
         </section>
         <div className="itinerary-map-panel">
-          <Suspense
-            fallback={
-              <p className="workspace-map map-loading" role="status">
-                Loading itinerary map…
-              </p>
-            }
-          >
-            <ItineraryMap
-              destination={'destination' in trip ? trip.destination : undefined}
-              stops={stops}
-              tripId={trip.id}
-              transportation={trip.transportation}
-              day={activeDay}
-              selectedId={selectedId}
-              onSelect={selectFromMap}
-              offline={offline}
-            />
-          </Suspense>
+          <ItineraryMap
+            destination={'destination' in trip ? trip.destination : undefined}
+            stops={stops}
+            tripId={trip.id}
+            transportation={trip.transportation}
+            day={activeDay}
+            selectedId={selectedId}
+            onSelect={selectFromMap}
+            offline={offline}
+            mobileMapVisible={mobileView === 'map'}
+          />
         </div>
       </div>
     </main>

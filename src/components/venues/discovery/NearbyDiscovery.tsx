@@ -83,6 +83,8 @@ interface NearbyDiscoveryProps {
   searchOnOpen?: boolean;
   className?: string;
   initialAnchor?: LocationSuggestion;
+  offlineDestination?: LocationSuggestion;
+  onChooseOfflineDestination?: () => void;
   onAnchorChange?: (anchor: LocationSuggestion | null) => void;
   foodOnly?: boolean;
   selectedPlaces: readonly SelectedPlace[];
@@ -110,6 +112,8 @@ export function NearbyDiscovery({
   searchOnOpen = false,
   className,
   initialAnchor,
+  offlineDestination,
+  onChooseOfflineDestination,
   onAnchorChange,
   foodOnly,
   action,
@@ -241,6 +245,7 @@ export function NearbyDiscovery({
     autocompleteController.current?.abort();
     reverseController.current?.abort();
     setFindingLocations(false);
+    setMessage('');
     setAnchor(suggestion);
     onAnchorChange?.(suggestion);
     setText(suggestion.label);
@@ -249,6 +254,7 @@ export function NearbyDiscovery({
     if (!destinationOnly) searchAround(suggestion);
     if (
       offline ||
+      suggestion === offlineDestination ||
       (!fromMap &&
         suggestion.city &&
         suggestion.countryCode &&
@@ -409,6 +415,20 @@ export function NearbyDiscovery({
               ? 'Looking up destinations…'
               : message}
           </p>
+        )}
+        {offlineDestination && !anchor && (message || offline) && (
+          <button
+            type="button"
+            className="ghost-button mt-2"
+            onClick={() => {
+              choose(offlineDestination);
+              setHasLocationAttribution(false);
+              onChooseOfflineDestination?.();
+              document.getElementById(locationId)?.focus();
+            }}
+          >
+            Plan NYC offline
+          </button>
         )}
         {attributionLinks}
       </div>

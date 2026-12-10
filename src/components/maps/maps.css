@@ -40,9 +40,11 @@
 .itinerary-map {
   --pear-approximate-route: #604b35;
   display: grid;
-  grid-template-rows: minmax(0, 1fr) auto;
-  height: clamp(400px, 70svh, 710px);
   margin: 0;
+}
+
+.itinerary-map .map-canvas {
+  height: clamp(300px, calc(70svh - 100px), 610px);
 }
 
 .itinerary-route-legend {
@@ -181,6 +183,10 @@
 }
 
 @media (max-width: 610px) {
+  .itinerary-map .map-canvas {
+    height: clamp(280px, calc(70svh - 146px), 564px);
+  }
+
   .workspace-map .leaflet-control-zoom a {
     width: 44px;
     height: 44px;
