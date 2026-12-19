@@ -1,5 +1,5 @@
-import type { ReactNode } from 'react';
-import { AlertCircle } from 'lucide-react';
+import { useRef, type ReactNode } from 'react';
+import { AlertCircle, Route } from 'lucide-react';
 import {
   TRIP_DURATIONS,
   type Category,
@@ -25,10 +25,12 @@ interface TripSetupFormProps {
   onCategoriesChange: (categories: Category[]) => void;
   onGenerate: () => void;
   onGenerateLive: () => void;
-  onCancelLive?: () => void;
-  liveLoading: boolean;
-  liveProgress?: string;
+  onCancelGeneration?: () => void;
+  generating?: 'live' | 'curated';
+  generationLabel?: string;
+  useOfflineCatalog?: boolean;
   planningError?: string | null;
+  reviewInterests?: boolean;
   destination?: ReactNode;
   hasDestination: boolean;
   onExplore?: () => void;
@@ -63,10 +65,12 @@ export function TripSetupForm({
   onCategoriesChange,
   onGenerate,
   onGenerateLive,
-  onCancelLive,
-  liveLoading,
-  liveProgress,
+  onCancelGeneration,
+  generating,
+  generationLabel,
+  useOfflineCatalog,
   planningError,
+  reviewInterests,
   destination,
   hasDestination,
   onExplore,
@@ -91,9 +95,16 @@ export function TripSetupForm({
     );
   }
 
+  const liveLabel = 'Generate my itinerary';
+  const curatedLabel = 'Generate NYC from the offline catalog';
+  const primaryButton = useRef<HTMLButtonElement>(null);
+  const offlineButton = useRef<HTMLButtonElement>(null);
+  const interests = useRef<HTMLFieldSetElement>(null);
+  const primarySource = useOfflineCatalog ? 'curated' : 'live';
+  const primaryLabel = useOfflineCatalog ? curatedLabel : liveLabel;
+
   return (
     <section className="setup-card">
-      <p className="setup-tagline">Good trips grow here.</p>
       <h1 className="editorial-heading">
         {editingPreferences ? 'Edit trip preferences' : 'Where to next?'}
       </h1>
@@ -158,7 +169,7 @@ export function TripSetupForm({
           ))}
         </div>
       </fieldset>
-      <fieldset className="setup-section">
+      <fieldset className="setup-section" ref={interests}>
         <legend>What do you love?</legend>
         <div className="category-grid">
           {categories.map((category) => {
@@ -179,14 +190,9 @@ export function TripSetupForm({
           })}
         </div>
       </fieldset>
-      {liveDisabledReason && (
+      {liveDisabledReason && !useOfflineCatalog && (
         <p className="setup-help" role="status">
           {liveDisabledReason}
-        </p>
-      )}
-      {planningError && (
-        <p className="error-banner" role="alert">
-          {planningError}
         </p>
       )}
       <div className="setup-submit">
@@ -197,50 +203,99 @@ export function TripSetupForm({
               : `Choose ${missing.slice(0, -1).join(', ')} and ${missing.at(-1)}.`}
           </p>
         )}
-        {liveLoading && (
-          <p className="setup-help" role="status">
-            {liveProgress ?? 'Generating your itinerary…'}
-          </p>
-        )}
         <button
           type="button"
+          ref={primaryButton}
           className="primary-button setup-generate-button"
+          aria-label={primaryLabel}
           aria-describedby={missing.length ? 'setup-missing' : undefined}
-          aria-busy={liveLoading || undefined}
+          aria-busy={generating === primarySource || undefined}
+          aria-disabled={Boolean(generating) || undefined}
           disabled={
-            liveLoading ||
             !canGenerate ||
-            !hasDestination ||
-            Boolean(liveDisabledReason)
+            (useOfflineCatalog
+              ? !curatedAvailable
+              : !hasDestination || Boolean(liveDisabledReason))
           }
-          onClick={onGenerateLive}
+          onClick={useOfflineCatalog ? onGenerate : onGenerateLive}
         >
-          Generate my itinerary
+          {generating === primarySource && (
+            <Route size={18} aria-hidden="true" />
+          )}
+          <span aria-hidden="true">
+            {generating === primarySource ? generationLabel : primaryLabel}
+          </span>
         </button>
-        {liveLoading && onCancelLive && (
-          <button type="button" className="ghost-button" onClick={onCancelLive}>
-            Cancel generation
-          </button>
-        )}
+        <span className="sr-only" role="status">
+          {generationLabel}
+        </span>
       </div>
-      <details className="setup-secondary">
-        <summary>Other ways to plan</summary>
-        <div className="choice-row">
-          <button
-            type="button"
-            className="ghost-button"
-            disabled={!curatedAvailable || !canGenerate || liveLoading}
-            onClick={onGenerate}
-          >
-            Generate NYC from the offline catalog
-          </button>
-          {onExplore && (
-            <button type="button" className="ghost-button" onClick={onExplore}>
-              Explore and plan selected places
+      {planningError && (
+        <div className="error-banner">
+          <p role="alert">{planningError}</p>
+          {reviewInterests && (
+            <button
+              type="button"
+              className="ghost-button"
+              onClick={() =>
+                interests.current?.querySelector('button')?.focus()
+              }
+            >
+              Review interests
             </button>
           )}
         </div>
-      </details>
+      )}
+      <div className="setup-generation-options">
+        {generating && onCancelGeneration && (
+          <button
+            type="button"
+            className="ghost-button setup-cancel"
+            onClick={() => {
+              onCancelGeneration();
+              (generating === primarySource
+                ? primaryButton
+                : offlineButton
+              ).current?.focus();
+            }}
+          >
+            Cancel generation
+          </button>
+        )}
+        <details className="setup-secondary">
+          <summary>Other ways to plan</summary>
+          <div className="choice-row">
+            {!useOfflineCatalog && (
+              <button
+                type="button"
+                ref={offlineButton}
+                className="ghost-button setup-generate-alternative"
+                aria-label={curatedLabel}
+                aria-busy={generating === 'curated' || undefined}
+                aria-disabled={Boolean(generating) || undefined}
+                disabled={!curatedAvailable || !canGenerate}
+                onClick={onGenerate}
+              >
+                <span aria-hidden="true" className="setup-offline-label">
+                  {curatedLabel}
+                </span>
+                {generating === 'curated' && (
+                  <span aria-hidden="true">{generationLabel}</span>
+                )}
+              </button>
+            )}
+            {onExplore && (
+              <button
+                type="button"
+                className="ghost-button"
+                onClick={onExplore}
+              >
+                Explore and plan selected places
+              </button>
+            )}
+          </div>
+        </details>
+      </div>
     </section>
   );
 }

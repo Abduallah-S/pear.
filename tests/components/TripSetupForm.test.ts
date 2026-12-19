@@ -16,8 +16,7 @@ const setup: ComponentProps<typeof TripSetupForm> = {
   onCategoriesChange: noop,
   onGenerate: noop,
   onGenerateLive: noop,
-  onCancelLive: noop,
-  liveLoading: false,
+  onCancelGeneration: noop,
 };
 
 function dateTrigger(markup: string) {
@@ -109,7 +108,7 @@ describe('trip setup single calendar choices', () => {
         'Generate NYC from the offline catalog',
       ]) {
         const button = markup.match(
-          new RegExp(`<button\\b[^>]*>(?=\\s*${label}\\b)`),
+          new RegExp(`<button\\b[^>]*aria-label="${label}"[^>]*>`),
         )?.[0];
         expect(button).toBeDefined();
         expect(button?.includes(' disabled=""')).toBe(disabled);
@@ -121,14 +120,13 @@ describe('trip setup single calendar choices', () => {
     const markup = renderToStaticMarkup(
       createElement(TripSetupForm, {
         ...setup,
-        liveLoading: true,
-        liveProgress:
-          'Searching nearby venues… 16 eligible venues out of 18 checked.',
+        generating: 'live',
+        generationLabel: 'Checking opening hours…',
       }),
     );
 
     expect(markup).toContain('aria-busy="true"');
-    expect(markup).toContain('16 eligible venues out of 18 checked');
+    expect(markup).toContain('Checking opening hours…');
     expect(markup).toContain('Cancel generation');
   });
 });
@@ -144,7 +142,7 @@ describe('fresh planning preferences', () => {
       createElement(TripSetupForm, { ...setup, ...missing }),
     );
     expect(
-      markup.match(/<button[^>]*>(?=Generate my itinerary)/)?.[0],
+      markup.match(/<button[^>]*aria-label="Generate my itinerary"[^>]*>/)?.[0],
     ).toContain('disabled=""');
   });
 

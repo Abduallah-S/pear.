@@ -145,7 +145,7 @@
   .setup-layout .destination-map,
   .setup-map-loading {
     position: static;
-    height: clamp(294px, 64vw, 480px);
+    height: clamp(380px, 100vw, 480px);
   }
 }
 

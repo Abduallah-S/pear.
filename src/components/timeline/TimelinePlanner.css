@@ -238,11 +238,6 @@
   border: 1px dashed var(--pear-border);
   border-radius: var(--pear-radius-panel);
 }
-.map-loading {
-  min-height: 360px;
-  padding: 18px;
-}
-
 @media (max-width: 899px) {
   .planner-workspace {
     display: block;
@@ -342,4 +337,33 @@
   margin: 0;
   padding: 0 14px 12px 30px;
   list-style: disc;
+}
+
+.stop-clock,
+.timeline-day-summary p {
+  font-variant-numeric: tabular-nums;
+  border-radius: 4px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .planner[data-revealed='true'] .planner-title {
+    animation: pear-itinerary-reveal var(--pear-motion-reveal)
+      var(--pear-motion-ease);
+  }
+
+  .planner[data-revealed='true'] .timeline-day-summary {
+    animation: pear-itinerary-reveal var(--pear-motion-state)
+      var(--pear-motion-ease) var(--pear-motion-feedback) backwards;
+  }
+}
+
+@keyframes pear-itinerary-reveal {
+  from {
+    opacity: 0.72;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }

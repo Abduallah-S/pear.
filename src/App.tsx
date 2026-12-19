@@ -126,9 +126,10 @@ import type { AddStopSlideoutHandle } from './components/venues/AddStopSlideout'
 import './styles/layout.css';
 import './styles/shared.css';
 import './styles/responsive.css';
+const loadTimelinePlanner = () =>
+  import('./components/timeline/TimelinePlanner');
 const TimelinePlanner = lazy(async () => ({
-  default: (await import('./components/timeline/TimelinePlanner'))
-    .TimelinePlanner,
+  default: (await loadTimelinePlanner()).TimelinePlanner,
 }));
 const DestinationMap = lazy(
   () => import('./components/onboarding/DestinationMap'),
@@ -143,12 +144,32 @@ const nycDestination: LocationSuggestion = {
 };
 
 const generationStages: Record<WorldwideGenerationProgress['stage'], string> = {
-  searching: 'Finding places near your destination…',
-  'checking-hours': 'Checking when venues are open…',
+  searching: 'Finding nearby places…',
+  'checking-hours': 'Checking opening hours…',
   building: 'Building your itinerary…',
   retrying: 'Retrying venue requests…',
-  expanding: 'Looking farther for available venues…',
+  expanding: 'Looking farther for venues…',
 };
+
+type GenerationProgress =
+  | { source: 'curated' }
+  | {
+      source: 'live';
+      stage: WorldwideGenerationProgress['stage'] | 'curated-fallback';
+    };
+
+// Let the browser present the pending state before synchronous planning work.
+function beforeLocalPlanning() {
+  if (document.hidden) return Promise.resolve();
+  return new Promise<void>((resolve) => {
+    const finish = () => {
+      document.removeEventListener('visibilitychange', finish);
+      resolve();
+    };
+    document.addEventListener('visibilitychange', finish, { once: true });
+    requestAnimationFrame(() => window.setTimeout(finish, 0));
+  });
+}
 
 function rateLimitMessage(retryAt: number | undefined) {
   return retryAt && retryAt > Date.now()
@@ -162,11 +183,8 @@ function createIdSuffix(): string {
     : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 }
 
-function planningMessage(action: 'generate' | 'edit') {
-  return action === 'generate'
-    ? 'We could not create a complete itinerary with those choices. Try a lighter pace, fewer days, or more interests.'
-    : 'That change does not fit the schedule. Try another venue or a different stop order.';
-}
+const editFailureMessage =
+  'That change does not fit the schedule. Try another venue or a different stop order.';
 
 type TripConfirmation =
   | { kind: 'replace'; existing: LocalItinerary; candidate: LocalItinerary }
@@ -184,6 +202,7 @@ function App() {
     trip: LocalItinerary;
     status: 'saved' | 'failed';
   }>();
+  const [localSaveAttempt, setLocalSaveAttempt] = useState(0);
   const [planningSelected, setPlanningSelected] = useState(false);
   const [showLocalItinerary, setShowLocalItinerary] = useState(false);
   const [editingPreferences, setEditingPreferences] = useState(false);
@@ -212,22 +231,37 @@ function App() {
   const [catalogError, setCatalogError] = useState<string | null>(null);
   const [catalogAttempt, setCatalogAttempt] = useState(0);
   const [planningError, setPlanningError] = useState<string | null>(null);
+  const [generationNeedsInterests, setGenerationNeedsInterests] =
+    useState(false);
   const [planningNotice, setPlanningNotice] = useState('');
   const [undatedDuration, setUndatedDuration] = useState<TripDuration>();
   const [tripDates, setTripDates] = useState<TripDateRange>(emptyDates);
   const datedDuration = tripDateDuration(tripDates.start, tripDates.end);
   const plannedDuration =
     tripDates.start || tripDates.end ? datedDuration : undatedDuration;
+  const [useOfflineCatalog, setUseOfflineCatalog] = useState(false);
   const [discoveryAnchor, setDiscoveryAnchor] =
     useState<LocationSuggestion | null>(null);
+  const globeSelection = useRef<
+    ((suggestion: LocationSuggestion) => void) | null
+  >(null);
+  const onGlobeSelectionReady = useCallback(
+    (select: ((suggestion: LocationSuggestion) => void) | null) => {
+      globeSelection.current = select;
+    },
+    [],
+  );
   const [selectedPlaces, setSelectedPlaces] = useState<SelectedPlace[]>(() =>
     selectedPlacesStore.load(),
   );
   const selectedPlacesChanged = useRef(false);
-  const [liveLoading, setLiveLoading] = useState(false);
-  const [liveProgress, setLiveProgress] =
-    useState<WorldwideGenerationProgress['stage']>();
-  const liveRequest = useRef<AbortController | null>(null);
+  const [generationProgress, setGenerationProgress] =
+    useState<GenerationProgress>();
+  const generationRequest = useRef<{
+    source: GenerationProgress['source'];
+    controller: AbortController;
+  } | null>(null);
+  const [revealedTripId, setRevealedTripId] = useState<string>();
   const liveEditRequest = useRef<AbortController | null>(null);
   const [pacing, setPacing] = useState<PacingStyle | null>(null);
   const [selectedCategories, setSelectedCategories] = useState<Category[]>([]);
@@ -349,7 +383,7 @@ function App() {
   const selectionProps = {
     selectedPlaces,
     onPlanSelected: () => {
-      cancelLiveGeneration();
+      cancelGeneration();
       setPlanningSelected(true);
     },
     onTogglePlace: toggleSelectedPlace,
@@ -420,9 +454,11 @@ function App() {
     const handleOffline = () => {
       setOffline(true);
       liveEditRequest.current?.abort();
-      liveRequest.current?.abort();
-      liveRequest.current = null;
-      setLiveLoading(false);
+      if (generationRequest.current?.source === 'live') {
+        generationRequest.current.controller.abort();
+        generationRequest.current = null;
+        setGenerationProgress(undefined);
+      }
     };
     window.addEventListener('online', handleOnline);
     window.addEventListener('offline', handleOffline);
@@ -454,13 +490,12 @@ function App() {
       })
       .catch((error) => {
         console.error('Pear could not save the current trip.', error);
-        setStorageError('Failed to save trip updates to storage.');
         if (current) setLocalSave({ trip: localTrip, status: 'failed' });
       });
     return () => {
       current = false;
     };
-  }, [localTrip, isInitializing]);
+  }, [localTrip, isInitializing, localSaveAttempt]);
 
   useEffect(() => {
     if (!selectedStop) return;
@@ -569,6 +604,7 @@ function App() {
     if (!tripToSave) return;
     if (!supabase || !session) {
       setPlanningNotice('Sign in to save this itinerary to your account.');
+      setRevealedTripId(undefined);
       setAccountOpen(true);
       return;
     }
@@ -669,12 +705,13 @@ function App() {
     if (openingAccountItineraryId) return;
 
     setOpeningAccountItineraryId(nextTrip.id);
-    cancelLiveGeneration();
+    cancelGeneration();
     liveEditRequest.current?.abort();
     try {
       await saveTrip(nextTrip);
       persistedTrip.current = nextTrip;
-      showGeneratedTrip(nextTrip);
+      setLocalSave({ trip: nextTrip, status: 'saved' });
+      showGeneratedTrip(nextTrip, false);
       if (accountUserId) {
         setAccountSavedSnapshot({ userId: accountUserId, itinerary: nextTrip });
       }
@@ -706,12 +743,12 @@ function App() {
     setActiveDay(1);
   }
 
-  useEffect(() => () => liveRequest.current?.abort(), []);
+  useEffect(() => () => generationRequest.current?.controller.abort(), []);
 
-  function cancelLiveGeneration() {
-    liveRequest.current?.abort();
-    liveRequest.current = null;
-    setLiveLoading(false);
+  function cancelGeneration() {
+    generationRequest.current?.controller.abort();
+    generationRequest.current = null;
+    setGenerationProgress(undefined);
   }
 
   function restoreDraft(savedTrip: LocalItinerary) {
@@ -729,6 +766,7 @@ function App() {
     setDiscoveryAnchor(
       'destination' in savedTrip ? savedTrip.destination : nycDestination,
     );
+    setUseOfflineCatalog(false);
     setPacing(savedTrip.pacing);
     setSelectedCategories(savedTrip.selectedCategories);
   }
@@ -737,16 +775,18 @@ function App() {
     setTripDates(emptyDates);
     setUndatedDuration(undefined);
     setDiscoveryAnchor(null);
+    setUseOfflineCatalog(false);
     setPacing(null);
     setSelectedCategories([]);
     setEditingPreferences(false);
   }
 
   function showPlan() {
-    cancelLiveGeneration();
+    cancelGeneration();
     if (hasEditLink) shared.closeLink();
     if (editingPreferences) resetDraft();
     setAccountOpen(false);
+    setRevealedTripId(undefined);
     setShowLocalItinerary(false);
     setExplore((current) => (current === 'open' ? 'collapsed' : current));
     setPlanningError(null);
@@ -771,7 +811,7 @@ function App() {
   }
 
   function showItinerary() {
-    cancelLiveGeneration();
+    cancelGeneration();
     setAccountOpen(false);
     setShowLocalItinerary(true);
     setExplore('unopened');
@@ -779,6 +819,7 @@ function App() {
   }
 
   function openExplore() {
+    cancelGeneration();
     if (trip && viewingItinerary) {
       if (accountOpen) {
         showPlan();
@@ -792,12 +833,12 @@ function App() {
     setExplore('open');
   }
 
-  function showGeneratedTrip(nextTrip: LocalItinerary) {
+  function showGeneratedTrip(nextTrip: LocalItinerary, reveal = true) {
     if (hasEditLink) shared.leave();
     setShareDialogOpen(false);
     setLeaveDialogOpen(false);
     setLocalTrip(nextTrip);
-    setLocalSave({ trip: nextTrip, status: 'saved' });
+    setRevealedTripId(reveal ? nextTrip.id : undefined);
     resetDraft();
     setShowLocalItinerary(true);
     setExplore('unopened');
@@ -816,7 +857,8 @@ function App() {
     try {
       await saveTrip(candidate);
       persistedTrip.current = candidate;
-      showGeneratedTrip(candidate);
+      setLocalSave({ trip: candidate, status: 'saved' });
+      showGeneratedTrip(candidate, !planningSelected);
       setPlanningSelected(false);
     } finally {
       generatedSaveLock.current = false;
@@ -824,20 +866,13 @@ function App() {
     }
   }
 
-  async function saveGeneratedTrip(
-    nextTrip: LocalItinerary,
-    startDate?: string,
-  ) {
+  function finishGeneration(nextTrip: LocalItinerary, startDate?: string) {
     const candidate = startDate ? { ...nextTrip, startDate } : nextTrip;
     if (localTrip) {
       setConfirmation({ kind: 'replace', existing: localTrip, candidate });
       return;
     }
-    try {
-      await persistGeneratedTrip(candidate);
-    } catch {
-      setPlanningError('Pear could not save the new itinerary. Try again.');
-    }
+    showGeneratedTrip(candidate);
   }
 
   function closeConfirmation() {
@@ -929,19 +964,52 @@ function App() {
     timestamp: new Date().toISOString(),
   });
 
+  const canShorten = Boolean(plannedDuration && plannedDuration > 1);
+  const scheduleRecovery = [
+    'Change your interests',
+    canShorten && 'choose fewer days',
+    pacing !== 'Relaxed' && 'choose a more relaxed pace',
+  ].filter(Boolean);
+  const recoveryMessage = `${new Intl.ListFormat('en', {
+    type: 'disjunction',
+  }).format(
+    scheduleRecovery.filter((choice): choice is string => Boolean(choice)),
+  )}.`;
+
+  function beginGeneration(progress: GenerationProgress) {
+    const controller = new AbortController();
+    generationRequest.current = { source: progress.source, controller };
+    setGenerationProgress(progress);
+    setGenerationNeedsInterests(false);
+    void loadTimelinePlanner().catch(() => {});
+    setPlanningError(null);
+    setPlanningNotice('');
+    return controller;
+  }
+
+  function endGeneration(controller: AbortController) {
+    if (generationRequest.current?.controller === controller) {
+      generationRequest.current = null;
+      setGenerationProgress(undefined);
+    }
+  }
+
   const generate = async () => {
     if (
       !catalog ||
       confirmation ||
       generatedSaveLock.current ||
-      liveRequest.current ||
+      generationRequest.current ||
       !plannedDuration ||
       !pacing ||
       !selectedCategories.length
     )
       return;
+    const controller = beginGeneration({ source: 'curated' });
     try {
-      await saveGeneratedTrip(
+      await beforeLocalPlanning();
+      if (controller.signal.aborted) return;
+      finishGeneration(
         generateTrip(
           catalog.venues,
           plannedDuration,
@@ -953,7 +1021,12 @@ function App() {
       );
     } catch (error) {
       console.error('Pear could not generate the itinerary.', error);
-      setPlanningError(planningMessage('generate'));
+      setGenerationNeedsInterests(true);
+      setPlanningError(
+        `The offline NYC catalog could not fill this itinerary. ${recoveryMessage}`,
+      );
+    } finally {
+      endGeneration(controller);
     }
   };
 
@@ -971,7 +1044,7 @@ function App() {
 
   async function generateLive() {
     if (
-      liveRequest.current ||
+      generationRequest.current ||
       liveDisabledReason ||
       confirmation ||
       generatedSaveLock.current ||
@@ -981,12 +1054,14 @@ function App() {
       !selectedCategories.length
     )
       return;
-    const controller = new AbortController();
-    liveRequest.current = controller;
-    setLiveLoading(true);
-    setLiveProgress(undefined);
-    setPlanningError(null);
+    const controller = beginGeneration({ source: 'live', stage: 'searching' });
     const context = generationContext();
+    const reportStage = (
+      stage: Extract<GenerationProgress, { source: 'live' }>['stage'],
+    ) => {
+      if (!controller.signal.aborted)
+        setGenerationProgress({ source: 'live', stage });
+    };
     try {
       if (worldwideDestination?.countryCode) {
         const result = await generateWorldwideTrip(
@@ -1001,13 +1076,7 @@ function App() {
             duration: plannedDuration,
             pace: pacing,
             interests: selectedCategories,
-            onProgress: ({ stage }) => {
-              if (
-                !controller.signal.aborted &&
-                liveRequest.current === controller
-              )
-                setLiveProgress(stage);
-            },
+            onProgress: ({ stage }) => reportStage(stage),
             knownVenues:
               worldwideAutomatic?.destination.id === worldwideDestination.id
                 ? worldwideAutomatic.days.flatMap((day) =>
@@ -1018,14 +1087,9 @@ function App() {
           controller.signal,
           context,
         );
-        if (
-          controller.signal.aborted ||
-          liveRequest.current !== controller ||
-          result.kind === 'aborted'
-        )
-          return;
+        if (controller.signal.aborted || result.kind === 'aborted') return;
         if (result.kind === 'generated') {
-          await saveGeneratedTrip(result.trip);
+          finishGeneration(result.trip);
         } else {
           const reasons = {
             'missing-key':
@@ -1034,25 +1098,20 @@ function App() {
               'Geoapify rejected the site’s key. Try the curated NYC planner.',
             'rate-limited': rateLimitMessage(result.measurements.retryAt),
             'timed-out': 'The venue provider timed out. Retry the search.',
-            'generation-timeout':
-              'The itinerary could not be completed in the time allowed. Try fewer days or a lower pace.',
+            'generation-timeout': `The itinerary could not be completed in the time allowed. ${recoveryMessage}`,
             'partial-provider-failure':
               'Some venue requests failed and the results received could not fill this itinerary. Retry the search for missing results.',
-            'credit-limit':
-              'The live search reached its request budget. Try fewer days, a lower pace, specific dates, or broader interests.',
+            'credit-limit': `The live search reached its request budget. ${recoveryMessage}`,
             unavailable:
               'Live venue data is unavailable. Check your connection and try again.',
             'invalid-destination':
               'Choose a verified destination and valid dates, then try again.',
-            'insufficient-coverage':
-              'There were too few nearby activities or restaurants for a complete trip. Try fewer days, a lower pace, or broader interests.',
+            'insufficient-coverage': `There were too few nearby activities or restaurants for a complete trip. ${recoveryMessage}`,
             'missing-hours': datedDuration
-              ? 'Too few nearby places had usable reported hours for these dates. Try other dates, fewer days, or a lower pace.'
-              : 'Too few nearby places had hours that work every day of the week. Select travel dates to check availability for those weekdays, or try fewer days or a lower pace.',
-            infeasible:
-              'The available venues could not fit the meal windows, travel limits, and pace together. Try fewer days or other interests.',
-            'search-limit':
-              'The planner reached its search limit. Try fewer days or a different pace.',
+              ? `Too few nearby places had usable reported hours for these dates. Try other dates.`
+              : 'Too few nearby places had hours that work every day of the week. Select travel dates to check availability for those weekdays.',
+            infeasible: `The available venues could not fit the meal windows, travel limits, and pace together. ${recoveryMessage}`,
+            'search-limit': `The planner reached its search limit. ${recoveryMessage}`,
           };
           const alternatives = [
             'insufficient-coverage',
@@ -1063,6 +1122,14 @@ function App() {
             'partial-provider-failure',
             'generation-timeout',
           ];
+          setGenerationNeedsInterests(
+            [
+              'insufficient-coverage',
+              'infeasible',
+              'search-limit',
+              'credit-limit',
+            ].includes(result.kind),
+          );
           setPlanningError(
             `${reasons[result.kind]}${alternatives.includes(result.kind) ? ' You can also build a trip manually from selected places under Other ways to plan.' : ''}`,
           );
@@ -1079,8 +1146,14 @@ function App() {
         datedDuration
           ? { startDate: tripDates.start, duration: plannedDuration }
           : undefined,
+        () => reportStage('checking-hours'),
       );
       if (controller.signal.aborted || pool.kind === 'aborted') return;
+      reportStage(
+        pool.kind === 'ready' && pool.venues.length
+          ? 'building'
+          : 'curated-fallback',
+      );
       const result = generateFromLivePool(
         catalog.venues,
         pool.kind === 'ready' ? pool.venues : [],
@@ -1091,23 +1164,29 @@ function App() {
         datedDuration ? tripDates.start : undefined,
       );
       if (!result.trip) {
-        setPlanningError(
-          'A complete itinerary could not be generated from the live or curated candidates. Try fewer days or more interests.',
-        );
+        setGenerationNeedsInterests(true);
+        const lookupFailure =
+          pool.kind === 'rate-limited'
+            ? rateLimitMessage(pool.retryAt)
+            : 'Live venue lookup could not finish.';
+        const failure =
+          pool.kind === 'ready'
+            ? 'The available live and offline NYC places could not fill this itinerary.'
+            : `${lookupFailure} The offline NYC catalog could not fill this itinerary.`;
+        setPlanningError(`${failure} ${recoveryMessage}`);
         return;
       }
-      await saveGeneratedTrip(
+      finishGeneration(
         result.trip,
         datedDuration ? tripDates.start : undefined,
       );
     } catch {
       if (!controller.signal.aborted)
-        setPlanningError(planningMessage('generate'));
+        setPlanningError(
+          'Pear could not finish generating this itinerary. Try again.',
+        );
     } finally {
-      if (liveRequest.current === controller) {
-        liveRequest.current = null;
-        setLiveLoading(false);
-      }
+      endGeneration(controller);
     }
   }
 
@@ -1231,7 +1310,7 @@ function App() {
     edit: () => DaySchedule,
     transportation = trip?.transportation,
   ): string | undefined {
-    if (!trip) return planningMessage('edit');
+    if (!trip) return editFailureMessage;
     if (hasEditLink && offline)
       return 'Reconnect to the internet to edit this shared trip.';
     try {
@@ -1254,7 +1333,7 @@ function App() {
       setPlanningError(null);
       setSelectedStopId(null);
     } catch (error) {
-      return error instanceof Error ? error.message : planningMessage('edit');
+      return error instanceof Error ? error.message : editFailureMessage;
     }
   }
 
@@ -1316,7 +1395,7 @@ function App() {
   };
 
   function proposedMove(index: number, direction: -1 | 1) {
-    if (!activeSchedule || !trip) return { error: planningMessage('edit') };
+    if (!activeSchedule || !trip) return { error: editFailureMessage };
     if (hasEditLink && offline)
       return { error: 'Reconnect to the internet to edit this shared trip.' };
     const { stops, dayNumber } = activeSchedule;
@@ -1352,7 +1431,7 @@ function App() {
       };
     } catch (error) {
       return {
-        error: error instanceof Error ? error.message : planningMessage('edit'),
+        error: error instanceof Error ? error.message : editFailureMessage,
       };
     }
   }
@@ -1363,6 +1442,7 @@ function App() {
       ? applyDay(schedule.dayNumber, () => schedule)
       : error;
     if (failure) setPlanningError(failure);
+    return !failure;
   }
 
   const addVenue = (venue: Venue, dayNumber = activeSchedule?.dayNumber) => {
@@ -1569,8 +1649,9 @@ function App() {
         onItinerary={showItinerary}
         onExplore={openExplore}
         onAccount={() => {
-          cancelLiveGeneration();
+          cancelGeneration();
           const opening = !accountOpen;
+          if (opening) setRevealedTripId(undefined);
           setAccountOpen(opening);
           if (opening) void refreshAccountItineraries();
         }}
@@ -1762,46 +1843,65 @@ function App() {
               ) : undefined
             }
             curatedAvailable={Boolean(catalog)}
+            useOfflineCatalog={useOfflineCatalog}
             hasDestination={Boolean(discoveryAnchor)}
             durationDays={plannedDuration}
             tripDates={tripDates}
             pacing={pacing}
             selectedCategories={selectedCategories}
             onDurationChange={(value) => {
-              cancelLiveGeneration();
+              cancelGeneration();
+              setPlanningError(null);
               setUndatedDuration(value);
             }}
             onDatesChange={(value) => {
-              cancelLiveGeneration();
+              cancelGeneration();
+              setPlanningError(null);
               setTripDates(value);
             }}
             onPacingChange={(value) => {
-              cancelLiveGeneration();
+              cancelGeneration();
+              setPlanningError(null);
               setPacing(value);
             }}
             onCategoriesChange={(value) => {
-              cancelLiveGeneration();
+              cancelGeneration();
+              setPlanningError(null);
               setSelectedCategories(value);
             }}
             onGenerate={generate}
             onGenerateLive={() => void generateLive()}
-            onCancelLive={() => {
-              cancelLiveGeneration();
-              setPlanningNotice('Live generation cancelled.');
+            onCancelGeneration={() => {
+              cancelGeneration();
+              setPlanningNotice('Generation cancelled.');
             }}
-            liveLoading={liveLoading}
-            liveProgress={liveProgress && generationStages[liveProgress]}
+            generating={generationProgress?.source}
+            generationLabel={
+              generationProgress?.source === 'curated'
+                ? 'Building your NYC itinerary…'
+                : generationProgress?.stage === 'curated-fallback'
+                  ? 'Using the offline NYC catalog…'
+                  : generationProgress &&
+                    generationStages[generationProgress.stage]
+            }
             planningError={planningError}
+            reviewInterests={generationNeedsInterests}
             destination={
               <NearbyDiscovery
                 destinationOnly
                 offline={offline}
+                offlineDestination={catalog ? nycDestination : undefined}
+                onChooseOfflineDestination={() => setUseOfflineCatalog(true)}
                 initialAnchor={discoveryAnchor ?? undefined}
                 {...selectionProps}
+                onGlobeSelectionReady={onGlobeSelectionReady}
                 onAnchorChange={(value) => {
-                  if (!value || value.id !== discoveryAnchor?.id)
-                    cancelLiveGeneration();
+                  if (!value || value.id !== discoveryAnchor?.id) {
+                    cancelGeneration();
+                    setPlanningError(null);
+                  }
                   setDiscoveryAnchor(value);
+                  setUseOfflineCatalog(false);
                 }}
               />
             }
@@ -1816,7 +1916,13 @@ function App() {
             }
           >
             {explore !== 'open' && (
-              <DestinationMap destination={discoveryAnchor} offline={offline} />
+              <DestinationMap
+                destination={discoveryAnchor}
+                offline={offline || useOfflineCatalog}
+                onSelectLocation={(location) =>
+                  globeSelection.current?.(location)
+                }
+              />
             )}
           </Suspense>
         </main>
@@ -1831,6 +1937,7 @@ function App() {
           <TimelinePlanner
             key={shared.snapshot?.id ?? trip.id}
             trip={trip}
+            revealed={trip.id === revealedTripId}
             availabilityByVenue={activeAvailability}
             offline={offline}
             tripActions={
@@ -1839,10 +1946,24 @@ function App() {
                   <TripSyncStatus hasEditLink status={sharedStatus} />
                 ) : (
                   <p role="status" className="trip-local-status">
-                    {accountTripIsSaved ? 'Saved to your account' : localStatus}
+                    {localStatus === 'Local save failed'
+                      ? 'Local save failed. Keep this tab open to retain your changes.'
+                      : localStatus}
                   </p>
                 )}
                 <div className="trip-action-buttons">
+                  {!hasEditLink && localStatus === 'Local save failed' && (
+                    <button
+                      type="button"
+                      className="ghost-button"
+                      onClick={() => {
+                        setLocalSave(undefined);
+                        setLocalSaveAttempt((attempt) => attempt + 1);
+                      }}
+                    >
+                      Retry local save
+                    </button>
+                  )}
                   <button
                     type="button"
                     className="ghost-button"
@@ -1859,12 +1980,16 @@ function App() {
                     {accountTripIsSaved ? (
                       <>
                         <Check size={14} aria-hidden="true" />
-                        <span>Saved</span>
+                        <span>Saved to account</span>
                       </>
                     ) : (
                       <>
                         <Bookmark size={14} aria-hidden="true" />
-                        <span>{savingToAccount ? 'Saving…' : 'Save'}</span>
+                        <span>
+                          {savingToAccount
+                            ? 'Saving to account…'
+                            : 'Save to account'}
+                        </span>
                       </>
                     )}
                   </button>

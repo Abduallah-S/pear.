@@ -1,4 +1,4 @@
-import { useEffect, useRef, type RefObject } from 'react';
+import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react';
 import * as L from 'leaflet';
 import type { MultiPolygon } from 'geojson';
 import worldLand from '../../assets/maps/world-land.json';
@@ -37,10 +37,11 @@ export function mapAnimationAllowed() {
 export function useLeafletMap(
   element: RefObject<HTMLDivElement | null>,
   shifted: boolean,
+  zoomAnimation = true,
 ) {
   const map = useRef<L.Map | null>(null);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!element.current) return;
     const animate = mapAnimationAllowed();
     const instance = L.map(element.current, {
@@ -52,7 +53,7 @@ export function useLeafletMap(
       zoomDelta: 0.75,
       maxBoundsViscosity: 1,
       fadeAnimation: animate,
-      zoomAnimation: animate,
+      zoomAnimation: animate && zoomAnimation,
       markerZoomAnimation: animate,
     }).setView([20, 0], 1);
     instance.attributionControl?.setPrefix(false);
@@ -63,9 +64,9 @@ export function useLeafletMap(
       instance.remove();
       map.current = null;
     };
-  }, [element]);
+  }, [element, zoomAnimation]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const instance = map.current;
     const container = element.current;
     if (!instance || !container) return;
@@ -97,23 +98,23 @@ export function useLeafletMap(
         0,
         Math.log2(Math.max(clientWidth, clientHeight) / 256),
       );
-      if (
-        size.x === clientWidth &&
-        size.y === clientHeight &&
-        minimum === instance.getMinZoom()
-      )
-        return;
+      const sizeChanged = size.x !== clientWidth || size.y !== clientHeight;
+      if (!sizeChanged && minimum === instance.getMinZoom()) return;
 
       const center = instance.getCenter();
       const zoom = instance.getZoom();
       const atMinimum = zoom <= instance.getMinZoom() + 0.08;
-      instance.invalidateSize({ pan: false });
+      if (sizeChanged)
+        instance.invalidateSize({ pan: false, debounceMoveend: true });
+      // Leaflet's setMinZoom can queue an animated zoom that outlives a fitBounds.
+      if (zoom < minimum) {
+        instance.setView(center, minimum, instantMapView);
+        instance.setMinZoom(minimum);
+        return;
+      }
       instance.setMinZoom(minimum);
-      instance.setView(
-        center,
-        atMinimum ? minimum : Math.max(zoom, minimum),
-        instantMapView,
-      );
+      if (sizeChanged || atMinimum)
+        instance.setView(center, atMinimum ? minimum : zoom, instantMapView);
     }
     resize();
     const observer = new ResizeObserver(resize);
@@ -163,6 +164,7 @@ export function useGeoapifyTiles(
   enabled: boolean,
   shifted: boolean,
   onAvailabilityChange: (unavailable: boolean) => void,
+  waitForVisibleMap = false,
 ) {
   const key = import.meta.env.VITE_GEOAPIFY_API_KEY?.trim();
 
@@ -181,9 +183,23 @@ export function useGeoapifyTiles(
     );
     const onLoadStart = () => onAvailabilityChange(false);
     const onError = () => onAvailabilityChange(true);
-    tiles.on('loading', onLoadStart).on('tileerror', onError).addTo(instance);
+    const container = instance.getContainer();
+    const attach = () => {
+      tiles.on('loading', onLoadStart).on('tileerror', onError).addTo(instance);
+    };
+    let observer: ResizeObserver | undefined;
+    if (waitForVisibleMap && !container.clientWidth) {
+      observer = new ResizeObserver(() => {
+        if (!container.clientWidth) return;
+        observer?.disconnect();
+        attach();
+      });
+      observer.observe(container);
+    } else attach();
+
     return () => {
+      observer?.disconnect();
       tiles.off('loading', onLoadStart).off('tileerror', onError).remove();
     };
-  }, [enabled, key, map, onAvailabilityChange, shifted]);
+  }, [enabled, key, map, onAvailabilityChange, shifted, waitForVisibleMap]);
 }

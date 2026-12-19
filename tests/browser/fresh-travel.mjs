@@ -371,15 +371,22 @@ async function assertNoOverflow(page) {
   );
 }
 async function chooseDestination(page, query, label) {
+  const map = destinationMap(page);
+  if ((await map.getByRole('button', { name: 'Open street map' }).count()) === 0)
+    await map.getByRole('button', { name: 'Return to globe view' }).click();
   await page.getByRole('combobox', { name: 'Destination' }).fill(query);
   await page.getByRole('option', { name: label }).click();
-  await destinationMap(page).locator('.destination-marker').waitFor();
+  await map
+    .locator('.leaflet-marker-icon.destination-marker')
+    .waitFor();
   assert.equal(
-    await destinationMap(page)
-      .locator('.destination-marker')
+    await map
+      .locator('.leaflet-marker-icon.destination-marker')
       .getAttribute('title'),
     label,
   );
+  await map.getByRole('button', { name: 'Open street map' }).click();
+  await map.locator('.globe-canvas[aria-hidden="true"]').waitFor();
   const destination = [paris, rome, taveuni, landmark].find(
     ({ formatted }) => label === formatted,
   );
@@ -393,7 +400,7 @@ async function chooseDestination(page, query, label) {
   });
   if (label === 'Paris, France') {
     const map = destinationMap(page);
-    const pin = map.locator('.destination-marker');
+    const pin = map.locator('.leaflet-marker-icon.destination-marker');
     await assertPearAnchor(pin, map, destination.lat, destination.lon);
     assert.equal(await pin.locator('.pear-marker-dot').count(), 1);
     await map.screenshot({
@@ -404,7 +411,10 @@ async function chooseDestination(page, query, label) {
 
 async function mapCamera(map) {
   return map.evaluate((element) => {
-    const instance = globalThis.__pearTestMaps?.get(element);
+    const surface = element.matches('.map-surface')
+      ? element
+      : element.querySelector('.map-surface');
+    const instance = surface && globalThis.__pearTestMaps?.get(surface);
     if (!instance) return null;
     const center = instance.getCenter();
     return {
@@ -440,7 +450,10 @@ async function assertCamera(
 async function assertPearAnchor(marker, map, lat, lng) {
   const drift = await map.evaluate(
     async (element, { label, lat, lng }) => {
-      const instance = globalThis.__pearTestMaps.get(element);
+      const surface = element.matches('.map-surface')
+        ? element
+        : element.querySelector('.map-surface');
+      const instance = globalThis.__pearTestMaps.get(surface);
       let offset;
       for (let frame = 0; frame < 60; frame++) {
         const pin = [...element.querySelectorAll('.pear-marker')].find(
@@ -642,7 +655,10 @@ async function assertBlankPlan(page) {
       .innerText(),
     'Select dates',
   );
-  assert.equal(await setup.locator('.destination-marker').count(), 0);
+  assert.equal(
+    await setup.locator('.leaflet-marker-icon.destination-marker').count(),
+    0,
+  );
   assert.equal(
     await setup
       .getByRole('button', { name: 'Generate my itinerary' })
@@ -652,16 +668,27 @@ async function assertBlankPlan(page) {
 }
 
 async function exerciseBounds(page, map) {
-  await map.scrollIntoViewIfNeeded();
-  const zoomOut = map.getByRole('button', { name: 'Zoom out' });
-  for (
-    let i = 0;
-    i < 25 && (await zoomOut.getAttribute('aria-disabled')) !== 'true';
-    i++
-  ) {
-    await zoomOut.click();
+  const globe = map.locator('.globe-canvas');
+  if (await globe.count()) {
+    const openStreetMap = map.getByRole('button', {
+      name: 'Open street map',
+    });
+    if (await openStreetMap.count()) await openStreetMap.click();
+    await map.locator('.globe-canvas[aria-hidden="true"]').waitFor();
   }
-  assert.equal(await zoomOut.getAttribute('aria-disabled'), 'true');
+  await map.scrollIntoViewIfNeeded();
+  const zoomOut = map.locator('.leaflet-control-zoom-out');
+  const atMinimumZoom = () =>
+    zoomOut.evaluate(
+      (button) =>
+        button.getAttribute('aria-disabled') === 'true' ||
+        button.classList.contains('leaflet-disabled'),
+    );
+  for (let i = 0; i < 25 && !(await atMinimumZoom()); i++) {
+    await zoomOut.click();
+    await page.waitForTimeout(280);
+  }
+  assert.equal(await atMinimumZoom(), true);
   const box = await map.boundingBox();
   assert.ok(box);
   const pane = map.locator('.leaflet-map-pane');
@@ -917,7 +944,9 @@ try {
           await page.setViewportSize({ width: mobile, height: 860 });
           await exerciseBounds(page, resizedMap);
           assert.ok(
-            await resizedMap.locator('.destination-marker').isVisible(),
+            await resizedMap
+              .locator('.leaflet-marker-icon.destination-marker')
+              .isVisible(),
           );
           await page.setViewportSize({ width: desktop, height: 980 });
           await chooseDestination(page, 'Eiffel', 'Eiffel Tower, Paris');
@@ -940,11 +969,13 @@ try {
         await chooseDestination(page, 'Rome', 'Rome, Italy');
         await page.getByRole('combobox', { name: 'Destination' }).fill('Paris');
         await destinationMap(page)
-          .locator('.destination-marker')
+          .locator('.leaflet-marker-icon.destination-marker')
           .waitFor({ state: 'detached' });
         await page.getByRole('option', { name: 'Paris, France' }).click();
         await destinationMap(page)
-          .locator('.destination-marker[title="Paris, France"]')
+          .locator(
+            '.leaflet-marker-icon.destination-marker[title="Paris, France"]',
+          )
           .waitFor();
         assert.equal(
           requests.some((path) => /places|details|routing/.test(path)),
@@ -1028,7 +1059,9 @@ try {
             .click();
           const [area, pin] = await Promise.all([
             map.boundingBox(),
-            map.locator('.destination-marker').boundingBox(),
+            map
+              .locator('.leaflet-marker-icon.destination-marker')
+              .boundingBox(),
           ]);
           assert.ok(
             Math.abs(area.x + area.width / 2 - pin.x - pin.width / 2) < 25,
@@ -1139,7 +1172,8 @@ try {
         name: `Stop 1: ${firstVenue}`,
         exact: true,
       });
-      await marker.click();
+      await marker.focus();
+      await page.keyboard.press('Enter');
       if (width === 768)
         await page
           .getByRole('button', { name: `1. ${firstVenue}`, exact: true })
@@ -1402,9 +1436,11 @@ try {
         await page
           .getByRole('button', { name: 'My trips', exact: true })
           .waitFor();
-        await page.getByRole('button', { name: 'Save', exact: true }).click();
         await page
-          .getByText('Saved to your account', { exact: true })
+          .getByRole('button', { name: 'Save to account', exact: true })
+          .click();
+        await page
+          .getByRole('button', { name: 'Saved to account', exact: true })
           .waitFor();
         await page
           .getByRole('button', { name: 'My trips', exact: true })

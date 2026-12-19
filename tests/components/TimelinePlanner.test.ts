@@ -1,12 +1,17 @@
 import { createElement, createRef } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   abbreviateUnitedStates,
   formatStopAddress,
 } from '../../src/components/timeline/formatStopAddress';
 import { TimelinePlanner } from '../../src/components/timeline/TimelinePlanner';
 import type { LocalItinerary } from '../../src/lib/discovery/selectedItinerary';
+
+// The heading renders in Node. Browser coverage exercises the actual Leaflet map.
+vi.mock('../../src/components/timeline/ItineraryMap', () => ({
+  default: () => null,
+}));
 
 describe('timeline stop addresses', () => {
   it('removes the repeated venue name and abbreviates the United States', () => {

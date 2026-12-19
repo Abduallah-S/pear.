@@ -65,3 +65,37 @@ p {
     transition-duration: 0.01ms !important;
   }
 }
+
+:root {
+  --pear-motion-feedback: 80ms;
+  --pear-motion-state: 160ms;
+  --pear-motion-reveal: 240ms;
+  --pear-motion-ease: cubic-bezier(0.2, 0.65, 0.25, 1);
+}
+
+:where(
+  .primary-button,
+  .ghost-button,
+  .choice,
+  .category,
+  .day-tab,
+  .map-recenter,
+  .workspace-view-toggle button
+) {
+  transition:
+    background-color var(--pear-motion-feedback) var(--pear-motion-ease),
+    border-color var(--pear-motion-feedback) var(--pear-motion-ease),
+    box-shadow var(--pear-motion-feedback) var(--pear-motion-ease);
+}
+
+:where(
+    .primary-button,
+    .ghost-button,
+    .choice,
+    .category,
+    .day-tab,
+    .map-recenter,
+    .workspace-view-toggle button
+  ):active:not(:disabled):not([aria-disabled='true']) {
+  box-shadow: inset 0 0 0 999px #202b231c;
+}

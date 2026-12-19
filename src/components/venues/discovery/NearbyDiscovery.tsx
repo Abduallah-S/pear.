@@ -83,7 +83,12 @@ interface NearbyDiscoveryProps {
   searchOnOpen?: boolean;
   className?: string;
   initialAnchor?: LocationSuggestion;
+  offlineDestination?: LocationSuggestion;
+  onChooseOfflineDestination?: () => void;
   onAnchorChange?: (anchor: LocationSuggestion | null) => void;
+  onGlobeSelectionReady?: (
+    select: ((suggestion: LocationSuggestion) => void) | null,
+  ) => void;
   foodOnly?: boolean;
   selectedPlaces: readonly SelectedPlace[];
   onTogglePlace: (
@@ -110,7 +115,10 @@ export function NearbyDiscovery({
   searchOnOpen = false,
   className,
   initialAnchor,
+  offlineDestination,
+  onChooseOfflineDestination,
   onAnchorChange,
+  onGlobeSelectionReady,
   foodOnly,
   action,
   selectedPlaces,
@@ -179,6 +187,19 @@ export function NearbyDiscovery({
 
   const autocompleteController = useRef<AbortController | null>(null);
   const reverseController = useRef<AbortController | null>(null);
+  const globeSelection = useRef<((suggestion: LocationSuggestion) => void) | null>(null);
+
+  useEffect(() => {
+    globeSelection.current = (suggestion) => choose(suggestion, true);
+  });
+
+  useEffect(() => {
+    if (!onGlobeSelectionReady) return;
+    onGlobeSelectionReady((suggestion) =>
+      globeSelection.current?.(suggestion),
+    );
+    return () => onGlobeSelectionReady(null);
+  }, [onGlobeSelectionReady]);
 
   useEffect(() => {
     if (offline || text.trim().length < 3 || anchor?.label === text) {
@@ -238,9 +259,14 @@ export function NearbyDiscovery({
   }
 
   function choose(suggestion: LocationSuggestion, fromMap = false) {
+    if (offline && fromMap) {
+      setMessage('Connect to verify a location from the globe.');
+      return;
+    }
     autocompleteController.current?.abort();
     reverseController.current?.abort();
     setFindingLocations(false);
+    setMessage('');
     setAnchor(suggestion);
     onAnchorChange?.(suggestion);
     setText(suggestion.label);
@@ -249,6 +275,7 @@ export function NearbyDiscovery({
     if (!destinationOnly) searchAround(suggestion);
     if (
       offline ||
+      suggestion === offlineDestination ||
       (!fromMap &&
         suggestion.city &&
         suggestion.countryCode &&
@@ -409,6 +436,20 @@ export function NearbyDiscovery({
               ? 'Looking up destinations…'
               : message}
           </p>
+        )}
+        {offlineDestination && !anchor && (message || offline) && (
+          <button
+            type="button"
+            className="ghost-button mt-2"
+            onClick={() => {
+              choose(offlineDestination);
+              setHasLocationAttribution(false);
+              onChooseOfflineDestination?.();
+              document.getElementById(locationId)?.focus();
+            }}
+          >
+            Plan NYC offline
+          </button>
         )}
         {attributionLinks}
       </div>
