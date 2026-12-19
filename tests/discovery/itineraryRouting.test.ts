@@ -1,4 +1,4 @@
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { projectRoute } from '../../src/components/timeline/itineraryRouteGeometry';
 import { createGeoapifyDiscovery } from '../../src/lib/discovery/geoapify';
 import {
@@ -30,7 +30,18 @@ const itineraryDay = (
   signal = new AbortController().signal,
 ) => ({ dayScope, signal, offline: false });
 
-afterEach(() => vi.useRealTimers());
+beforeEach(() => {
+  const storage = new Map<string, string>();
+  vi.stubGlobal('sessionStorage', {
+    getItem: (key: string) => storage.get(key) ?? null,
+    setItem: (key: string, value: string) => storage.set(key, value),
+    clear: () => storage.clear(),
+  });
+});
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
 
 it('sends lat,lng waypoints, decodes multipart GeoJSON and gives Leaflet lat,lng', async () => {
   const fetcher = vi.fn<typeof fetch>(async () =>
