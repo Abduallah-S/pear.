@@ -28,3 +28,9 @@ dist-ssr
 
 NOTES.md
 artifacts/venue-checks/*.png
+
+# Local QA output
+artifacts/
+
+# Supabase CLI state
+supabase/.temp/

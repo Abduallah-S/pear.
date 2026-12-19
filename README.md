@@ -13,6 +13,12 @@ Planning a vacation or spontaneous weekend trip often involves hours of manual r
 
 **Pear** creates one- to seven-day itineraries from places you select worldwide. It can also build a schedule from the bundled New York City catalog or eligible live venues near a searched destination. You can change transportation, add, swap, reorder, or remove stops, inspect venues and credited photographs, save trips locally, and optionally save trips to an account or share them. After the app has been cached, local planning and editing work offline. Live discovery, street tiles, routing, photo lookup, and cloud features need a connection.
 
+### Screenshots
+
+| Interactive globe | Itinerary | Mobile interface |
+| --- | --- | --- |
+| ![Pear interactive globe](docs/screenshots/globe.png) | ![Pear itinerary](docs/screenshots/itinerary.png) | ![Pear mobile interface](docs/screenshots/mobile-interface.png) |
+
 ---
 
 ## ⚡ Tech Stack & Architecture
@@ -35,23 +41,19 @@ Planning a vacation or spontaneous weekend trip often involves hours of manual r
 - **Curated catalog:** The app bundles the NYC venue catalog, availability data, and verified photo assets for offline planning.
 - **Maps:** D3 Geo renders a Natural Earth globe without making requests. The user can explicitly open the Leaflet street map; map tiles and routed geometry come from Geoapify when configured.
 
-See [the architecture and experience notes](docs/presentation-readiness.md) for the data flow, implemented motion techniques, and verified limits.
+See the [architecture notes](docs/tech_stack.md) for the system data flow, service boundaries, and offline behavior.
 
 ---
 
 ## 🚀 Quickstart Guide
 
-Get the project running locally in three commands:
+Clone this repository from its GitHub page, then install dependencies and start the local server:
 
 ```bash
-# 1. Clone the repository
-git clone https://github.com/elginator/pear.git
-cd pear
-
-# 2. Install dependencies
+# From the repository directory
 npm ci
 
-# 3. Start the local development server
+# Start the local development server
 npm run dev
 ```
 
@@ -175,7 +177,6 @@ pear/
 │   └── main.tsx                 # React DOM root entry point
 ├── AGENTS.md                    # Instructions & guardrails for AI coding assistants
 ├── CONTRIBUTING.md              # Team Git workflow guide & daily terminal cheat sheet
-├── TASKS.md                     # Master MVP task backlog & team checklists
 ├── package.json
 ├── tsconfig.json
 └── vite.config.ts
@@ -183,13 +184,12 @@ pear/
 
 ---
 
-## 📜 Team Guides & Documentation
+## 📜 Documentation
 
-- **[TASKS.md](TASKS.md):** Master MVP task backlog, individual checklists, and milestone dates.
-- **[CONTRIBUTING.md](CONTRIBUTING.md):** Step-by-step Git workflow (trunk-based feature branches, branch naming, PR checklist).
-- **[AGENTS.md](AGENTS.md):** Rules and boundaries for AI coding assistants (Cursor, Windsurf, Copilot, Antigravity).
+- **[CONTRIBUTING.md](CONTRIBUTING.md):** Contribution workflow and pull request checklist.
+- **[Architecture notes](docs/tech_stack.md):** System design, data flow, setup, and offline behavior.
+- **[AGENTS.md](AGENTS.md):** Project architecture constraints and development guidance.
 - **[Data Contract](src/types/trip.ts):** The single source of truth for all shared TypeScript models.
-- **[docs/](docs/):** In-depth pitch, tech stack specification, requirements, and semester project plan.
 
 ---
 
